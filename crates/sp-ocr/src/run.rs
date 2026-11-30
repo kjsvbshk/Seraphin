@@ -55,11 +55,12 @@ impl Tesseract {
     pub fn new(dir: &Path, user_tessdata: PathBuf) -> Self {
         // Absoluta: el proceso se lanza con otra carpeta actual.
         let dir = std::path::absolute(dir).unwrap_or_else(|_| dir.to_owned());
-        let packaged = dir.join("tesseract.exe");
+        let exe_name = format!("tesseract{}", std::env::consts::EXE_SUFFIX);
+        let packaged = dir.join(&exe_name);
         let exe = if packaged.is_file() {
             packaged
         } else {
-            dir.join("bin").join("tesseract.exe")
+            dir.join("bin").join(&exe_name)
         };
         Self {
             exe,
@@ -77,7 +78,7 @@ impl Tesseract {
     /// El nombre del primer archivo que falta (sin rutas).
     pub fn probe(&self) -> Result<(), String> {
         if !self.exe.is_file() {
-            return Err("falta tesseract.exe".to_owned());
+            return Err(format!("falta tesseract{}", std::env::consts::EXE_SUFFIX));
         }
         BUNDLED
             .into_iter()

@@ -18,7 +18,10 @@ fn vendor() -> PathBuf {
 }
 
 fn qpdf() -> Option<Qpdf> {
-    if !vendor().join("qpdf.exe").is_file() {
+    if !vendor()
+        .join(format!("qpdf{}", std::env::consts::EXE_SUFFIX))
+        .is_file()
+    {
         assert!(
             std::env::var_os("SP_REQUIRE_QPDF").is_none_or(|v| v != "1"),
             "SP_REQUIRE_QPDF=1 y no hay vendor/qpdf/bin/qpdf.exe"
@@ -32,7 +35,12 @@ fn qpdf() -> Option<Qpdf> {
 /// Un `qpdf.exe` que no se puede ejecutar, para lo que debe fallar antes de lanzarlo.
 fn fake_qpdf() -> (tempfile::TempDir, Qpdf) {
     let tmp = tempfile::tempdir().unwrap();
-    fs::write(tmp.path().join("qpdf.exe"), b"no es un ejecutable").unwrap();
+    fs::write(
+        tmp.path()
+            .join(format!("qpdf{}", std::env::consts::EXE_SUFFIX)),
+        b"no es un ejecutable",
+    )
+    .unwrap();
     let qpdf = Qpdf::locate(tmp.path()).unwrap();
     (tmp, qpdf)
 }
@@ -110,7 +118,10 @@ fn locate_fails_without_exe() {
     let err = Qpdf::locate(tmp.path()).unwrap_err();
 
     assert_eq!(err.code, ErrorCode::EngineUnavailable);
-    assert_eq!(err.detail.as_deref(), Some("falta qpdf.exe"));
+    assert_eq!(
+        err.detail,
+        Some(format!("falta qpdf{}", std::env::consts::EXE_SUFFIX))
+    );
 }
 
 #[test]

@@ -26,10 +26,14 @@ use docops::DocopsRunner;
 use events::{JOB_EVENT, log_job_event, pump};
 use organize::{OrganizeRunner, RoutingRunner};
 use pdf_actor::PdfHandle;
-use sp_convert::{ConvertRunner, ImageEngine, OcrEngine, ReflowEngine, Registry, WebViewEngine};
+#[cfg(windows)]
+use sp_convert::WebViewEngine;
+use sp_convert::{ConvertRunner, ImageEngine, OcrEngine, ReflowEngine, Registry};
 use sp_core::{JobEvent, JobQueue};
 use sp_ocr::Tesseract;
-use sp_office::{LibreOfficeEngine, MsOfficeEngine, locate_soffice};
+#[cfg(windows)]
+use sp_office::MsOfficeEngine;
+use sp_office::{LibreOfficeEngine, locate_soffice};
 use sp_pdf::PdfService;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, RwLock};
@@ -184,13 +188,18 @@ fn start(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         .and_then(|root| locate_soffice(Some(root)));
     tracing::info!(found = soffice.is_some(), "LibreOffice");
     registry.register(Arc::new(LibreOfficeEngine::new(soffice)));
-    // HTML y EPUB → PDF con una ventana WebView2 oculta y sin red (único motor de HTML).
+    // HTML y EPUB → PDF con una ventana WebView2 oculta y sin red (único motor de HTML). Fuera
+    // de Windows aún no hay impresora sin red: el motor no se registra y la interfaz no ofrece
+    // esos pares (las capacidades no los incluyen).
+    #[cfg(windows)]
     registry.register(Arc::new(WebViewEngine::new(Arc::new(
         print_to_pdf::WebView2Printer::new(app.handle().clone()),
     ))));
-    // Microsoft Office: solo si está instalado y con licencia activa (el sondeo, que puede tardar
-    // unos segundos la primera vez, se guarda en `<config>/office-probe.json`).
+    // Microsoft Office (solo Windows): solo si está instalado y con licencia activa (el sondeo,
+    // que puede tardar unos segundos la primera vez, se guarda en `<config>/office-probe.json`).
+    #[cfg(windows)]
     let ms_office = Arc::new(MsOfficeEngine::detect(app.path().app_config_dir().ok()));
+    #[cfg(windows)]
     registry.register(Arc::clone(&ms_office) as Arc<dyn sp_convert::ConversionEngine>);
     let sources = Arc::new(RwLock::new(registry.source_formats()));
     let registry = Arc::new(registry);
@@ -198,9 +207,11 @@ fn start(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     // Si Office salió «listo» de la caché de otra sesión, se vuelve a mirar solo la licencia
     // (sin conversión de prueba): si caducó, pasa a «sin licencia» y se refresca el registro.
     let probing = Arc::clone(&registry);
+    #[cfg(windows)]
     let rechecking = Arc::clone(&ms_office);
     std::thread::spawn(move || {
         probing.refresh();
+        #[cfg(windows)]
         if rechecking.recheck_license() {
             tracing::info!("la licencia de Microsoft Office ya no está activa");
             probing.refresh();
@@ -249,6 +260,7 @@ fn start(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         pdf,
         queue,
         registry,
+        #[cfg(windows)]
         ms_office,
         sources,
         allowed,

@@ -963,6 +963,7 @@ pub fn deliver(
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod tests {
+    #[cfg(windows)]
     use std::os::windows::fs::OpenOptionsExt;
 
     use sp_core::CancelToken;
@@ -976,7 +977,10 @@ mod tests {
     /// Como en `tests/exec.rs`.
     fn qpdf() -> Option<Qpdf> {
         let vendor = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../vendor/qpdf/bin");
-        if !vendor.join("qpdf.exe").is_file() {
+        if !vendor
+            .join(format!("qpdf{}", std::env::consts::EXE_SUFFIX))
+            .is_file()
+        {
             assert!(
                 std::env::var_os("SP_REQUIRE_QPDF").is_none_or(|v| v != "1"),
                 "SP_REQUIRE_QPDF=1 y no hay vendor/qpdf/bin/qpdf.exe"
@@ -1040,6 +1044,9 @@ mod tests {
         }
     }
 
+    // Solo Windows impide borrar un archivo abierto (modo de compartición); en Unix el borrado
+    // de un archivo abierto siempre funciona.
+    #[cfg(windows)]
     #[test]
     fn a_part_that_cannot_be_deleted_does_not_abort_the_zip() {
         let tmp = tempfile::tempdir().unwrap();

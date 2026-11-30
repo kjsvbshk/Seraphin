@@ -173,7 +173,11 @@ fn vendor_dir_prefers_packaged_resources() {
     #[cfg(debug_assertions)]
     {
         let dev = seraphin_pdf_app_lib::resolve_vendor_dir(none.path(), "pdfium", "pdfium/bin");
-        assert!(dev.join("pdfium.dll").is_file());
+        use std::env::consts::{DLL_PREFIX, DLL_SUFFIX};
+        assert!(
+            dev.join(format!("{DLL_PREFIX}pdfium{DLL_SUFFIX}"))
+                .is_file()
+        );
     }
     #[cfg(not(debug_assertions))]
     let _ = none;

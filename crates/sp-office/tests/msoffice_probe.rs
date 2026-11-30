@@ -1,3 +1,5 @@
+// Microsoft Office (COM, OSPP) solo existe en Windows.
+#![cfg(windows)]
 #![allow(clippy::unwrap_used)]
 
 //! Sondeo de Microsoft Office: memoria, candados y carreras. Nunca arranca Office: la

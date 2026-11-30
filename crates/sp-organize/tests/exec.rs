@@ -17,7 +17,10 @@ use sp_organize::{Input, ItemSpec, Operation, Qpdf, SplitMode, run};
 
 fn qpdf() -> Option<Qpdf> {
     let vendor = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../vendor/qpdf/bin");
-    if !vendor.join("qpdf.exe").is_file() {
+    if !vendor
+        .join(format!("qpdf{}", std::env::consts::EXE_SUFFIX))
+        .is_file()
+    {
         assert!(
             std::env::var_os("SP_REQUIRE_QPDF").is_none_or(|v| v != "1"),
             "SP_REQUIRE_QPDF=1 y no hay vendor/qpdf/bin/qpdf.exe"

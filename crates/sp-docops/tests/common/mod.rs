@@ -16,7 +16,10 @@ use sp_pdf::PdfService;
 
 pub fn qpdf() -> Option<Qpdf> {
     let vendor = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../vendor/qpdf/bin");
-    if !vendor.join("qpdf.exe").is_file() {
+    if !vendor
+        .join(format!("qpdf{}", std::env::consts::EXE_SUFFIX))
+        .is_file()
+    {
         assert!(
             std::env::var_os("SP_REQUIRE_QPDF").is_none_or(|v| v != "1"),
             "SP_REQUIRE_QPDF=1 y no hay vendor/qpdf/bin/qpdf.exe"
@@ -391,7 +394,11 @@ pub fn verapdf() -> Option<(PathBuf, PathBuf)> {
         })
         .filter(|jar| jar.is_file());
     let java = std::env::var_os("JAVA_HOME")
-        .map(|home| PathBuf::from(home).join("bin/java.exe"))
+        .map(|home| {
+            PathBuf::from(home)
+                .join("bin")
+                .join(format!("java{}", std::env::consts::EXE_SUFFIX))
+        })
         .filter(|java| java.is_file())
         .unwrap_or_else(|| PathBuf::from("java"));
     let found = jar.filter(|_| {

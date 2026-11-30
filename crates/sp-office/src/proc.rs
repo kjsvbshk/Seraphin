@@ -364,25 +364,6 @@ mod sys {
     }
 }
 
-#[cfg(not(windows))]
-mod sys {
-    pub(super) fn now_filetime() -> u64 {
-        0
-    }
-    pub(super) fn pids_by_image(_image: &str) -> Vec<u32> {
-        Vec::new()
-    }
-    pub(super) fn created_at(_pid: u32) -> Option<u64> {
-        None
-    }
-    pub(super) fn kill_pid_if_image(_pid: u32, _image: &str) -> bool {
-        false
-    }
-    pub(super) fn command_line(_pid: u32) -> Option<String> {
-        None
-    }
-}
-
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod tests {

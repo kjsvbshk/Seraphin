@@ -209,8 +209,9 @@ fn probe_requires_exe_and_bundled_models_in_either_layout() {
             touch(&tessdata, name);
         }
         let why = tess().probe().unwrap_err();
-        assert!(why.contains("tesseract.exe"), "{why}");
-        touch(&tmp.path().join(exe_dir), "tesseract.exe");
+        let exe = format!("tesseract{}", std::env::consts::EXE_SUFFIX);
+        assert!(why.contains(&exe), "{why}");
+        touch(&tmp.path().join(exe_dir), &exe);
 
         assert_eq!(tess().probe(), Ok(()), "disposición {exe_dir:?}");
         assert_eq!(tess().data().bundled, tessdata);
@@ -272,8 +273,10 @@ fn installed_layout_reads_a_page(user_dir: &str, work_dir: &str) {
     let install = tmp.path().join(user_dir).join("Seraphin PDF año");
     fs::create_dir_all(install.join("tessdata")).unwrap();
     fs::copy(
-        common::repo_root().join("vendor/tesseract/bin/tesseract.exe"),
-        install.join("tesseract.exe"),
+        common::repo_root()
+            .join("vendor/tesseract/bin")
+            .join(format!("tesseract{}", std::env::consts::EXE_SUFFIX)),
+        install.join(format!("tesseract{}", std::env::consts::EXE_SUFFIX)),
     )
     .unwrap();
     for name in MODELS {
@@ -374,7 +377,11 @@ fn bundle_resources() -> (PathBuf, bool) {
         return (PathBuf::from(dir), true);
     }
     let release = common::repo_root().join("target/release");
-    if release.join("tesseract/tesseract.exe").is_file() {
+    if release
+        .join("tesseract")
+        .join(format!("tesseract{}", std::env::consts::EXE_SUFFIX))
+        .is_file()
+    {
         (release, true)
     } else {
         (common::repo_root().join("vendor"), false)
@@ -405,7 +412,10 @@ fn bundled_tesseract_reads_text() {
         for file in MODELS.map(|m| format!("tessdata/{m}")) {
             assert!(dir.join(&file).is_file(), "falta {file}");
         }
-        assert!(dir.join("tesseract.exe").is_file());
+        assert!(
+            dir.join(format!("tesseract{}", std::env::consts::EXE_SUFFIX))
+                .is_file()
+        );
         let licenses = fs::read_dir(resources.join("licenses/tesseract")).unwrap();
         assert!(licenses.count() > 0, "faltan las licencias de Tesseract");
     }

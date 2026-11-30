@@ -76,11 +76,11 @@ impl Qpdf {
     /// `EngineUnavailable` si no está.
     pub fn locate(dir: &Path) -> SpResult<Self> {
         // Absoluta: el proceso se lanza con esa carpeta como actual.
-        let exe = std::path::absolute(dir.join("qpdf.exe"))?;
+        let exe = std::path::absolute(dir.join(format!("qpdf{}", std::env::consts::EXE_SUFFIX)))?;
         if !exe.is_file() {
             return Err(SpError::with_detail(
                 ErrorCode::EngineUnavailable,
-                "falta qpdf.exe",
+                format!("falta qpdf{}", std::env::consts::EXE_SUFFIX),
             ));
         }
         Ok(Self { exe })

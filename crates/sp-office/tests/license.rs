@@ -1,3 +1,5 @@
+// Microsoft Office (COM, OSPP) solo existe en Windows.
+#![cfg(windows)]
 #![allow(clippy::unwrap_used)]
 
 //! Interpretación de `OSPP.VBS /dstatus` con salidas reales y derivadas (ver

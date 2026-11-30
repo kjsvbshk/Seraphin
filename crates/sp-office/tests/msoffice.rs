@@ -1,3 +1,5 @@
+// Microsoft Office (COM, OSPP) solo existe en Windows.
+#![cfg(windows)]
 #![allow(clippy::unwrap_used)]
 
 //! Motor Microsoft Office. Las pruebas que conducen Office de verdad (conversiones) solo se

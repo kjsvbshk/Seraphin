@@ -1,4 +1,5 @@
-//! Decodificación HEIC/HEIF con libheif (LGPL) cargada en tiempo de ejecución como `heif.dll`.
+//! Decodificación HEIC/HEIF con libheif (LGPL) cargada en tiempo de ejecución como `heif.dll`
+//! (Windows) o `libheif.1.dylib` (macOS).
 //!
 //! No hay dependencia en tiempo de enlace: si la DLL no está, [`Heif::load`] devuelve `None` y
 //! el motor de imágenes deja de soportar HEIC sin afectar al resto de formatos. libheif
@@ -19,8 +20,15 @@ struct HeifError {
     message: *const c_char,
 }
 
+#[cfg(windows)]
 const LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR: u32 = 0x0000_0100;
+#[cfg(windows)]
 const LOAD_LIBRARY_SEARCH_DEFAULT_DIRS: u32 = 0x0000_1000;
+/// Nombre de la biblioteca de libheif en la carpeta del recurso.
+#[cfg(windows)]
+const LIBHEIF_FILE: &str = "heif.dll";
+#[cfg(not(windows))]
+const LIBHEIF_FILE: &str = "libheif.1.dylib";
 const HEIF_ERROR_OK: c_int = 0;
 const HEIF_COLORSPACE_RGB: c_int = 1;
 const HEIF_CHROMA_INTERLEAVED_RGBA: c_int = 11;
@@ -100,24 +108,37 @@ fn check(what: &str, e: HeifError) -> SpResult<()> {
     Err(unsupported(&format!("{what}: {msg}")))
 }
 
+/// Abre la DLL fijada en `vendor/libheif`. `DLL_LOAD_DIR` hace que `libde265.dll` se busque
+/// junto a `heif.dll`.
+#[cfg(windows)]
+fn open_library(path: &Path) -> Option<Library> {
+    // SAFETY: cargar una DLL ejecuta su `DllMain`; es la DLL fijada en `vendor/libheif`.
+    let lib = unsafe {
+        libloading::os::windows::Library::load_with_flags(
+            path,
+            LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_DEFAULT_DIRS,
+        )
+    };
+    lib.ok().map(Into::into)
+}
+
+/// Abre la biblioteca fijada en el recurso `libheif`; libde265 se resuelve por su ruta
+/// relativa (`@loader_path`) grabada al preparar el recurso.
+#[cfg(not(windows))]
+fn open_library(path: &Path) -> Option<Library> {
+    // SAFETY: cargar la biblioteca ejecuta sus inicializadores; es la fijada en `vendor/libheif`.
+    unsafe { Library::new(path) }.ok()
+}
+
 impl Heif {
-    /// Carga `heif.dll` de `dir` (junto a `libde265.dll`). `None` si no está o no carga.
+    /// Carga libheif de `dir` (junto a libde265). `None` si no está o no carga.
     pub fn load(dir: &Path) -> Option<Heif> {
-        let dll = dir.join("heif.dll");
+        let dll = dir.join(LIBHEIF_FILE);
         if !dll.is_file() {
             return None;
         }
         let dll = std::path::absolute(&dll).ok()?;
-        // SAFETY: cargar una DLL ejecuta su `DllMain`; es la DLL fijada en `vendor/libheif`.
-        // `DLL_LOAD_DIR` hace que `libde265.dll` se busque junto a `heif.dll`.
-        let lib: Library = unsafe {
-            libloading::os::windows::Library::load_with_flags(
-                &dll,
-                LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_DEFAULT_DIRS,
-            )
-        }
-        .ok()?
-        .into();
+        let lib = open_library(&dll)?;
         // SAFETY: las firmas coinciden con `libheif/heif_*.h` (ABI estable de la serie 1.x).
         unsafe {
             macro_rules! sym {

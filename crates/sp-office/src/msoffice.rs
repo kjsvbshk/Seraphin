@@ -680,11 +680,6 @@ fn version_resource(path: &Path) -> Option<String> {
     }
 }
 
-#[cfg(not(windows))]
-fn version_resource(_path: &Path) -> Option<String> {
-    None
-}
-
 /// `.docx` mínimo con el texto «Seraphin prueba docx».
 fn write_sample_docx(path: &Path) -> SpResult<()> {
     use zip::write::SimpleFileOptions;

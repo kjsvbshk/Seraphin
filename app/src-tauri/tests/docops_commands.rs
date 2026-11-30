@@ -390,7 +390,10 @@ fn missing_qpdf_engine_unavailable() {
 #[test]
 fn protect_job_ends_with_one_output_and_errors_hide_the_password() {
     let vendor = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../vendor/qpdf/bin");
-    if !vendor.join("qpdf.exe").is_file() {
+    if !vendor
+        .join(format!("qpdf{}", std::env::consts::EXE_SUFFIX))
+        .is_file()
+    {
         eprintln!("SKIP: sin vendor/qpdf (scripts/fetch-qpdf.ps1)");
         return;
     }
@@ -504,7 +507,10 @@ fn listing_annotations_and_text_validates_the_path_without_echoing_it() {
             assert_clean(&e, "98765432");
         }
     }
-    if !vendor.join("qpdf.exe").is_file() {
+    if !vendor
+        .join(format!("qpdf{}", std::env::consts::EXE_SUFFIX))
+        .is_file()
+    {
         eprintln!("SKIP: sin vendor/qpdf (scripts/fetch-qpdf.ps1)");
         return;
     }
@@ -547,7 +553,10 @@ fn listing_fields_validates_the_path_without_echoing_it() {
         );
         assert_clean(&e, "98765432");
     }
-    if !vendor.join("qpdf.exe").is_file() {
+    if !vendor
+        .join(format!("qpdf{}", std::env::consts::EXE_SUFFIX))
+        .is_file()
+    {
         eprintln!("SKIP: sin vendor/qpdf (scripts/fetch-qpdf.ps1)");
         return;
     }
@@ -676,7 +685,10 @@ fn certificate_password_is_never_echoed_nor_shown() {
 #[test]
 fn digital_sign_job_signs_and_says_who_signed() {
     let vendor = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../vendor/qpdf/bin");
-    if !vendor.join("qpdf.exe").is_file() {
+    if !vendor
+        .join(format!("qpdf{}", std::env::consts::EXE_SUFFIX))
+        .is_file()
+    {
         eprintln!("SKIP: sin vendor/qpdf (scripts/fetch-qpdf.ps1)");
         return;
     }

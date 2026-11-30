@@ -326,6 +326,8 @@ fn main_window_browser_args_keep_the_webview_offline() {
     assert!(!args.contains("<-loopback>"));
 }
 
+// La impresora WebView2 (y sus argumentos de navegador) solo existe en Windows.
+#[cfg(windows)]
 #[test]
 fn print_window_browser_args_keep_the_webview_offline() {
     check_offline_args(seraphin_pdf_app_lib::print_to_pdf::BROWSER_ARGS);
@@ -361,8 +363,41 @@ fn print_windows_are_in_no_capability() {
             .get("label")
             .is_none_or(|l| l == "main" || !l.as_str().unwrap().starts_with(PRINT_WINDOW_PREFIX))
     );
+    #[cfg(windows)]
     assert_eq!(
         seraphin_pdf_app_lib::print_to_pdf::PRINT_WINDOW_PREFIX,
         PRINT_WINDOW_PREFIX
     );
+}
+
+/// `tauri.macos.conf.json` se fusiona sobre `tauri.conf.json` en macOS (JSON Merge Patch: las
+/// listas se sustituyen enteras). Solo puede tocar el paquete: nada de ventanas, CSP ni recursos.
+#[test]
+fn macos_config_only_changes_the_bundle() {
+    let mac: Value =
+        serde_json::from_str(&fs::read_to_string(root().join("tauri.macos.conf.json")).unwrap())
+            .unwrap();
+    let keys: Vec<&str> = mac
+        .as_object()
+        .unwrap()
+        .keys()
+        .map(String::as_str)
+        .filter(|k| *k != "$schema")
+        .collect();
+    assert_eq!(keys, ["bundle"]);
+    let bundle = mac["bundle"].as_object().unwrap();
+    assert!(
+        bundle.get("resources").is_none(),
+        "los recursos son comunes"
+    );
+    assert_eq!(mac["bundle"]["macOS"]["signingIdentity"], "-");
+    assert_eq!(mac["bundle"]["macOS"]["minimumSystemVersion"], "13.0");
+    // La asociación de PDF sigue siendo la misma que en Windows, con el UTI de macOS.
+    let base = &conf()["bundle"]["fileAssociations"][0];
+    let assoc = &mac["bundle"]["fileAssociations"][0];
+    for key in ["ext", "name", "description", "mimeType", "role"] {
+        assert_eq!(assoc[key], base[key], "{key}");
+    }
+    assert_eq!(assoc["contentTypes"][0], "com.adobe.pdf");
+    assert_eq!(assoc["rank"], "Alternate");
 }
