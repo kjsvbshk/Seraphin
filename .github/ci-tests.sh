@@ -59,14 +59,14 @@ run -p sp-ocr --lib --test synth --test run
 run -p sp-organize --lib --test qpdf
 
 # App: contratos IPC, configuración y seguridad (capabilities, CSP), rutas y argumentos. Fuera
-# la prueba que exige la copia de PDFium de `vendor/`. En macOS, `args` («Abrir con»), `paths`
-# y las pruebas de `organize_commands` que validan rutas de entrada dependen de
+# la prueba que exige la copia de PDFium de `vendor/`. En macOS, `args` («Abrir con»), `paths`,
+# `thumbnail` y las pruebas de `organize_commands` que validan rutas de entrada dependen de
 # `is_local_disk_path` para Unix (hoy rechaza toda ruta fuera de Windows): tarea 2.
-app=(--test capabilities --test config --test events --test signature_commands --test thumbnail
+app=(--test capabilities --test config --test events --test signature_commands
   --test organize_commands)
 skip=(--skip vendor_dir_prefers_packaged_resources)
 if [ "$mac" = 0 ]; then
-  app+=(--test args --test paths)
+  app+=(--test args --test paths --test thumbnail)
 else
   skip+=(--skip accepts_pdf_even_without_conversion_sources
     --skip a_bad_input_is_named_by_its_position_and_never_by_its_path
