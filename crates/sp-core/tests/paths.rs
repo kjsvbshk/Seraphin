@@ -38,8 +38,10 @@ fn existing_file_gets_numbered_suffix() {
 #[test]
 fn folder_target_uses_that_folder() {
     let out = tempfile::tempdir().unwrap();
+    // Entrada en otra carpeta (ruta válida en cualquier SO).
+    let input = Path::new("d").join("informe.pdf");
     let p = output_path(
-        Path::new(r"C:\d\informe.pdf"),
+        &input,
         "-convertido",
         "docx",
         &OutputTarget::Folder(out.path().to_path_buf()),
