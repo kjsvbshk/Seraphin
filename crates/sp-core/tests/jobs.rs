@@ -437,13 +437,18 @@ fn child_ctx_has_its_own_deadline_and_shares_cancellation() {
     assert_eq!(child.check().unwrap_err().code, ErrorCode::Cancelled);
 }
 
-/// Proceso hijo de larga duración (solo Windows, como toda la app).
+/// Proceso hijo de larga duración.
 fn sleeper() -> std::process::Child {
-    std::process::Command::new("ping")
-        .args(["-n", "30", "127.0.0.1"])
-        .stdout(std::process::Stdio::null())
-        .spawn()
-        .unwrap()
+    let mut cmd = if cfg!(windows) {
+        let mut c = std::process::Command::new("ping");
+        c.args(["-n", "30", "127.0.0.1"]);
+        c
+    } else {
+        let mut c = std::process::Command::new("sleep");
+        c.arg("30");
+        c
+    };
+    cmd.stdout(std::process::Stdio::null()).spawn().unwrap()
 }
 
 #[test]
@@ -475,11 +480,15 @@ fn wait_child_kills_the_process_on_timeout_and_on_cancel() {
 #[test]
 fn wait_child_returns_the_exit_status_when_it_finishes() {
     let ctx = JobCtx::for_test(CancelToken::new());
-    let mut child = std::process::Command::new("ping")
-        .args(["-n", "1", "127.0.0.1"])
-        .stdout(std::process::Stdio::null())
-        .spawn()
-        .unwrap();
+    // Un proceso corto que termina bien.
+    let mut cmd = if cfg!(windows) {
+        let mut c = std::process::Command::new("ping");
+        c.args(["-n", "1", "127.0.0.1"]);
+        c
+    } else {
+        std::process::Command::new("true")
+    };
+    let mut child = cmd.stdout(std::process::Stdio::null()).spawn().unwrap();
     let status = ctx
         .wait_child(&mut child, Duration::from_millis(10))
         .unwrap();

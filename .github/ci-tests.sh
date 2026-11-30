@@ -6,10 +6,13 @@
 # motor opcional se saltan con `SKIP`). Los que cargan PDFium sin alternativa (`test_service`,
 # `PdfHandle`) quedan fuera hasta que CI tenga los motores; no se tocan pruebas para que pasen.
 # Las pruebas de Windows (Job Objects, CNG, Office, WebView2) están marcadas con `cfg(windows)`
-# y en macOS compilan a binarios vacíos.
+# y en macOS compilan a binarios vacíos. Lo que en macOS depende de la capa Unix (tarea 2) o
+# de la impresora HTML (tarea 6) se indica en cada caso.
 set -o pipefail
 
 failed=()
+mac=0
+[ "$(uname -s)" = Darwin ] && mac=1
 
 # run <argumentos de cargo test> [-- <argumentos del binario de pruebas>]
 # Sigue con el resto aunque falle uno: así un run de CI enseña todos los fallos.
@@ -32,9 +35,11 @@ run -p sp-examples
 run -p sp-sign
 
 # Conversión: registro, ejecutor, formatos, ZIP y EPUB con motores falsos. Fuera, la prueba
-# unitaria del motor OCR que renderiza con PDFium.
-run -p sp-convert --lib --test format --test registry --test registry_modes --test runner \
-  --test zip --test epub --test webview_engine \
+# unitaria del motor OCR que renderiza con PDFium. El motor HTML (`webview_engine`) solo se
+# registra en Windows: en macOS su regla de carpeta amplia (`is_broad_folder`) es de la tarea 6.
+convert=(--lib --test format --test registry --test registry_modes --test runner --test zip --test epub)
+[ "$mac" = 0 ] && convert+=(--test webview_engine)
+run -p sp-convert "${convert[@]}" \
   -- --skip engines::ocr::tests::a_copy_that_lost_a_drawing_is_caught_by_the_render
 
 # Reflujo y OOXML: lógica pura (las pruebas con PDF real necesitan PDFium).
@@ -50,9 +55,13 @@ run -p sp-ocr --lib --test synth --test run
 # qpdf: sin `vendor/qpdf` sus pruebas se saltan.
 run -p sp-organize --lib --test qpdf
 
-# App: contratos IPC, configuración y seguridad (capabilities, CSP), rutas y argumentos.
-run -p seraphin-pdf-app --test args --test capabilities --test config --test events \
-  --test signature_commands --test thumbnail --test organize_commands --test paths
+# App: contratos IPC, configuración y seguridad (capabilities, CSP), rutas y argumentos. Fuera
+# la prueba que exige la copia de PDFium de `vendor/`. En macOS, `args` («Abrir con») depende
+# de `is_local_disk_path` para Unix, que llega con la tarea 2.
+app=(--test capabilities --test config --test events --test signature_commands --test thumbnail
+  --test organize_commands --test paths)
+[ "$mac" = 0 ] && app+=(--test args)
+run -p seraphin-pdf-app "${app[@]}" -- --skip vendor_dir_prefers_packaged_resources
 
 if [ "${#failed[@]}" -gt 0 ]; then
   printf 'Fallaron: %s\n' "${failed[@]}"

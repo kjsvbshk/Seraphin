@@ -117,9 +117,13 @@ jobs:
         run: |
           log="$RUNNER_TEMP/tests.log"
           [ -f "$log" ] || exit 0
-          msg=$(grep -E -A3 "panicked at|^test .* FAILED|^error|could not compile|^---- " "$log" \
-            | head -120 | sed -e 's/%/%25/g' -e 's/\r//g' | awk '{printf "%s%%0A", $0}')
-          echo "::error title=Pruebas fallidas (${{ matrix.os }})::${msg}"
+          enc() { sed -e 's/%/%25/g' -e 's/\r//g' | awk '{printf "%s%%0A", $0}'; }
+          # Cada anotación se corta a 4 KB: una con la lista de lo que falló y otra con el
+          # detalle de los primeros fallos.
+          list=$(grep -E "^test .* FAILED|to rerun pass|^Fallaron" "$log" | head -60 | enc)
+          echo "::error title=Pruebas fallidas (${{ matrix.os }})::${list}"
+          detail=$(grep -E -A3 "panicked at|could not compile" "$log" | head -80 | enc)
+          echo "::error title=Detalle (${{ matrix.os }})::${detail}"
           {
             echo '### Pruebas fallidas'
             echo '```'
