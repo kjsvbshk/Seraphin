@@ -30,14 +30,14 @@ jobs:
     name: Interfaz
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - uses: pnpm/action-setup@v4
         with:
           # Misma versión que en local (app/package.json no fija `packageManager`).
           version: 10.25.0
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: lts/*
           cache: pnpm
@@ -63,9 +63,10 @@ jobs:
       matrix:
         os:
           - windows-latest
-          - macos-14
+          # macos-14 ya no está disponible en Actions; macos-15 es Apple Silicon (arm64).
+          - macos-15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       # Lee `rust-toolchain.toml` (stable + rustfmt + clippy) y registra los «problem matchers»
       # de rustc, clippy y rustfmt: los errores salen como anotaciones del run.
