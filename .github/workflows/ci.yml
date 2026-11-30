@@ -1,0 +1,127 @@
+# Integración continua: interfaz (typecheck, vitest, build) y núcleo Rust en Windows y macOS
+# (Apple Silicon): formato, clippy sin avisos y las pruebas que no necesitan motores externos.
+#
+# Sin secretos y sin red en la app: la red solo se usa aquí para instalar herramientas.
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+      - "release/**"
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+  # Sin los PDF de ejemplo locales (nunca están en el repositorio): las pruebas que los usan se saltan.
+  SP_EXAMPLES_DIR: ${{ github.workspace }}/target/no-examples
+
+jobs:
+  frontend:
+    name: Interfaz
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          # Misma versión que en local (app/package.json no fija `packageManager`).
+          version: 10.25.0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: pnpm
+          cache-dependency-path: app/pnpm-lock.yaml
+
+      - name: Instalar dependencias
+        run: pnpm -C app install --frozen-lockfile
+
+      - name: Typecheck
+        run: pnpm -C app typecheck
+
+      - name: Vitest
+        run: pnpm -C app exec vitest run
+
+      - name: Build
+        run: pnpm -C app build
+
+  rust:
+    name: Rust (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - windows-latest
+          - macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      # Lee `rust-toolchain.toml` (stable + rustfmt + clippy) y registra los «problem matchers»
+      # de rustc, clippy y rustfmt: los errores salen como anotaciones del run.
+      - uses: actions-rust-lang/setup-rust-toolchain@v1
+        with:
+          cache: false
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: ci
+
+      # `tauri-build` exige que existan `frontendDist` y las rutas de `bundle.resources` al
+      # compilar `app/src-tauri`. Los motores (PDFium, qpdf, Tesseract, libheif, LibreOffice)
+      # aún no se descargan en CI: carpetas con un marcador, sin binarios.
+      - name: Marcadores de recursos y frontend
+        shell: bash
+        run: |
+          mkdir -p "$SP_EXAMPLES_DIR"
+          for d in app/dist vendor/pdfium/bin vendor/libheif/bin vendor/libreoffice \
+                   vendor/tesseract/bin vendor/tesseract/tessdata vendor/tesseract/licenses \
+                   vendor/qpdf/bin vendor/qpdf/licenses vendor/libheif/licenses vendor/pdfium/licenses; do
+            mkdir -p "$d"
+            touch "$d/.ci-placeholder"
+          done
+          [ -f app/dist/index.html ] || echo '<!doctype html><title>CI</title>' > app/dist/index.html
+          [ -f vendor/pdfium/LICENSE ] || touch vendor/pdfium/LICENSE
+
+      - name: Formato
+        run: cargo fmt --all --check
+
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      # Pruebas que no necesitan motores externos (ver la lista y el porqué en
+      # `.github/ci-tests.sh`). Las que cargan PDFium, qpdf, Tesseract, libheif o LibreOffice
+      # entran cuando CI descargue los motores (Fase 9, tareas 3 y 5).
+      - name: Pruebas sin motores
+        shell: bash
+        run: |
+          set -o pipefail
+          bash .github/ci-tests.sh 2>&1 | tee "$RUNNER_TEMP/tests.log"
+
+      # Los registros completos piden autenticación: los fallos de las pruebas se publican
+      # también como anotación (pública en un repositorio público).
+      - name: Resumen de fallos
+        if: failure()
+        shell: bash
+        run: |
+          log="$RUNNER_TEMP/tests.log"
+          [ -f "$log" ] || exit 0
+          msg=$(grep -E -A3 "panicked at|^test .* FAILED|^error|could not compile|^---- " "$log" \
+            | head -120 | sed -e 's/%/%25/g' -e 's/\r//g' | awk '{printf "%s%%0A", $0}')
+          echo "::error title=Pruebas fallidas (${{ matrix.os }})::${msg}"
+          {
+            echo '### Pruebas fallidas'
+            echo '```'
+            grep -E -A3 "panicked at|^test .* FAILED|^error|could not compile|^---- " "$log" | head -200
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
