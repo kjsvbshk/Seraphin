@@ -1,0 +1,4 @@
+libheif=1.23.7   (https://github.com/strukturag/libheif, LGPL-3.0-only)
+libde265=1.1.3   (https://github.com/strukturag/libde265, LGPL-3.0)
+vcpkg=ba33ef1a2fb3c6519e819cd767bb8fd1677f1323   spec=libheif[core,libde265]:x64-windows-seraphin
+Sin encoders: ni x265 ni ningun componente GPL. Solo decodificacion.

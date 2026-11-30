@@ -1,0 +1,23 @@
+[package]
+name = "sp-sign"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+sp-core = { path = "../sp-core" }
+# API criptográfica de Windows (PFXImportCertStore efímero, NCrypt, BCrypt; zona horaria); ya en el árbol
+# (`windows` 0.62, MIT/Apache-2.0). El CMS se codifica a mano en DER: sin crates nuevos.
+windows = { version = "0.62", features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_Security_Cryptography",
+    "Win32_System_Time",
+] }
+
+[dev-dependencies]
+# Carpetas temporales de las pruebas; ya en el árbol.
+tempfile = "3"

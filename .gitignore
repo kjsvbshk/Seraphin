@@ -1,0 +1,11 @@
+target/
+node_modules/
+dist/
+vendor/*/bin
+vendor/libreoffice/
+vendor/tesseract/tessdata/
+vendor-dev/
+
+# PDF de ejemplo reales (datos de personas) y su manifiesto local: nunca en el repositorio.
+docs/examples/
+smallpdf-analisis.md

@@ -1,0 +1,32 @@
+[package]
+name = "sp-pdf"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+# Expone `test_service()` a los tests de otros crates.
+test-util = []
+
+[dependencies]
+sp-core = { path = "../sp-core" }
+# Enlace dinamico a pdfium.dll; la feature debe corresponder al tag en scripts/fetch-vendor.ps1.
+pdfium-render = { version = "0.9", default-features = false, features = ["pdfium_8125", "image_025", "thread_safe"] }
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "gif", "bmp", "tiff", "webp"] }
+kamadak-exif = "0.6"
+tiff = "0.11"
+serde = { version = "1", features = ["derive"] }
+lopdf = { version = "0.47.0", default-features = false }
+# Diagnóstico (p. ej. tope de candidatos a patrón); ya en el árbol por la app (MIT).
+tracing = "0.1"
+
+[dev-dependencies]
+# PDF de ejemplo locales por papel (crate interno, sin dependencias).
+sp-examples = { path = "../sp-examples" }
+tempfile = "3"
+serde_json = "1"
+# Activa `test_service()` en los tests de integración de este mismo crate.
+sp-pdf = { path = ".", features = ["test-util"] }

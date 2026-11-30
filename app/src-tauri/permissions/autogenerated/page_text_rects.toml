@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-page-text-rects"
+description = "Enables the page_text_rects command without any pre-configured scope."
+commands.allow = ["page_text_rects"]
+
+[[permission]]
+identifier = "deny-page-text-rects"
+description = "Denies the page_text_rects command without any pre-configured scope."
+commands.deny = ["page_text_rects"]

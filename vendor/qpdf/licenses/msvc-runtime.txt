@@ -1,0 +1,5 @@
+msvcp140.dll, vcruntime140.dll, vcruntime140_1.dll
+Microsoft Visual C++ Runtime. (c) Microsoft Corporation.
+Redistributed unmodified, as shipped in the official qpdf archive, as "Distributable Code" of
+Visual Studio (folder VC\Redist), subject to the Microsoft Software License Terms for Visual Studio:
+https://learn.microsoft.com/visualstudio/releases/2022/redistribution

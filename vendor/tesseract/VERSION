@@ -1,0 +1,10 @@
+leptonica=1.87.0
+libjpeg-turbo=3.2.1
+libpng=1.6.59
+tesseract=5.5.4
+tiff=4.7.2
+zlib=1.4
+tessdata_fast=4.1.0 (eng, spa, osd; Apache-2.0)
+pdf.ttf=tesseract 5.5.4 (Apache-2.0)
+vcpkg=ba33ef1a2fb3c6519e819cd767bb8fd1677f1323   triplet=x64-windows-static
+Sin curl, libarchive, gif, openjpeg ni webp; sin ScrollView ni OpenMP.

@@ -1,0 +1,80 @@
+@import "tailwindcss";
+
+/* Fuentes locales (SIL OFL-1.1, ver THIRD_PARTY_LICENSES.md). Sin red en ejecución. */
+@font-face { font-family: "Archivo"; font-style: normal; font-weight: 700; font-display: swap; src: url("../assets/fonts/archivo-latin-700-normal.woff2") format("woff2"); }
+@font-face { font-family: "Archivo"; font-style: normal; font-weight: 800; font-display: swap; src: url("../assets/fonts/archivo-latin-800-normal.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-style: normal; font-weight: 400; font-display: swap; src: url("../assets/fonts/inter-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-style: normal; font-weight: 500; font-display: swap; src: url("../assets/fonts/inter-latin-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-style: normal; font-weight: 600; font-display: swap; src: url("../assets/fonts/inter-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-style: normal; font-weight: 700; font-display: swap; src: url("../assets/fonts/inter-latin-700-normal.woff2") format("woff2"); }
+@font-face { font-family: "Playfair Display"; font-style: normal; font-weight: 500; font-display: swap; src: url("../assets/fonts/playfair-display-latin-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "Playfair Display"; font-style: italic; font-weight: 500; font-display: swap; src: url("../assets/fonts/playfair-display-latin-500-italic.woff2") format("woff2"); }
+@font-face { font-family: "Space Mono"; font-style: normal; font-weight: 400; font-display: swap; src: url("../assets/fonts/space-mono-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Space Mono"; font-style: normal; font-weight: 700; font-display: swap; src: url("../assets/fonts/space-mono-latin-700-normal.woff2") format("woff2"); }
+
+/* ============================================================================
+   Seraphin — tokens de diseño (Tailwind v4)
+   Marca: vino #722f38 · crema #efdfbb (+ tonos derivados)
+   El chrome de la interfaz es oscuro y neutro; el vino es el acento.
+   Uso con Tailwind v4: pegar después de `@import "tailwindcss";` (genera bg-app-bg,
+   text-brand-cream, etc.).
+   Uso sin Tailwind: cambiar `@theme` por `:root`, quitar el bloque @layer/@apply y
+   usar var(--color-app-bg), var(--color-brand-wine)…
+   ========================================================================== */
+@theme {
+  /* Marca */
+  --color-brand-wine: #722f38;
+  --color-brand-wine-hi: #8f3d47;
+  --color-brand-wine-lo: #5a252c;
+  --color-brand-cream: #efdfbb;
+  --color-brand-cream-lo: #d8c79a;
+  --color-brand-onwine: #efdfbb; /* texto siempre claro sobre vino, en ambos temas */
+
+  /* Estados (rojo cálido; sin verdes ni azules saturados) */
+  --color-app-danger: #e26d5c;
+
+  /* Chrome de la app (superficies oscuras neutras, con un leve tinte cálido) */
+  --color-app-bg: #0b0b0d;
+  --color-app-panel: #141216;
+  --color-app-card: #1c191e;
+  --color-app-line: #2c262f;
+  --color-app-muted: #9a8f97;
+  --color-app-text: #ece7ea;
+
+  /* Tipografía */
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --font-serif: "Playfair Display", Georgia, serif;
+  --font-mono: "Space Mono", ui-monospace, "Consolas", monospace;
+}
+
+/* Tema claro: [data-theme="light"] en <html>. Fuera de @layer para ganar a @theme. */
+[data-theme="light"] {
+  --color-app-bg: #efeae0;
+  --color-app-panel: #fdfcf9;
+  --color-app-card: #e7e0d2;
+  --color-app-line: #cfc6b5;
+  --color-app-muted: #4f483f;
+  --color-app-text: #1c1815;
+  --color-app-danger: #c0392b;
+  /* "Crema" pasa a marrón para leer sobre claro; onwine no cambia. */
+  --color-brand-cream: #423416;
+  --color-brand-cream-lo: #5e4c24;
+}
+
+@layer base {
+  html, body, #root { height: 100%; }
+  body {
+    @apply bg-app-bg text-app-text font-sans m-0 antialiased;
+  }
+  .scroll-thin {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-app-line) transparent;
+  }
+  .scroll-thin::-webkit-scrollbar { width: 10px; height: 10px; }
+  .scroll-thin::-webkit-scrollbar-thumb {
+    background: var(--color-app-line);
+    border-radius: 9999px;
+  }
+}
+

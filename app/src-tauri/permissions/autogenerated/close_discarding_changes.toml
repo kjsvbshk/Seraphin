@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-close-discarding-changes"
+description = "Enables the close_discarding_changes command without any pre-configured scope."
+commands.allow = ["close_discarding_changes"]
+
+[[permission]]
+identifier = "deny-close-discarding-changes"
+description = "Denies the close_discarding_changes command without any pre-configured scope."
+commands.deny = ["close_discarding_changes"]

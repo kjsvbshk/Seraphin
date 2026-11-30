@@ -1,0 +1,32 @@
+[package]
+name = "sp-convert"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+sp-core = { path = "../sp-core" }
+sp-pdf = { path = "../sp-pdf" }
+# Escritores OOXML y modelos de hoja del motor propio PDF → Office (ReflowEngine).
+sp-ooxml = { path = "../sp-ooxml" }
+# Análisis de documento página a página para PDF → Word (DocumentAnalyzer).
+sp-reflow = { path = "../sp-reflow" }
+# Reconocimiento de las páginas sin texto antes de PDF -> Office (Recognizer).
+sp-ocr = { path = "../sp-ocr" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+strum = { version = "0.27", features = ["derive"] }
+image = { version = "0.25", default-features = false, features = ["png"] }
+libloading = "0.8"
+zip = { version = "2", default-features = false, features = ["deflate"] }
+roxmltree = "0.21"
+
+[dev-dependencies]
+# PDF de ejemplo locales por papel (crate interno, sin dependencias).
+sp-examples = { path = "../sp-examples" }
+sp-pdf = { path = "../sp-pdf", features = ["test-util"] }
+tempfile = "3"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "gif", "bmp", "tiff", "webp"] }

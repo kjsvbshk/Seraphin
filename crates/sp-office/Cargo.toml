@@ -1,0 +1,38 @@
+[package]
+name = "sp-office"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+sp-core = { path = "../sp-core" }
+sp-convert = { path = "../sp-convert" }
+serde_json = "1"
+# Lectura de contenedores CFB (.doc/.xls/.ppt) para detectar cifrado antes de lanzar un motor.
+# MIT; ya estaba en el árbol (vía `infer`).
+cfb = "0.14"
+# Reescritura de los `.rels` de OOXML antes de dárselos a Office (MIT/Apache-2.0; ya lo usa
+# sp-convert).
+roxmltree = "0.21"
+zip = { version = "2", default-features = false, features = ["deflate"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = [
+    "Wdk_System_Threading",
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_JobObjects",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Registry",
+    "Win32_System_SystemInformation",
+    "Win32_System_Threading",
+] }
+
+[dev-dependencies]
+sp-pdf = { path = "../sp-pdf", features = ["test-util"] }
+tempfile = "3"
+tokio = { version = "1", features = ["rt", "time"] }

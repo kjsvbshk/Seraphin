@@ -1,0 +1,22 @@
+[package]
+name = "sp-reflow"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# Solo por los tipos de contenido de página (Glyph, Rect, Rgba); sin Tauri.
+sp-pdf = { path = "../sp-pdf" }
+sp-core = { path = "../sp-core" }
+# Aviso de depuración cuando una página supera el tope de trazos de la estrategia reglada
+# (ya en el lockfile y en THIRD_PARTY_LICENSES.md por sp-pdf; MIT).
+tracing = "0.1"
+
+[dev-dependencies]
+# PDF de ejemplo locales por papel (crate interno, sin dependencias).
+sp-examples = { path = "../sp-examples" }
+# `test_service()` para leer el corpus docs/examples en los tests.
+sp-pdf = { path = "../sp-pdf", features = ["test-util"] }

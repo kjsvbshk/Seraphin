@@ -1,0 +1,93 @@
+{
+  "version": 2,
+  "skills": {
+    "accessibility": {
+      "source": "addyosmani/web-quality-skills",
+      "commit": "afa8da942115f2961fdbfa80807ea0b232ff6c00",
+      "sourceType": "github",
+      "skillPath": "skills/accessibility/SKILL.md",
+      "computedHash": "c668809f5df57feb87cc06f1bc37fb340d1d92e26bacb6edbeab9258d22e76a5",
+      "installMode": "copy"
+    },
+    "rust-skills": {
+      "source": "leonardomso/rust-skills",
+      "commit": "0e94a9e517cb2539bfd30694f5d785f610c27374",
+      "sourceType": "github",
+      "skillPath": "SKILL.md",
+      "computedHash": "b6f486972d704a07a85678ccf8f4a47b2a5a21d69e93eccc9caeb027dc8edadb",
+      "installMode": "copy"
+    },
+    "tauri-architecture": {
+      "source": "fxckcode/tauri-skills",
+      "commit": "d3959ffae74a04ae0ae8e4ad577e72b66c5e02d4",
+      "sourceType": "github",
+      "skillPath": "skills/tauri-architecture/SKILL.md",
+      "computedHash": "6e6b4163091d6cb177fda6d2bcd6a0a1e1de79914c6dce7bd3aceb8ee1264ca7",
+      "installMode": "copy"
+    },
+    "tauri-frontend": {
+      "source": "fxckcode/tauri-skills",
+      "commit": "d3959ffae74a04ae0ae8e4ad577e72b66c5e02d4",
+      "sourceType": "github",
+      "skillPath": "skills/tauri-frontend/SKILL.md",
+      "computedHash": "2dda0efb7c8f4c0597f494a3ab1828cb56dd90f88285bd08ae70cbe01eccf3bd",
+      "installMode": "copy"
+    },
+    "tauri-plugins": {
+      "source": "fxckcode/tauri-skills",
+      "commit": "d3959ffae74a04ae0ae8e4ad577e72b66c5e02d4",
+      "sourceType": "github",
+      "skillPath": "skills/tauri-plugins/SKILL.md",
+      "computedHash": "289c3b8f5698b1c6e781d925fbf91beecaa105d50172667ec2f8c4279a99fe25",
+      "installMode": "copy"
+    },
+    "tauri-release": {
+      "source": "fxckcode/tauri-skills",
+      "commit": "d3959ffae74a04ae0ae8e4ad577e72b66c5e02d4",
+      "sourceType": "github",
+      "skillPath": "skills/tauri-release/SKILL.md",
+      "computedHash": "e11b671a1b9c8bfd4c5b175842cf687552bbe985d7bb6dc2e9c372f557a426e2",
+      "installMode": "copy"
+    },
+    "tauri-rust": {
+      "source": "fxckcode/tauri-skills",
+      "commit": "d3959ffae74a04ae0ae8e4ad577e72b66c5e02d4",
+      "sourceType": "github",
+      "skillPath": "skills/tauri-rust/SKILL.md",
+      "computedHash": "c9b43cf92ffedd65fa9b43b2064897f0ec4c33057960342cc8a5dbd7da086cff",
+      "installMode": "copy"
+    },
+    "tauri-security": {
+      "source": "fxckcode/tauri-skills",
+      "commit": "d3959ffae74a04ae0ae8e4ad577e72b66c5e02d4",
+      "sourceType": "github",
+      "skillPath": "skills/tauri-security/SKILL.md",
+      "computedHash": "98551d4b33c03fc84861e6059d53d27599dfc52836d978b1945ecdaf3bafa47b",
+      "installMode": "copy"
+    },
+    "tauri-setup": {
+      "source": "fxckcode/tauri-skills",
+      "commit": "d3959ffae74a04ae0ae8e4ad577e72b66c5e02d4",
+      "sourceType": "github",
+      "skillPath": "skills/tauri-setup/SKILL.md",
+      "computedHash": "358a29ff6d93f11c47b69533a667c229324e3264eeb2afb4dfe8a67433b45603",
+      "installMode": "copy"
+    },
+    "tauri-testing": {
+      "source": "fxckcode/tauri-skills",
+      "commit": "d3959ffae74a04ae0ae8e4ad577e72b66c5e02d4",
+      "sourceType": "github",
+      "skillPath": "skills/tauri-testing/SKILL.md",
+      "computedHash": "d272a903d0da75e019c54ae3fa7431deafe0417b855ffc8f4fc16d39af8d2b2e",
+      "installMode": "copy"
+    },
+    "vercel-react-best-practices": {
+      "source": "vercel-labs/agent-skills",
+      "commit": "5a37a6329fbad3666c3207392a6a7c0110e92efb",
+      "sourceType": "github",
+      "skillPath": "skills/react-best-practices/SKILL.md",
+      "computedHash": "7991ed4fbecdac23f47c1a40c243e00a212a9e7f3604db93959b3ae11dffe299",
+      "installMode": "copy"
+    }
+  }
+}

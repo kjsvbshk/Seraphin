@@ -1,0 +1,68 @@
+# Fase 9 · macOS, GitHub Actions y release v1.0.0 — Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** Repositorio listo para ser público, la app completa también en macOS (Apple Silicon), compilación y pruebas en GitHub Actions para Windows y macOS, y un borrador de release v1.0.0 con los dos instaladores.
+
+**Architecture:** El código pasa a ser multiplataforma con `cfg` por SO y una capa Unix en `sp-core`; los motores para mac se preparan con scripts bash propios; la firma digital pasa a Rust puro en los dos SO; HTML/EPUB → PDF en mac con WKWebView. Dos workflows: `ci.yml` (cada push) y `release.yml` (etiqueta `v*`, borrador de release).
+
+**Inventario de partida:** `.superpowers/sdd/2026-11-30-fase9-release/inventory.md` (archivo:línea de todo lo que depende de Windows y su equivalente en mac).
+
+**Spec:** `docs/superpowers/specs/2026-11-27-seraphin-pdf-design.md`.
+
+## Decisiones del usuario (2026-11-30)
+- Los PDF de `docs/examples` salen del repositorio y de su historial (el usuario reescribe el historial); el repo pasará a público.
+- macOS completo en v1.0.0, solo Apple Silicon (arm64).
+- Sin firma de código por ahora; el workflow queda preparado para añadir certificados con secretos.
+- Claude puede hacer commit y push **solo** en la rama `release/v1`; `main`, etiquetas, la release y reescribir el historial son del usuario.
+- El texto del spec sobre LibreOffice como respaldo de PDF → Office se puede actualizar.
+- veraPDF con el Java del sistema: mejora posterior, no entra en esta fase.
+
+## Decisiones del controlador (corregibles)
+- **Firma digital en Rust puro en los dos SO** (`p12-keystore` + `ring` + `sha2` + `zeroize`): un solo camino, nada toca almacenes del sistema. Las pruebas de la Fase 8 (pyHanko, verificación CMS, PDF/A) siguen valiendo y se repiten en los dos SO.
+- **LibreOffice dentro del `.app`** (como en Windows): `.dmg` de ~300 MB.
+- **HTML/EPUB → PDF en mac con WKWebView** (sin red, como en Windows).
+- **macOS mínimo 13** (Ventura): reglas de contenido para iframes y API de impresión disponibles.
+- Límite de memoria en mac por vigilancia periódica (no es un tope duro del núcleo).
+- Atajos con ⌘ en mac. Microsoft Office no existe en mac.
+- Scripts de mac en bash (`scripts/mac/*.sh`), mismas versiones y SHA-256 que Windows cuando aplique.
+- Versión 1.0.0 en los dos SO; borrador de release creado por CI.
+
+## Global Constraints
+- 100 % local, sin red en ejecución, en los dos SO; medir la red también en mac (en Actions).
+- Licencias como en AGENTS.md; LGPL solo como biblioteca aparte; nada GPL (Poppler de LibreOffice fuera también en mac).
+- Nada personal en el repositorio: ningún PDF de `docs/examples`, ni nombres de esos archivos en el código.
+- Windows no puede empeorar: todo lo verificado en las fases 1–8 sigue pasando.
+- Verificación según AGENTS.md; en local `-j 1`; en Actions lo que cada workflow diga.
+- Git: solo la rama `release/v1` (commit y push permitidos); nunca `main`, etiquetas ni `--force`.
+
+---
+
+### Task 0: repositorio listo para ser público
+- `docs/examples/` en `.gitignore` y fuera del índice (`git rm -r --cached` lo hace el usuario o se deja preparado); los archivos siguen en el disco del usuario.
+- Las pruebas no nombran esos archivos: buscan los PDF de ejemplo en `docs/examples` (o `SP_EXAMPLES_DIR`) por características (número de páginas, tipo) o mediante un manifiesto local ignorado por git; si no hay ejemplos, se saltan con un aviso (y `SP_REQUIRE_EXAMPLES=1` lo convierte en fallo). El corpus igual.
+- Revisar el resto del repositorio por datos personales (correos, nombres de equipo, rutas `C:\Users\...` en documentación y pruebas, `.claude/` y `smallpdf-analisis.md`) y proponer qué quitar.
+- Actualizar el spec (LibreOffice ya no es respaldo de PDF → Office).
+- Dejar escritos para el usuario los pasos para quitar `docs/examples` del historial (copia de seguridad, `git filter-repo`, push forzado) y hacer público el repo.
+
+### Task 1: compila en macOS y CI básico
+- A1–A4, A10 del inventario; Office solo en Windows; impresora HTML con `cfg` (de momento no disponible en mac); `tauri.macos.conf.json`; `about.toml` con el destino mac.
+- `.github/workflows/ci.yml`: frontend + matriz windows/macos con fmt, clippy y pruebas que no necesitan motores. Push a `release/v1` y repetir hasta verde.
+
+### Task 2: capa Unix
+- C1 (TreeGuard con grupo de procesos y vigilante de memoria), A5 (rutas locales con `statfs`), A7, A8, D8, D9; pruebas Unix; Windows sin cambios.
+
+### Task 3: motores para mac
+- `scripts/mac/fetch-{vendor,qpdf,tesseract,libheif,libreoffice,verapdf}.sh` (C2–C5c), comprobaciones `otool -L` y `codesign`; los scripts de Windows aceptan `-VcpkgRoot` para Actions; caché en CI.
+
+### Task 4: firma digital portable
+- C6: `sp-sign` en Rust puro en los dos SO, misma API; pruebas de la Fase 8 en los dos SO (pyHanko y verificación CMS independiente); licencias.
+
+### Task 5: motores e integración funcionando en mac
+- A9, OCR/qpdf/heif/LibreOffice con los binarios de la Task 3 y `SP_REQUIRE_*=1` en verde en mac; D3–D7; `.app` con LibreOffice y firma ad-hoc; dmg.
+
+### Task 6: HTML/EPUB → PDF en mac
+- C5e con WKWebView, sin red, pruebas de `print_html` en mac.
+
+### Task 7: release
+- `release.yml` (borrador en etiqueta `v*`, comprobación de versión, SHA256SUMS, artefactos), versión 1.0.0, README (instalar sin firma en los dos SO, límites de mac, `$TMPDIR`, permisos de carpetas), licencias, lista de pruebas manuales en un Mac real. Un ensayo con una etiqueta de prueba en la rama de trabajo (sin publicar) si el usuario lo permite; si no, `workflow_dispatch`.

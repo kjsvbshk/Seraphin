@@ -1,0 +1,32 @@
+[package]
+name = "sp-ocr"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+# Expone `Tesseract::run_for_test` a los tests de integración.
+test-util = []
+
+[dependencies]
+sp-core = { path = "../sp-core" }
+sp-pdf = { path = "../sp-pdf" }
+serde = { version = "1", features = ["derive"] }
+# Opciones de la tarea (`parse_langs`); ya en el árbol.
+serde_json = "1"
+image = { version = "0.25", default-features = false, features = ["png"] }
+# Lectura de la salida hOCR; ya en el árbol.
+roxmltree = "0.21"
+
+[dev-dependencies]
+# PDF de ejemplo locales por papel (crate interno, sin dependencias).
+sp-examples = { path = "../sp-examples" }
+sp-pdf = { path = "../sp-pdf", features = ["test-util"] }
+# Activa `test-util` en los tests de integración de este mismo crate.
+sp-ocr = { path = ".", features = ["test-util"] }
+tempfile = "3"
+# Comprueba que las palabras sintéticas se separan como las espera el motor de la Fase 3.
+sp-reflow = { path = "../sp-reflow" }

@@ -1,0 +1,28 @@
+[package]
+name = "sp-organize"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+sp-core = { path = "../sp-core" }
+serde = { version = "1", features = ["derive"] }
+# Leer el informe JSON de qpdf (firma, marcadores, adjuntos y cifrado); ya en el árbol (MIT/Apache-2.0).
+serde_json = "1"
+# Generar la página en blanco; mismo lopdf que sp-pdf (MIT).
+lopdf = { version = "0.47.0", default-features = false }
+# ZIP con las partes de una división; mismo zip que sp-convert (MIT).
+zip = { version = "2", default-features = false, features = ["deflate"] }
+# Quitar la marca PDF/A del XMP de una copia sin romper el XML; mismo roxmltree que sp-docops
+# (MIT/Apache-2.0).
+roxmltree = "0.21"
+
+[dev-dependencies]
+# Carpetas temporales de las pruebas; ya en el árbol.
+tempfile = "3"
+# Releer las salidas (texto y giro) con PDFium; ya en el árbol (MIT/Apache-2.0).
+sp-pdf = { path = "../sp-pdf", features = ["test-util"] }
+pdfium-render = { version = "0.9", default-features = false, features = ["pdfium_8125", "image_025", "thread_safe"] }

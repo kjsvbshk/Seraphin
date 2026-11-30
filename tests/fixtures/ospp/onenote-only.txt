@@ -1,0 +1,13 @@
+---Processing--------------------------
+---------------------------------------
+PRODUCT ID: 00000-00000-00000-AA000
+SKU ID: 436366de-5579-4f24-96db-3893e4400030
+LICENSE NAME: Office 16, Office16OneNoteFreeR_Bypass edition
+LICENSE DESCRIPTION: Office 16, RETAIL(Free) channel
+LICENSE STATUS:  ---LICENSED--- 
+ERROR CODE: 0x4004FC05 (for information purposes only as the status is licensed)
+ERROR DESCRIPTION: The Software Licensing Service reported that the application has a perpetual grace period.
+Last 5 characters of installed product key: XXXXX
+---------------------------------------
+---------------------------------------
+---Exiting-----------------------------

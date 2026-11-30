@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-save-signature-image"
+description = "Enables the save_signature_image command without any pre-configured scope."
+commands.allow = ["save_signature_image"]
+
+[[permission]]
+identifier = "deny-save-signature-image"
+description = "Denies the save_signature_image command without any pre-configured scope."
+commands.deny = ["save_signature_image"]

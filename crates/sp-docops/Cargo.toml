@@ -1,0 +1,36 @@
+[package]
+name = "sp-docops"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+sp-core = { path = "../sp-core" }
+# qpdf supervisado, entrega de salidas y detección de firma.
+sp-organize = { path = "../sp-organize" }
+# Firma CMS (PAdES B-B) con el `.pfx` del usuario.
+sp-sign = { path = "../sp-sign" }
+# Redibujar los campos de formulario antes de aplanar.
+sp-pdf = { path = "../sp-pdf" }
+serde = { version = "1", features = ["derive"] }
+# Leer el informe JSON de qpdf; ya en el árbol (MIT/Apache-2.0).
+serde_json = "1"
+# Escribir el PDF de superposición (nunca el documento del usuario); ya en el árbol (MIT).
+lopdf = { version = "0.47.0", default-features = false }
+# Leer la imagen de la marca de agua (PNG y JPEG) con límites; ya en el árbol (MIT/Apache-2.0).
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+# Comprimir (Flate) los píxeles de esa imagen; ya en el árbol (MIT/Apache-2.0), con el motor Rust.
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
+# Releer el XMP de la copia PDF/A para comprobarlo; ya en el árbol (MIT/Apache-2.0).
+roxmltree = "0.21"
+
+[dev-dependencies]
+# PDF de ejemplo locales por papel (crate interno, sin dependencias).
+sp-examples = { path = "../sp-examples" }
+# Ya en el árbol: carpetas temporales y releer las salidas con PDFium.
+tempfile = "3"
+sp-pdf = { path = "../sp-pdf", features = ["test-util"] }
+pdfium-render = { version = "0.9", default-features = false, features = ["pdfium_8125", "image_025", "thread_safe"] }

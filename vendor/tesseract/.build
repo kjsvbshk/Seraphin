@@ -1,0 +1,1 @@
+ba33ef1a2fb3c6519e819cd767bb8fd1677f1323 tesseract[core]:x64-windows-static leptonica[core]:x64-windows-static tiff[core]:x64-windows-static overlay=nographics,noopenmp tessdata_fast=4.1.0 7d4322bd2a77,6f2e04d02774,9cf5d576fcc4,c7845420925a,cfc7749b96f6

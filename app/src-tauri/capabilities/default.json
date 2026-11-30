@@ -1,0 +1,31 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main",
+  "description": "Ventana principal: comandos propios, escucha de eventos y el selector de archivos",
+  "windows": ["main"],
+  "permissions": [
+    "allow-open-document",
+    "allow-close-document",
+    "allow-submit-job",
+    "allow-cancel-job",
+    "allow-reveal-in-folder",
+    "allow-open-path",
+    "allow-image-thumbnail",
+    "allow-take-pending-files",
+    "allow-get-capabilities",
+    "allow-refresh-engines",
+    "allow-text-status",
+    "allow-ocr-languages",
+    "allow-import-ocr-language",
+    "allow-remove-ocr-language",
+    "allow-save-signature-image",
+    "allow-list-form-fields",
+    "allow-list-annotations",
+    "allow-page-text-rects",
+    "allow-set-unsaved-changes",
+    "allow-close-discarding-changes",
+    "dialog:allow-open",
+    "core:event:allow-listen",
+    "core:event:allow-unlisten"
+  ]
+}

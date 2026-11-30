@@ -1,0 +1,31 @@
+---Processing--------------------------
+---------------------------------------
+PRODUCT ID: 00000-00000-00000-AA000
+SKU ID: 3ad61e22-e4fe-497f-bdb1-3e51bd872173
+LICENSE NAME: Office 16, Office16O365ProPlusR_Grace edition
+LICENSE DESCRIPTION: Office 16, RETAIL(Grace) channel
+LICENSE STATUS:  ---LICENSED--- 
+ERROR CODE: 0xC004F009
+ERROR DESCRIPTION: The Software Licensing Service reported that the grace period expired.
+Last 5 characters of installed product key: XXXXX
+---------------------------------------
+PRODUCT ID: 00000-00000-00000-AA000
+SKU ID: 436366de-5579-4f24-96db-3893e4400030
+LICENSE NAME: Office 16, Office16OneNoteFreeR_Bypass edition
+LICENSE DESCRIPTION: Office 16, RETAIL(Free) channel
+LICENSE STATUS:  ---LICENSED--- 
+ERROR CODE: 0x4004FC05 (for information purposes only as the status is licensed)
+ERROR DESCRIPTION: The Software Licensing Service reported that the application has a perpetual grace period.
+Last 5 characters of installed product key: XXXXX
+---------------------------------------
+PRODUCT ID: 00000-00000-00000-AA000
+SKU ID: d7279dd0-e175-49fe-a623-8fc2fc00afc4
+LICENSE NAME: Office 16, Office16O365HomePremR_Grace edition
+LICENSE DESCRIPTION: Office 16, RETAIL(Grace) channel
+LICENSE STATUS:  ---NOTIFICATIONS--- 
+ERROR CODE: 0xC004F009
+ERROR DESCRIPTION: The Software Licensing Service reported that the grace period expired.
+Last 5 characters of installed product key: XXXXX
+---------------------------------------
+---------------------------------------
+---Exiting-----------------------------

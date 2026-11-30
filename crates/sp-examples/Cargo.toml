@@ -1,0 +1,13 @@
+[package]
+name = "sp-examples"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+# Ayuda de pruebas y del corpus: localiza los PDF de ejemplo locales (no versionados) por su
+# papel. Sin dependencias. No se publica ni entra en el instalador.
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]

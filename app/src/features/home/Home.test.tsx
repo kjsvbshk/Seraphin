@@ -1,0 +1,214 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+
+vi.mock("../../ipc/native", () => ({ pickPdfs: vi.fn(async () => []) }));
+vi.mock("../../ipc/client", () => ({
+  onJobEvent: vi.fn(async () => () => {}),
+  submitJob: vi.fn(async () => "job-new"),
+  getCapabilities: vi.fn(),
+  refreshEngines: vi.fn(),
+  cancelJob: vi.fn(async () => undefined),
+  openPath: vi.fn(async () => undefined),
+  revealInFolder: vi.fn(async () => undefined),
+  openDocument: vi.fn(),
+  closeDocument: vi.fn(),
+}));
+
+import { cancelJob, revealInFolder, submitJob } from "../../ipc/client";
+import { useCapabilities } from "../capabilities/store";
+import { JobsPanel } from "../jobs/JobsPanel";
+import { useJobs } from "../jobs/store";
+import { Home } from "./Home";
+import { useNav } from "./nav";
+
+beforeEach(() => {
+  useNav.setState({ screen: "home", notice: null });
+  useJobs.getState().reset();
+});
+afterEach(cleanup);
+
+describe("Home", () => {
+  it("muestra las 5 categorías; «PDF a PDF/A» ya está disponible", () => {
+    render(<Home />);
+    for (const c of ["Convertir", "Organizar", "Editar", "Firmar y seguridad", "Comprimir"]) {
+      expect(screen.getByRole("heading", { name: c })).toBeInTheDocument();
+    }
+    const pdfa = screen.getByRole("button", { name: /PDF a PDF\/A/ });
+    expect(pdfa).toBeEnabled();
+    expect(pdfa).not.toHaveTextContent("Pronto");
+  });
+
+  it.each([
+    ["Editar PDF", "edit"],
+    ["Firmar", "sign"],
+    ["Firmar con certificado", "digital-sign"],
+    ["PDF a PDF/A", "pdf-to-pdfa"],
+    ["Recortar", "crop"],
+    ["Rellenar formularios", "forms"],
+    ["Redactar", "redact"],
+    ["Anotar", "annotate"],
+    ["Unir", "merge"],
+    ["Dividir", "split"],
+    ["Extraer páginas", "extract-pages"],
+    ["Borrar páginas", "delete-pages"],
+    ["Rotar", "rotate"],
+    ["Organizar", "organize"],
+    ["Proteger con contraseña", "protect"],
+    ["Desbloquear", "unlock"],
+    ["Aplanar", "flatten"],
+    ["Comprimir", "compress"],
+    ["Numerar páginas", "page-numbers"],
+    ["Marca de agua", "watermark"],
+  ])("«%s» lleva a su pantalla", (nombre, pantalla) => {
+    render(<Home />);
+    fireEvent.click(screen.getByRole("button", { name: nombre }));
+    expect(useNav.getState().screen).toBe(pantalla);
+  });
+
+  it("una herramienta disponible lleva a su pantalla", () => {
+    render(<Home />);
+    fireEvent.click(screen.getByRole("button", { name: "PDF a PNG" }));
+    expect(useNav.getState().screen).toBe("pdf-to-images");
+    expect(useNav.getState().imageFormat).toBe("png");
+  });
+
+  it("el subtítulo cuenta también PDF a Word, Excel y PowerPoint", () => {
+    render(<Home />);
+    expect(screen.getByText(/se pueden pasar a Word, Excel o PowerPoint/)).toBeInTheDocument();
+  });
+
+  it("el subtítulo cuenta las herramientas del editor", () => {
+    render(<Home />);
+    const intro = screen.getByText(/Todo se queda en tu equipo/);
+    for (const tool of [/tu firma/, /recortar/, /tachar/, /rellenar sus formularios/, /anotarlo/]) {
+      expect(intro.textContent).toMatch(tool);
+    }
+  });
+
+  it("el subtítulo menciona el OCR para PDF escaneados", () => {
+    render(<Home />);
+    expect(screen.getByText(/también los escaneados, con OCR/)).toBeInTheDocument();
+  });
+
+  it("«PDF con OCR» está disponible y lleva a su pantalla", () => {
+    render(<Home />);
+    fireEvent.click(screen.getByRole("button", { name: "PDF con OCR" }));
+    expect(useNav.getState().screen).toBe("ocr-pdf");
+  });
+
+  it("PDF a Excel lleva a «Desde PDF» con Excel preseleccionado", () => {
+    render(<Home />);
+    fireEvent.click(screen.getByRole("button", { name: "PDF a Excel" }));
+    expect(useNav.getState().screen).toBe("from-pdf");
+    expect(useNav.getState().officeTarget).toBe("xlsx");
+  });
+});
+
+describe("JobsPanel", () => {
+  it("tarea terminada: motor en español, Abrir y Mostrar en carpeta", () => {
+    useJobs.getState().register("j1", "Imágenes a PDF");
+    useJobs.getState().apply({ kind: "done", id: "j1", outcome: { outputs: ["C:\\o.pdf"], engine: "image", engines: ["image"] } });
+    render(<JobsPanel />);
+    expect(screen.getByText(/Convertido con Motor de imágenes/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Abrir" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Mostrar en carpeta" }));
+    expect(revealInFolder).toHaveBeenCalledWith("C:\\o.pdf");
+  });
+
+  it("tarea en curso: barra de progreso y Cancelar", () => {
+    useJobs.getState().register("j2", "PDF a JPG");
+    useJobs.getState().apply({ kind: "progress", id: "j2", fraction: 0.4, stage: "página 2 de 5" });
+    render(<JobsPanel />);
+    expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "40");
+    expect(screen.getByText("página 2 de 5")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+    expect(cancelJob).toHaveBeenCalledWith("j2");
+  });
+
+  it("tarea fallida: mensaje de error en español", () => {
+    useJobs.getState().register("j3", "x");
+    useJobs.getState().apply({ kind: "failed", id: "j3", error: { code: "io", message: "No se pudo escribir.", detail: null } });
+    render(<JobsPanel />);
+    expect(screen.getByRole("alert")).toHaveTextContent("No se pudo escribir.");
+  });
+});
+
+describe("Home y capacidades", () => {
+  it("si ningún motor convierte a PDF desde imágenes, esa herramienta pasa a «Pronto»", () => {
+    useCapabilities.setState({ caps: { sources: ["pdf"], targets: ["jpg", "png"], pairs: [
+      { from: "pdf", to: "jpg", available: true, engine: "image", reason: null },
+      { from: "pdf", to: "png", available: true, engine: "image", reason: null },
+    ], engines: [] } });
+    render(<Home />);
+    expect(screen.getByRole("button", { name: /Imágenes a PDF\s*Pronto/ })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "PDF a PNG" })).toBeEnabled();
+    useCapabilities.setState({ caps: null });
+  });
+});
+
+describe("JobsPanel: reintento y motores", () => {
+  it("un fallo con spec ofrece Reintentar y reenvía el spec original (sin tocar el motor fijado)", async () => {
+    const spec = {
+      tool: "convert",
+      inputs: ["C:\\a.docx"],
+      options: { to: "pdf", engine_mode: "libre_office" },
+      output: "next_to_input" as const,
+    };
+    useJobs.getState().register("f1", "Documento a PDF", undefined, { spec });
+    useJobs.getState().apply({ kind: "failed", id: "f1", error: { code: "engine_failed", message: "La conversión falló.", detail: null } });
+    render(<JobsPanel />);
+    fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
+    await vi.waitFor(() => expect(submitJob).toHaveBeenCalled());
+    expect(submitJob).toHaveBeenCalledWith(spec);
+  });
+
+  it("muestra el detalle solo cuando Rust lo marca como texto para el usuario", () => {
+    useJobs.getState().register("u1", "ZIP a PDF");
+    useJobs.getState().apply({
+      kind: "failed",
+      id: "u1",
+      error: {
+        code: "unsupported",
+        message: "Este formato no está soportado.",
+        detail: "El ZIP no contiene archivos compatibles",
+        user_detail: true,
+      },
+    });
+    useJobs.getState().register("u2", "Otro");
+    useJobs.getState().apply({
+      kind: "failed",
+      id: "u2",
+      error: { code: "engine_failed", message: "La conversión falló.", detail: "soffice terminó con código 1", user_detail: false },
+    });
+    render(<JobsPanel />);
+    expect(screen.getByText("El ZIP no contiene archivos compatibles")).toBeInTheDocument();
+    expect(screen.queryByText(/soffice/)).toBeNull();
+  });
+
+  it("un archivo con contraseña no ofrece «Reintentar con LibreOffice» aunque fallara Office", () => {
+    const spec = { tool: "convert", inputs: ["C:\\a.docx"], options: { to: "pdf", engine_mode: "ms_office" }, output: "next_to_input" as const };
+    useJobs.getState().register("p1", "Documento a PDF", undefined, { spec });
+    useJobs.getState().apply({
+      kind: "failed",
+      id: "p1",
+      error: { code: "password", message: "El archivo está protegido con contraseña.", detail: null, engine: "ms_office" },
+    });
+    render(<JobsPanel />);
+    expect(screen.queryByRole("button", { name: "Reintentar con LibreOffice" })).toBeNull();
+  });
+
+  it("un PDF protegido no ofrece Reintentar (la contraseña no se conserva)", () => {
+    const spec = { tool: "convert", inputs: ["C:\\a.pdf"], options: { to: "png" }, output: "next_to_input" as const };
+    useJobs.getState().register("f2", "PDF a PNG", undefined, { spec });
+    useJobs.getState().apply({ kind: "failed", id: "f2", error: { code: "password", message: "Protegido.", detail: null } });
+    render(<JobsPanel />);
+    expect(screen.queryByRole("button", { name: "Reintentar" })).toBeNull();
+  });
+
+  it("varios motores se listan en plural", () => {
+    useJobs.getState().register("m1", "Lote");
+    useJobs.getState().apply({ kind: "done", id: "m1", outcome: { outputs: ["C:\\a.pdf", "C:\\b.pdf"], engine: "ms_office", engines: ["ms_office", "libre_office"] } });
+    render(<JobsPanel />);
+    expect(screen.getByText(/Convertido con Microsoft Office, LibreOffice/)).toBeInTheDocument();
+  });
+});
