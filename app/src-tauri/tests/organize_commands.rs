@@ -2,7 +2,7 @@
 //! `qpdf.exe` del repositorio (se salta con `SKIP` si no está).
 #![allow(clippy::unwrap_used)]
 
-use seraphin_pdf_app_lib::commands::{validate_spec, with_qpdf};
+use seraphin_pdf_app_lib::commands::{validate_spec, with_digital_sign, with_qpdf};
 use seraphin_pdf_app_lib::organize::{MAX_INPUTS, OrganizeRunner, RoutingRunner, parse_options};
 use serde_json::{Value, json};
 use sp_convert::{Format, Registry};
@@ -191,7 +191,10 @@ fn routing_picks_the_runner_by_tool() {
 #[test]
 fn merge_job_ends_with_one_output() {
     let vendor = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../vendor/qpdf/bin");
-    if !vendor.join("qpdf.exe").is_file() {
+    if !vendor
+        .join(format!("qpdf{}", std::env::consts::EXE_SUFFIX))
+        .is_file()
+    {
         eprintln!("SKIP: sin vendor/qpdf (scripts/fetch-qpdf.ps1)");
         return;
     }
@@ -232,6 +235,17 @@ fn capabilities_report_the_qpdf_engine() {
         let caps = with_qpdf(empty.clone(), ready);
         let qpdf = caps.engines.iter().find(|e| e.id == "qpdf").unwrap();
         assert_eq!(qpdf.availability, availability);
+    }
+}
+
+#[test]
+fn capabilities_report_digital_sign_only_where_it_works() {
+    let caps = with_digital_sign(Registry::new().capabilities());
+    let sign = caps.engines.iter().find(|e| e.id == "digital_sign");
+    if cfg!(windows) {
+        assert_eq!(sign.unwrap().availability, "ready");
+    } else {
+        assert!(sign.is_none(), "fuera de Windows la firma no se anuncia");
     }
 }
 
@@ -299,7 +313,10 @@ fn a_bad_input_is_named_by_its_position_and_never_by_its_path() {
 #[test]
 fn a_run_error_uses_the_list_position_sent_by_the_interface() {
     let vendor = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../vendor/qpdf/bin");
-    if !vendor.join("qpdf.exe").is_file() {
+    if !vendor
+        .join(format!("qpdf{}", std::env::consts::EXE_SUFFIX))
+        .is_file()
+    {
         eprintln!("SKIP: sin vendor/qpdf (scripts/fetch-qpdf.ps1)");
         return;
     }

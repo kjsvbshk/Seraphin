@@ -1,6 +1,8 @@
 //! Abrir y usar los `.pfx` no deja nada en el sistema: ni certificados en los almacenes del
 //! usuario ni contenedores de claves en disco. Binario aparte (una sola prueba) para que nada
 //! más corra a la vez dentro del proceso.
+// Firma con la API de Windows; fuera de Windows `sp-sign` aún no firma (ver `available`).
+#![cfg(windows)]
 #![allow(clippy::unwrap_used)]
 
 mod common;

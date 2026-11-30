@@ -20,6 +20,8 @@ export interface ToolDef {
   destino?: Format;
   /** Motor que tiene que estar listo (el par de conversión se emite aunque falte). */
   motor?: "tesseract" | "qpdf";
+  /** Función del sistema que además tiene que estar lista (la firma con certificado aún no existe en todos los SO). */
+  requiere?: "digital_sign";
 }
 
 const IMG: Format[] = ["jpg", "png", "gif", "bmp", "tiff", "webp", "heic"];
@@ -50,6 +52,7 @@ export function acceptedFormats(tool: ToolDef, caps: Capabilities | null): Forma
 /** ¿Se puede usar? Existe su pantalla y, si convierte, algún motor soporta alguna de sus entradas. */
 export function toolAvailable(tool: ToolDef, caps: Capabilities | null): boolean {
   if (tool.motor && caps && !engineReady(caps.engines, tool.motor)) return false;
+  if (tool.requiere && caps && !engineReady(caps.engines, tool.requiere)) return false;
   return tool.disponible && (!tool.destino || acceptedFormats(tool, caps).length > 0);
 }
 
@@ -85,7 +88,7 @@ export const TOOLS: ToolDef[] = [
   conQpdf("page-numbers", "Numerar páginas", "Editar"),
   // Firmar y seguridad
   conQpdf("sign", "Firmar", "Firmar y seguridad"),
-  conQpdf("digital-sign", "Firmar con certificado", "Firmar y seguridad"),
+  { ...conQpdf("digital-sign", "Firmar con certificado", "Firmar y seguridad"), requiere: "digital_sign" },
   conQpdf("protect", "Proteger con contraseña", "Firmar y seguridad"),
   conQpdf("unlock", "Desbloquear", "Firmar y seguridad"),
   conQpdf("flatten", "Aplanar", "Firmar y seguridad"),

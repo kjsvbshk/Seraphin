@@ -1,3 +1,5 @@
+// Firma con la API de Windows; fuera de Windows `sp-sign` aún no firma (ver `available`).
+#![cfg(windows)]
 #![allow(clippy::unwrap_used)]
 
 mod common;

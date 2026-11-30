@@ -30,6 +30,7 @@ use crate::der;
 use crate::hash::sha256;
 use crate::password::Password;
 use crate::password::wipe;
+use crate::types::{KeyAlgorithm, PurposeNotice, ValidityNotice};
 
 /// Tamaño máximo de un `.pfx` (los reales ocupan unos pocos KB).
 const MAX_PFX_BYTES: u64 = 1 << 20;
@@ -38,18 +39,6 @@ const E_INVALID_PASSWORD: i32 = 0x8007_0056_u32 as i32;
 /// RSA de menos bits se rechaza por débil.
 const MIN_RSA_BITS: u32 = 2048;
 
-/// Tipo de clave del certificado.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[non_exhaustive]
-pub enum KeyAlgorithm {
-    /// RSA (firma PKCS#1 v1.5 con SHA-256).
-    Rsa { bits: u32 },
-    /// ECDSA sobre P-256 (ecdsa-with-SHA256).
-    EcdsaP256,
-    /// ECDSA sobre P-384 (ecdsa-with-SHA256: el resumen de PAdES aquí es siempre SHA-256).
-    EcdsaP384,
-}
-
 impl KeyAlgorithm {
     fn family(self) -> SigFamily {
         match self {
@@ -57,27 +46,6 @@ impl KeyAlgorithm {
             Self::EcdsaP256 | Self::EcdsaP384 => SigFamily::Ecdsa,
         }
     }
-}
-
-/// Aviso sobre la validez del certificado: se puede firmar igual (lo decide el usuario), pero
-/// un lector mostrará la firma como no válida o dudosa.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[non_exhaustive]
-pub enum ValidityNotice {
-    /// El certificado ya caducó.
-    Expired,
-    /// El certificado todavía no es válido.
-    NotYetValid,
-}
-
-/// Aviso sobre el propósito del certificado: su uso extendido (EKU) no incluye la firma de
-/// documentos ni el correo protegido. Se puede firmar igual; un lector puede advertirlo.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[non_exhaustive]
-pub enum PurposeNotice {
-    /// El EKU no incluye documentSigning, emailProtection, anyExtendedKeyUsage ni los de firma de
-    /// documentos de Adobe o Microsoft.
-    NotForDocuments,
 }
 
 /// Búfer que se sobrescribe con ceros al soltarse (contraseña UTF-16 y bytes del `.pfx`).

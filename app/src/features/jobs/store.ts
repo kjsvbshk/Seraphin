@@ -87,6 +87,7 @@ function blank(id: string, titulo = "Tarea"): JobView {
 export function engineLabel(id: string | null): string | null {
   if (!id) return null;
   const names: Record<string, string> = {
+    digital_sign: "Firma con certificado",
     image: "Motor de imágenes",
     libre_office: "LibreOffice",
     ms_office: "Microsoft Office",

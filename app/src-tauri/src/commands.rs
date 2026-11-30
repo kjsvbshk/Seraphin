@@ -105,7 +105,9 @@ pub struct AppState {
     pub pdf: PdfHandle,
     pub queue: Arc<JobQueue>,
     pub registry: Arc<Registry>,
-    /// Motor de Microsoft Office (su sondeo guardado se descarta al volver a detectar).
+    /// Motor de Microsoft Office (su sondeo guardado se descarta al volver a detectar). Solo
+    /// Windows.
+    #[cfg(windows)]
     pub ms_office: Arc<sp_office::MsOfficeEngine>,
     /// Formatos que algún motor registrado sabe leer; las entradas de `submit_job` deben ser de
     /// estos. Se recalcula en `refresh_engines`.
@@ -142,8 +144,21 @@ pub fn with_qpdf(mut caps: Capabilities, ready: bool) -> Capabilities {
     caps.engines.push(EngineStatus {
         id: "qpdf".into(),
         availability: if ready { "ready" } else { "missing" }.into(),
-        detail: (!ready).then(|| "falta qpdf.exe".into()),
+        detail: (!ready).then(|| format!("falta qpdf{}", std::env::consts::EXE_SUFFIX)),
     });
+    caps
+}
+
+/// Añade a las capacidades la firma con certificado (`digital_sign`) donde existe (Windows). En
+/// otros sistemas aún no hay firma: no se anuncia y la interfaz no ofrece la herramienta.
+pub fn with_digital_sign(mut caps: Capabilities) -> Capabilities {
+    if sp_sign::available() {
+        caps.engines.push(EngineStatus {
+            id: "digital_sign".into(),
+            availability: "ready".into(),
+            detail: None,
+        });
+    }
     caps
 }
 
@@ -321,9 +336,11 @@ pub async fn submit_job(
 pub async fn get_capabilities(state: State<'_, AppState>) -> Result<Capabilities, SpError> {
     let registry = Arc::clone(&state.registry);
     let qpdf = state.qpdf_ready;
-    tauri::async_runtime::spawn_blocking(move || with_qpdf(registry.capabilities(), qpdf))
-        .await
-        .map_err(join_err)
+    tauri::async_runtime::spawn_blocking(move || {
+        with_digital_sign(with_qpdf(registry.capabilities(), qpdf))
+    })
+    .await
+    .map_err(join_err)
 }
 
 /// Vuelve a detectar los motores (p. ej. tras instalar LibreOffice) y devuelve las capacidades.
@@ -331,12 +348,14 @@ pub async fn get_capabilities(state: State<'_, AppState>) -> Result<Capabilities
 pub async fn refresh_engines(state: State<'_, AppState>) -> Result<Capabilities, SpError> {
     let registry = Arc::clone(&state.registry);
     let sources = Arc::clone(&state.sources);
+    #[cfg(windows)]
     let ms_office = Arc::clone(&state.ms_office);
     let qpdf = state.qpdf_ready;
     tauri::async_runtime::spawn_blocking(move || {
         // El usuario pide volver a detectar (p. ej. acaba de activar Office): sondeo forzado.
+        #[cfg(windows)]
         ms_office.probe_forced();
-        with_qpdf(refresh_capabilities(&registry, &sources), qpdf)
+        with_digital_sign(with_qpdf(refresh_capabilities(&registry, &sources), qpdf))
     })
     .await
     .map_err(join_err)

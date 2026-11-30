@@ -9,6 +9,8 @@ workspace = true
 
 [dependencies]
 sp-core = { path = "../sp-core" }
+
+[target.'cfg(windows)'.dependencies]
 # API criptográfica de Windows (PFXImportCertStore efímero, NCrypt, BCrypt; zona horaria); ya en el árbol
 # (`windows` 0.62, MIT/Apache-2.0). El CMS se codifica a mano en DER: sin crates nuevos.
 windows = { version = "0.62", features = [

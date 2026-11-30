@@ -57,7 +57,10 @@ describe("TOOLS de Organizar", () => {
 
 describe("TOOLS de seguridad y ajustes", () => {
   it("tool_tiles_available_and_hidden_without_qpdf", () => {
-    const caps = (availability: "ready" | "missing") => ({ sources: [], targets: [], pairs: [], engines: [{ id: "qpdf", availability, detail: null }] });
+    const caps = (availability: "ready" | "missing") => ({
+      sources: [], targets: [], pairs: [],
+      engines: [{ id: "qpdf", availability, detail: null }, { id: "digital_sign", availability: "ready" as const, detail: null }],
+    });
     for (const id of ["protect", "unlock", "flatten", "compress", "page-numbers", "watermark", "edit", "sign", "crop", "redact", "forms", "annotate", "pdf-to-pdfa", "digital-sign"]) {
       const tool = TOOLS.find((t) => t.id === id)!;
       expect(tool.motor, id).toBe("qpdf");
@@ -65,6 +68,18 @@ describe("TOOLS de seguridad y ajustes", () => {
       expect(toolAvailable(tool, caps("ready")), id).toBe(true);
       expect(toolAvailable(tool, caps("missing")), id).toBe(false);
     }
+  });
+});
+
+describe("Firmar con certificado", () => {
+  it("solo se ofrece donde Rust anuncia la firma (no existe aún en macOS)", () => {
+    const tool = TOOLS.find((t) => t.id === "digital-sign")!;
+    const qpdf = { id: "qpdf", availability: "ready" as const, detail: null };
+    const sign = { id: "digital_sign", availability: "ready" as const, detail: null };
+    const caps = (engines: (typeof qpdf)[]) => ({ sources: [], targets: [], pairs: [], engines });
+    expect(toolAvailable(tool, caps([qpdf, sign]))).toBe(true);
+    expect(toolAvailable(tool, caps([qpdf]))).toBe(false);
+    expect(toolAvailable(tool, caps([sign]))).toBe(false);
   });
 });
 
