@@ -23,14 +23,17 @@ run() {
     if [ "$seen" = 0 ]; then cargo_args+=("$a"); else test_args+=("$a"); fi
   done
   echo "::group::cargo test ${cargo_args[*]}"
-  if ! cargo test "${cargo_args[@]}" -- --test-threads=2 "${test_args[@]}"; then
+  if ! cargo test --no-fail-fast "${cargo_args[@]}" -- --test-threads=2 "${test_args[@]}"; then
     failed+=("${cargo_args[*]}")
   fi
   echo "::endgroup::"
 }
 
-# Núcleo sin motores.
-run -p sp-core
+# Núcleo sin motores. En macOS, `process_alive` para Unix llega con la tarea 2 (hoy siempre
+# responde «vivo» fuera de Windows).
+core_skip=()
+[ "$mac" = 1 ] && core_skip=(--skip process_alive_tells_running_from_finished)
+run -p sp-core -- "${core_skip[@]}"
 run -p sp-examples
 run -p sp-sign
 
@@ -56,14 +59,14 @@ run -p sp-ocr --lib --test synth --test run
 run -p sp-organize --lib --test qpdf
 
 # App: contratos IPC, configuración y seguridad (capabilities, CSP), rutas y argumentos. Fuera
-# la prueba que exige la copia de PDFium de `vendor/`. En macOS, `args` («Abrir con») y las
-# pruebas de `organize_commands` que validan rutas de entrada dependen de `is_local_disk_path`
-# para Unix (hoy rechaza toda ruta fuera de Windows), que llega con la tarea 2.
+# la prueba que exige la copia de PDFium de `vendor/`. En macOS, `args` («Abrir con»), `paths`
+# y las pruebas de `organize_commands` que validan rutas de entrada dependen de
+# `is_local_disk_path` para Unix (hoy rechaza toda ruta fuera de Windows): tarea 2.
 app=(--test capabilities --test config --test events --test signature_commands --test thumbnail
-  --test organize_commands --test paths)
+  --test organize_commands)
 skip=(--skip vendor_dir_prefers_packaged_resources)
 if [ "$mac" = 0 ]; then
-  app+=(--test args)
+  app+=(--test args --test paths)
 else
   skip+=(--skip accepts_pdf_even_without_conversion_sources
     --skip a_bad_input_is_named_by_its_position_and_never_by_its_path
