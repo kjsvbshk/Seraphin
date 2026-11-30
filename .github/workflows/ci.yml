@@ -31,6 +31,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
 
       - uses: pnpm/action-setup@v4
         with:
@@ -67,12 +69,17 @@ jobs:
           - macos-15
     steps:
       - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
 
       # Lee `rust-toolchain.toml` (stable + rustfmt + clippy) y registra los «problem matchers»
       # de rustc, clippy y rustfmt: los errores salen como anotaciones del run.
       - uses: actions-rust-lang/setup-rust-toolchain@v1
         with:
           cache: false
+          # Sin esto la acción exporta RUSTFLAGS="-D warnings", que anula los rustflags de
+          # `.cargo/config.toml` (+crt-static en Windows). clippy ya lleva su `-D warnings`.
+          rustflags: ""
 
       - uses: Swatinem/rust-cache@v2
         with:

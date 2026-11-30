@@ -390,6 +390,11 @@ fn macos_config_only_changes_the_bundle() {
         bundle.get("resources").is_none(),
         "los recursos son comunes"
     );
+    assert_eq!(
+        mac["bundle"]["targets"],
+        serde_json::json!(["app", "dmg"]),
+        "en mac no se empaqueta NSIS"
+    );
     assert_eq!(mac["bundle"]["macOS"]["signingIdentity"], "-");
     assert_eq!(mac["bundle"]["macOS"]["minimumSystemVersion"], "13.0");
     // La asociación de PDF sigue siendo la misma que en Windows, con el UTI de macOS.
