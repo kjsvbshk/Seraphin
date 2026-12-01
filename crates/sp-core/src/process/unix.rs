@@ -74,7 +74,16 @@ impl TreeGuard {
             return guard;
         };
         // SAFETY: `getpgid` solo lee el grupo de un pid; no toca memoria nuestra.
-        if unsafe { libc::getpgid(pid) } != pid {
+        let pgid = unsafe { libc::getpgid(pid) };
+        // ESRCH: el hijo ya salió (es un zombi que nadie ha recogido: quien llama aún tiene su
+        // `Child`), así que su pid no se ha reutilizado y ningún otro grupo puede tener ese
+        // número. No es un fallo de la guarda: se sigue como si encabezara su grupo (señalarlo
+        // como grupo da, como mucho, ESRCH). Si la orden no pasó por `configure` y el hijo ya
+        // salió, la guarda no lo detecta: el hijo comparte nuestro grupo y lo que deje vivo no se
+        // mata (riesgo aceptado; todos los motores llaman a `configure`).
+        let exited =
+            pgid == -1 && std::io::Error::last_os_error().raw_os_error() == Some(libc::ESRCH);
+        if pgid != pid && !exited {
             return guard;
         }
         guard.pgid = Some(pid);
@@ -101,8 +110,14 @@ impl TreeGuard {
     }
 
     /// Mata el grupo y recoge el proceso directo.
+    ///
+    /// Se señala antes de recoger al líder: mientras sea un zombi su pid (y por tanto el número
+    /// del grupo) no se reutiliza. Esa invariante no siempre se cumple: si quien llama ya lo
+    /// recogió (`try_wait`, `JobCtx::wait_child`) y el grupo quedó vacío, el número podría
+    /// reutilizarse antes de `killpg`. Riesgo residual: macOS asigna los pids en orden creciente
+    /// (hasta 99 999 antes de volver a empezar), así que reutilizarlo en milisegundos es
+    /// prácticamente imposible. Lo mismo vale para `reap` y `Drop`.
     pub fn kill_tree(&self, child: &mut Child) {
-        // Antes de recoger al líder: mientras sea un zombi su pid (y el del grupo) no se reutiliza.
         self.signal();
         let _ = child.kill();
         let _ = child.wait();
@@ -183,6 +198,9 @@ pub fn process_alive(pid: u32) -> bool {
 /// el nuestro (en macOS: hora de arranque y ejecutable del líder, o, si el líder ya murió, que
 /// todos los miembros sean ejecutables de la misma carpeta). Fuera de macOS no hay forma
 /// segura de comprobarlo: no mata nada y solo borra marcas. Al mejor esfuerzo.
+///
+/// Las guardas escriben sus marcas en `std::env::temp_dir()`: `root` debe ser esa carpeta (la
+/// app la pasa en `sweep_leftovers`; las pruebas usan otra para sus marcas copiadas).
 pub fn sweep_orphan_process_groups(root: &Path, is_alive: &dyn Fn(u32) -> bool) {
     let Ok(entries) = std::fs::read_dir(root) else {
         return;
@@ -260,13 +278,22 @@ mod mac {
         }
     }
 
-    /// Pids del grupo (`None` si libproc falla; vacío si el grupo ya no existe).
+    /// Pids del grupo (`None` si libproc falla; vacío si el grupo no tiene procesos listables).
+    ///
+    /// `proc_listpgrppids` (vía `proc_listpids`) devuelve 0, no -1, cuando falla: se pone errno
+    /// a 0 antes y un resultado ≤ 0 con errno distinto de 0 es un fallo. Aun así, una lista vacía
+    /// no prueba nada: quien la usa comprueba si el grupo sigue existiendo.
     fn members(pgid: libc::pid_t) -> Option<Vec<libc::pid_t>> {
         let mut pids = [0 as libc::pid_t; MAX_MEMBERS];
         let bytes = libc::c_int::try_from(size_of_val(&pids)).ok()?;
+        // SAFETY: `__error` devuelve el puntero al errno de este hilo, válido mientras viva.
+        unsafe {
+            *libc::__error() = 0;
+        }
         // SAFETY: el búfer es nuestro y tiene `bytes` bytes; libproc no escribe más.
         let r = unsafe { libc::proc_listpgrppids(pgid, pids.as_mut_ptr().cast(), bytes) };
-        if r < 0 {
+        let errno = std::io::Error::last_os_error().raw_os_error().unwrap_or(0);
+        if r < 0 || (r == 0 && errno != 0) {
             return None;
         }
         // Se ignora el valor devuelto (bytes o recuento según la versión): el búfer iba a
@@ -286,8 +313,12 @@ mod mac {
         Some(PathBuf::from(std::ffi::OsStr::from_bytes(&buf[..n])))
     }
 
-    /// Marca `sp-pgroup-{app}-{pgid}` con la hora de arranque y el ejecutable del líder.
+    /// Marca `sp-pgroup-{app}-{pgid}` con la hora de arranque y el ejecutable del líder, en
+    /// `std::env::temp_dir()`: la misma carpeta que la app pasa a
+    /// [`super::sweep_orphan_process_groups`] al arrancar (`sweep_leftovers`).
     pub(super) fn write_marker(pgid: libc::pid_t) -> Option<PathBuf> {
+        use std::io::Write;
+        use std::os::unix::fs::OpenOptionsExt;
         let Usage::Ok(info) = rusage(pgid) else {
             return None;
         };
@@ -295,7 +326,18 @@ mod mac {
         let path =
             std::env::temp_dir().join(format!("{MARKER_PREFIX}{}-{pgid}", std::process::id()));
         let text = format!("{}\n{}\n", info.ri_proc_start_abstime, exe.display());
-        std::fs::write(&path, text).ok()?;
+        // Nunca se reutiliza ni se sigue un enlace que otro haya dejado con ese nombre.
+        let mut file = std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .custom_flags(libc::O_NOFOLLOW)
+            .open(&path)
+            .ok()?;
+        if file.write_all(text.as_bytes()).is_err() {
+            drop(file);
+            let _ = std::fs::remove_file(&path);
+            return None;
+        }
         Some(path)
     }
 
@@ -340,6 +382,68 @@ mod mac {
         }
     }
 
+    /// Memoria de un proceso para el vigilante.
+    #[derive(Clone, Copy)]
+    enum Measure {
+        Bytes(u64),
+        Gone,
+        Failed,
+    }
+
+    fn footprint(pid: libc::pid_t) -> Measure {
+        match rusage(pid) {
+            Usage::Ok(info) => Measure::Bytes(info.ri_phys_footprint),
+            Usage::Gone => Measure::Gone,
+            Usage::Failed => Measure::Failed,
+        }
+    }
+
+    /// Qué hace el vigilante tras una medida.
+    #[derive(Debug, PartialEq, Eq)]
+    enum Step {
+        /// Sigue vigilando.
+        Continue,
+        /// El grupo ya no existe: termina.
+        Stop,
+        /// No se pudo medir: mata el grupo (falla cerrado).
+        Kill,
+        /// Se pasó del tope: mata el grupo y lo anota.
+        KillExceeded,
+    }
+
+    /// Una vuelta del vigilante, con el listado, la existencia del grupo y la medida inyectados
+    /// (para probar los fallos de libproc).
+    fn watch_step(
+        pgid: libc::pid_t,
+        max: u64,
+        list: &dyn Fn(libc::pid_t) -> Option<Vec<libc::pid_t>>,
+        exists: &dyn Fn(libc::pid_t) -> bool,
+        measure: &dyn Fn(libc::pid_t) -> Measure,
+    ) -> Step {
+        let Some(pids) = list(pgid) else {
+            return Step::Kill;
+        };
+        if pids.is_empty() {
+            // Sin miembros listados pero con el grupo vivo: libproc falló sin decirlo. Con el
+            // líder ya muerto (zombi sin recoger) el grupo también «existe»; matarlo entonces no
+            // tiene efecto, así que se trata igual.
+            return if exists(pgid) { Step::Kill } else { Step::Stop };
+        }
+        let mut total: u64 = 0;
+        for pid in pids {
+            match measure(pid) {
+                Measure::Bytes(b) => total = total.saturating_add(b),
+                Measure::Gone => {}
+                Measure::Failed => return Step::Kill,
+            }
+        }
+        if total > max {
+            Step::KillExceeded
+        } else {
+            Step::Continue
+        }
+    }
+
     /// Lanza el vigilante. `None` si libproc no puede medir al líder (el límite no se aplicaría).
     pub(super) fn spawn_watcher(
         pgid: libc::pid_t,
@@ -360,31 +464,18 @@ mod mac {
                         Err(RecvTimeoutError::Timeout) => {}
                         _ => return,
                     }
-                    let Some(pids) = members(pgid) else {
-                        // Sin poder medir no se sigue sin límite: falla cerrado.
-                        kill(pgid);
-                        return;
-                    };
-                    if pids.is_empty() {
-                        return;
-                    }
-                    let mut total: u64 = 0;
-                    for pid in pids {
-                        match rusage(pid) {
-                            Usage::Ok(info) => {
-                                total = total.saturating_add(info.ri_phys_footprint);
-                            }
-                            Usage::Gone => {}
-                            Usage::Failed => {
-                                kill(pgid);
-                                return;
-                            }
+                    match watch_step(pgid, max, &members, &super::group_exists, &footprint) {
+                        Step::Continue => {}
+                        Step::Stop => return,
+                        Step::Kill => {
+                            kill(pgid);
+                            return;
                         }
-                    }
-                    if total > max {
-                        exceeded.store(true, Ordering::Release);
-                        kill(pgid);
-                        return;
+                        Step::KillExceeded => {
+                            exceeded.store(true, Ordering::Release);
+                            kill(pgid);
+                            return;
+                        }
                     }
                 }
             })
@@ -392,11 +483,63 @@ mod mac {
         Some((stop, handle))
     }
 
-    /// Solo con miembros vistos en esta vuelta: el número del grupo no puede estar reutilizado.
+    /// Solo tras ver el grupo vivo en esta vuelta: su número no puede estar reutilizado.
     fn kill(pgid: libc::pid_t) {
         // SAFETY: señal a nuestro grupo; sin punteros.
         unsafe {
             libc::killpg(pgid, libc::SIGKILL);
+        }
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::{Measure, Step, watch_step};
+
+        const MB: u64 = 1024 * 1024;
+
+        fn step(
+            list: Option<Vec<libc::pid_t>>,
+            exists: bool,
+            measure: &dyn Fn(libc::pid_t) -> Measure,
+        ) -> Step {
+            watch_step(7, 100 * MB, &|_| list.clone(), &|_| exists, measure)
+        }
+
+        #[test]
+        fn a_failed_listing_kills_the_group() {
+            assert_eq!(step(None, true, &|_| Measure::Bytes(0)), Step::Kill);
+        }
+
+        #[test]
+        fn an_empty_listing_of_a_live_group_is_a_failure() {
+            assert_eq!(step(Some(vec![]), true, &|_| Measure::Bytes(0)), Step::Kill);
+            assert_eq!(
+                step(Some(vec![]), false, &|_| Measure::Bytes(0)),
+                Step::Stop
+            );
+        }
+
+        #[test]
+        fn a_failed_measure_kills_and_gone_members_do_not_count() {
+            assert_eq!(
+                step(Some(vec![7, 8]), true, &|_| Measure::Failed),
+                Step::Kill
+            );
+            let gone_or_small = |pid| {
+                if pid == 8 {
+                    Measure::Gone
+                } else {
+                    Measure::Bytes(MB)
+                }
+            };
+            assert_eq!(step(Some(vec![7, 8]), true, &gone_or_small), Step::Continue);
+        }
+
+        #[test]
+        fn the_group_total_decides() {
+            let each = |_| Measure::Bytes(60 * MB);
+            assert_eq!(step(Some(vec![7]), true, &each), Step::Continue);
+            assert_eq!(step(Some(vec![7, 8]), true, &each), Step::KillExceeded);
         }
     }
 }

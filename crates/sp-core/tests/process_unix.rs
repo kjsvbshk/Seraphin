@@ -166,6 +166,11 @@ mod mac {
     #[test]
     fn memory_watch_kills_the_group_only_when_exceeded() {
         let Some((ok, exceeded, _)) = run_limited(20, 2 * 1024 * 1024 * 1024) else {
+            // En CI no se puede saltar: sin esta prueba el vigilante no se comprueba nunca.
+            assert!(
+                std::env::var_os("CI").is_none(),
+                "falta python3 en CI: la prueba del vigilante no puede saltarse"
+            );
             eprintln!("SKIP: sin python3");
             return;
         };
@@ -229,5 +234,54 @@ mod mac {
 
         drop(guard);
         assert!(!own.exists(), "la guarda borra su marca al soltarse");
+    }
+
+    /// `sh` que deja un `sleep 30` en el grupo y sale; se recoge al líder. Devuelve la guarda
+    /// (para soltarla al final), el pid del nieto, el pgid y el texto de su marca.
+    fn orphaned_group(dir: &Path) -> (TreeGuard, u32, u32, String) {
+        let pidfile = dir.join("nieto");
+        let mut cmd = quiet("sh");
+        cmd.args([
+            "-c",
+            &format!("sleep 30 & echo $! > '{}'", pidfile.display()),
+        ]);
+        TreeGuard::configure(&mut cmd);
+        let mut child = cmd.spawn().unwrap();
+        let guard = TreeGuard::attach(&child);
+        let pgid = child.id();
+        let own = std::env::temp_dir().join(marker(std::process::id(), pgid));
+        let text = std::fs::read_to_string(&own).expect("la guarda deja su marca");
+        let grandchild = read_pid(&pidfile);
+        assert!(child.wait().unwrap().success());
+        (guard, grandchild, pgid, text)
+    }
+
+    #[test]
+    fn startup_sweep_kills_a_group_whose_leader_died_if_members_match() {
+        let dir = tempfile::tempdir().unwrap();
+        let (guard, grandchild, pgid, text) = orphaned_group(dir.path());
+        assert!(process_alive(grandchild));
+
+        // Negativa: la marca dice que el líder era de otra carpeta; `sleep` no lo es.
+        let root = tempfile::tempdir().unwrap();
+        let fake = root.path().join(marker(999_999, pgid));
+        let (start, _) = text.split_once('\n').unwrap();
+        std::fs::write(&fake, format!("{start}\n/seraphin-no-such-dir/sh\n")).unwrap();
+        sweep_orphan_process_groups(root.path(), &|_| false);
+        assert!(
+            process_alive(grandchild),
+            "mató un grupo que no podía comprobar"
+        );
+        assert!(!fake.exists());
+
+        // La marca verdadera: el líder murió, el miembro es de su carpeta y arrancó después.
+        let real = root.path().join(marker(999_999, pgid));
+        std::fs::write(&real, &text).unwrap();
+        sweep_orphan_process_groups(root.path(), &|_| false);
+        assert!(
+            gone_within(grandchild, Duration::from_secs(5)),
+            "el nieto huérfano sigue vivo"
+        );
+        drop(guard);
     }
 }

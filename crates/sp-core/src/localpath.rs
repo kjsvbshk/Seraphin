@@ -15,6 +15,11 @@ use std::path::{Component, Prefix};
 ///   `/Network`, los puntos de montaje automático de red de macOS (sin distinguir mayúsculas,
 ///   como APFS). Los montajes de red en `/Volumes` solo se detectan con el disco:
 ///   [`is_canonical_local_disk_path`].
+///
+/// Riesgo residual en Unix: la forma no sigue enlaces. Un enlace local que apunte a `/net/…`
+/// pasa esta comprobación y `canonicalize` dispara el montaje automático (luego `statfs` lo
+/// rechaza). Lo mismo con `/home` (`auto_home` de macOS, que monta según `/etc/auto_home`, en
+/// un equipo sin configurar no apunta a la red y se deja pasar).
 #[must_use]
 pub fn is_local_disk_path(p: &Path) -> bool {
     #[cfg(windows)]
