@@ -32,16 +32,16 @@ jobs:
     name: Interfaz
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           persist-credentials: false
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
         with:
           # Misma versión que en local (app/package.json no fija `packageManager`).
           version: 10.25.0
 
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version: lts/*
           cache: pnpm
@@ -66,72 +66,60 @@ jobs:
     with:
       libreoffice: false
 
-  rust:
-    name: Rust (${{ matrix.os }})
+  # Windows con los motores del trabajo `vendor`.
+  rust-windows:
+    name: Rust (windows-latest)
     needs: vendor
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os:
-          - windows-latest
-          # macos-14 ya no está disponible en Actions; macos-15 es Apple Silicon (arm64).
-          - macos-15
+    runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           persist-credentials: false
 
       # Lee `rust-toolchain.toml` (stable + rustfmt + clippy) y registra los «problem matchers»
       # de rustc, clippy y rustfmt: los errores salen como anotaciones del run.
-      - uses: actions-rust-lang/setup-rust-toolchain@v1
+      - uses: actions-rust-lang/setup-rust-toolchain@166cdcfd11aee3cb47222f9ddb555ce30ddb9659 # v1.17.0
         with:
           cache: false
           # Sin esto la acción exporta RUSTFLAGS="-D warnings", que anula los rustflags de
           # `.cargo/config.toml` (+crt-static en Windows). clippy ya lleva su `-D warnings`.
           rustflags: ""
 
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           shared-key: ci
 
-      # Windows: veraPDF (pruebas de PDF/A de sp-docops) necesita Java; los motores llegan del
-      # trabajo `vendor` como un tar (conserva la estructura de vendor/ y vendor-dev/).
-      - uses: actions/setup-java@v5
-        if: runner.os == 'Windows'
+      # veraPDF (pruebas de PDF/A de sp-docops) necesita Java; los motores llegan del trabajo
+      # `vendor` como un tar (conserva la estructura de vendor/ y vendor-dev/).
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
         with:
           distribution: temurin
           java-version: "21"
 
-      - uses: actions/download-artifact@v4
-        if: runner.os == 'Windows'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: vendor-windows-latest
 
       - name: Motores (vendor/)
-        if: runner.os == 'Windows'
         shell: bash
         run: |
           tar -xzf vendor-pack.tar.gz
           rm vendor-pack.tar.gz
           cat vendor/*/VERSION
 
-      # Windows: la interfaz compilada de verdad (las pruebas de `print_html` comprueban que sus
-      # recursos de `dist/assets` no se leen desde las ventanas de impresión).
-      - uses: pnpm/action-setup@v4
-        if: runner.os == 'Windows'
+      # La interfaz compilada de verdad (las pruebas de `print_html` comprueban que sus recursos
+      # de `dist/assets` no se leen desde las ventanas de impresión).
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
         with:
           version: 10.25.0
 
-      - uses: actions/setup-node@v5
-        if: runner.os == 'Windows'
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version: lts/*
           cache: pnpm
           cache-dependency-path: app/pnpm-lock.yaml
 
       - name: Interfaz (dist/)
-        if: runner.os == 'Windows'
         run: |
           pnpm -C app install --frozen-lockfile
           pnpm -C app build
@@ -143,9 +131,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p "$SP_EXAMPLES_DIR"
-          for d in app/dist vendor/pdfium/bin vendor/libheif/bin vendor/libreoffice \
-                   vendor/tesseract/bin vendor/tesseract/tessdata vendor/tesseract/licenses \
-                   vendor/qpdf/bin vendor/qpdf/licenses vendor/libheif/licenses vendor/pdfium/licenses; do
+          for d in app/dist vendor/pdfium/bin vendor/libheif/bin vendor/libreoffice                    vendor/tesseract/bin vendor/tesseract/tessdata vendor/tesseract/licenses                    vendor/qpdf/bin vendor/qpdf/licenses vendor/libheif/licenses vendor/pdfium/licenses; do
             if [ ! -d "$d" ] || [ -z "$(ls -A "$d")" ]; then
               mkdir -p "$d"
               touch "$d/.ci-placeholder"
@@ -160,15 +146,12 @@ jobs:
       - name: Clippy
         run: cargo clippy --workspace --all-targets -- -D warnings
 
-      # Pruebas (lista y porqué en `.github/ci-tests.sh`). En Windows, con motores: la falta de
-      # qpdf, Tesseract o veraPDF es un fallo, no un salto (solo en Windows: en macOS no hay
-      # motores y basta con que la variable exista para exigirlos). Sin LibreOffice ni Office.
+      # Pruebas (lista y porqué en `.github/ci-tests.sh`), con motores: la falta de qpdf,
+      # Tesseract o veraPDF es un fallo, no un salto. Sin LibreOffice ni Office.
       - name: Pruebas
         shell: bash
         run: |
-          if [ "$RUNNER_OS" = Windows ]; then
-            export SP_REQUIRE_QPDF=1 SP_REQUIRE_TESSERACT=1 SP_REQUIRE_VERAPDF=1
-          fi
+          export SP_REQUIRE_QPDF=1 SP_REQUIRE_TESSERACT=1 SP_REQUIRE_VERAPDF=1
           set -o pipefail
           bash .github/ci-tests.sh 2>&1 | tee "$RUNNER_TEMP/tests.log"
 
@@ -177,19 +160,64 @@ jobs:
       - name: Resumen de fallos
         if: failure()
         shell: bash
+        run: bash .github/ci-failures.sh "$RUNNER_TEMP/tests.log" windows-latest
+
+  # macOS sin motores (aplazados): no espera al trabajo `vendor`.
+  rust-macos:
+    name: Rust (macos-15)
+    # macos-14 ya no está disponible en Actions; macos-15 es Apple Silicon (arm64).
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+
+      # Lee `rust-toolchain.toml` (stable + rustfmt + clippy) y registra los «problem matchers»
+      # de rustc, clippy y rustfmt: los errores salen como anotaciones del run.
+      - uses: actions-rust-lang/setup-rust-toolchain@166cdcfd11aee3cb47222f9ddb555ce30ddb9659 # v1.17.0
+        with:
+          cache: false
+          # Sin esto la acción exporta RUSTFLAGS="-D warnings", que anula los rustflags de
+          # `.cargo/config.toml` (+crt-static en Windows). clippy ya lleva su `-D warnings`.
+          rustflags: ""
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: ci
+
+      # `tauri-build` exige que existan `frontendDist` y las rutas de `bundle.resources` al
+      # compilar `app/src-tauri`. Las que no traiga vendor/ (LibreOffice en Windows; todo en
+      # macOS) quedan como carpetas con un marcador, sin binarios.
+      - name: Marcadores de recursos y frontend
+        shell: bash
         run: |
-          log="$RUNNER_TEMP/tests.log"
-          [ -f "$log" ] || exit 0
-          enc() { sed -e 's/%/%25/g' -e 's/\r//g' | awk '{printf "%s%%0A", $0}'; }
-          # Cada anotación se corta a 4 KB: una con la lista de lo que falló y otra con el
-          # detalle de los primeros fallos.
-          list=$(grep -E "^test .* FAILED|to rerun pass|^Fallaron" "$log" | head -60 | enc)
-          echo "::error title=Pruebas fallidas (${{ matrix.os }})::${list}"
-          detail=$(grep -E -A3 "panicked at|could not compile" "$log" | head -80 | enc)
-          echo "::error title=Detalle (${{ matrix.os }})::${detail}"
-          {
-            echo '### Pruebas fallidas'
-            echo '```'
-            grep -E -A3 "panicked at|^test .* FAILED|^error|could not compile|^---- " "$log" | head -200
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
+          mkdir -p "$SP_EXAMPLES_DIR"
+          for d in app/dist vendor/pdfium/bin vendor/libheif/bin vendor/libreoffice                    vendor/tesseract/bin vendor/tesseract/tessdata vendor/tesseract/licenses                    vendor/qpdf/bin vendor/qpdf/licenses vendor/libheif/licenses vendor/pdfium/licenses; do
+            if [ ! -d "$d" ] || [ -z "$(ls -A "$d")" ]; then
+              mkdir -p "$d"
+              touch "$d/.ci-placeholder"
+            fi
+          done
+          [ -f app/dist/index.html ] || echo '<!doctype html><title>CI</title>' > app/dist/index.html
+          [ -f vendor/pdfium/LICENSE ] || touch vendor/pdfium/LICENSE
+
+      - name: Formato
+        run: cargo fmt --all --check
+
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      # Solo las pruebas que no necesitan motores (lista en `.github/ci-tests.sh`). Sin exportar
+      # SP_REQUIRE_*: en macOS no hay motores y basta con que la variable exista para exigirlos.
+      - name: Pruebas
+        shell: bash
+        run: |
+          set -o pipefail
+          bash .github/ci-tests.sh 2>&1 | tee "$RUNNER_TEMP/tests.log"
+
+      # Los registros completos piden autenticación: los fallos de las pruebas se publican
+      # también como anotación (pública en un repositorio público).
+      - name: Resumen de fallos
+        if: failure()
+        shell: bash
+        run: bash .github/ci-failures.sh "$RUNNER_TEMP/tests.log" macos-15

@@ -18,7 +18,7 @@
 #     lo que ya estaba bien.
 # Los motores solo se guardan si todo salio bien (una entrada de cache no se puede sobrescribir).
 #
-# Lo usa ci.yml (sin LibreOffice); release.yml lo usara con LibreOffice. Sin secretos.
+# Lo usan ci.yml (sin LibreOffice) y release.yml (con LibreOffice). Sin secretos.
 name: Motores
 
 on:
@@ -52,12 +52,12 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           persist-credentials: false
 
       # veraPDF necesita Java (el script comprueba `--version`).
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
         with:
           distribution: temurin
           java-version: "21"
@@ -78,7 +78,7 @@ jobs:
 
       - name: Restaurar motores
         id: vendor-cache
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: |
             vendor/pdfium
@@ -91,14 +91,14 @@ jobs:
       - name: Restaurar LibreOffice
         id: lo-cache
         if: inputs.libreoffice
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: vendor/libreoffice
           key: ${{ steps.keys.outputs.lo }}
 
       - name: Restaurar binarios de vcpkg
         if: steps.vendor-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: target/vcpkg-archives
           key: ${{ steps.keys.outputs.vcpkg }}-${{ github.run_id }}-${{ github.run_attempt }}
@@ -173,7 +173,7 @@ jobs:
 
       - name: Guardar motores
         if: steps.vendor-cache.outputs.cache-hit != 'true' && steps.check.outcome == 'success'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: |
             vendor/pdfium
@@ -185,14 +185,14 @@ jobs:
 
       - name: Guardar LibreOffice
         if: always() && inputs.libreoffice && steps.lo-cache.outputs.cache-hit != 'true' && steps.lo.outcome == 'success'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: vendor/libreoffice
           key: ${{ steps.keys.outputs.lo }}
 
       - name: Guardar binarios de vcpkg
         if: always() && steps.vendor-cache.outputs.cache-hit != 'true' && hashFiles('target/vcpkg-archives/**') != ''
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: target/vcpkg-archives
           key: ${{ steps.keys.outputs.vcpkg }}-${{ github.run_id }}-${{ github.run_attempt }}
@@ -201,7 +201,7 @@ jobs:
       - name: Empaquetar vendor/
         run: tar -czf vendor-pack.tar.gz vendor vendor-dev
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: vendor-windows-latest
           path: vendor-pack.tar.gz
