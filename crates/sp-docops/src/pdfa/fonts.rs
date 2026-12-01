@@ -408,14 +408,32 @@ pub(crate) struct Library {
 }
 
 impl Library {
-    /// Las carpetas de fuentes de Windows: la del sistema y la del usuario.
+    /// Las carpetas de fuentes del equipo. Windows: la del sistema y la del usuario. macOS: las
+    /// del sistema (`/System/Library/Fonts` y `Supplemental`), la compartida y la del usuario.
     pub fn system() -> Self {
         let mut dirs = Vec::new();
-        if let Some(windows) = std::env::var_os("WINDIR") {
-            dirs.push(PathBuf::from(windows).join("Fonts"));
+        #[cfg(windows)]
+        {
+            if let Some(windows) = std::env::var_os("WINDIR") {
+                dirs.push(PathBuf::from(windows).join("Fonts"));
+            }
+            if let Some(local) = std::env::var_os("LOCALAPPDATA") {
+                dirs.push(PathBuf::from(local).join("Microsoft/Windows/Fonts"));
+            }
         }
-        if let Some(local) = std::env::var_os("LOCALAPPDATA") {
-            dirs.push(PathBuf::from(local).join("Microsoft/Windows/Fonts"));
+        #[cfg(target_os = "macos")]
+        {
+            dirs.extend(
+                [
+                    "/System/Library/Fonts",
+                    "/System/Library/Fonts/Supplemental",
+                    "/Library/Fonts",
+                ]
+                .map(PathBuf::from),
+            );
+            if let Some(home) = std::env::var_os("HOME") {
+                dirs.push(PathBuf::from(home).join("Library/Fonts"));
+            }
         }
         Self::scan(&dirs)
     }
@@ -1244,7 +1262,11 @@ fn cid_widths(doc: &Document, cid: &Dictionary) -> Option<BTreeMap<u16, f32>> {
 mod tests {
     use super::*;
 
+    #[cfg(windows)]
     const ARIAL: &str = r"C:\Windows\Fonts\arial.ttf";
+    /// Arial viene con macOS 13+ (otra versión que la de Windows: otra suma de comprobación).
+    #[cfg(not(windows))]
+    const ARIAL: &str = "/System/Library/Fonts/Supplemental/Arial.ttf";
 
     #[test]
     fn keys_match_pdf_names() {
@@ -1291,6 +1313,8 @@ mod tests {
             assert_eq!(sub.width(g), tt.width(g));
             assert!(!sub.glyph_data(g).unwrap().is_empty());
         }
+        // La suma fija es la del Arial de Windows; la de macOS es otra versión de la fuente.
+        #[cfg(windows)]
         assert_eq!(checksum(&small), 0xB1B0_AFBA);
     }
 
