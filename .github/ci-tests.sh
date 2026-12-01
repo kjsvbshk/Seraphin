@@ -6,8 +6,8 @@
 # motor opcional se saltan con `SKIP`). Los que cargan PDFium sin alternativa (`test_service`,
 # `PdfHandle`) quedan fuera hasta que CI tenga los motores; no se tocan pruebas para que pasen.
 # Las pruebas de Windows (Job Objects, CNG, Office, WebView2) están marcadas con `cfg(windows)`
-# y en macOS compilan a binarios vacíos. Lo que en macOS depende de la capa Unix (tarea 2) o
-# de la impresora HTML (tarea 6) se indica en cada caso.
+# y en macOS compilan a binarios vacíos; las de la capa Unix (`cfg(unix)`, algunas solo macOS),
+# al revés. Lo que en macOS depende de la impresora HTML (tarea 6) se indica en su caso.
 set -o pipefail
 
 failed=()
@@ -29,11 +29,9 @@ run() {
   echo "::endgroup::"
 }
 
-# Núcleo sin motores. En macOS, `process_alive` para Unix llega con la tarea 2 (hoy siempre
-# responde «vivo» fuera de Windows).
-core_skip=()
-[ "$mac" = 1 ] && core_skip=(--skip process_alive_tells_running_from_finished)
-run -p sp-core -- "${core_skip[@]}"
+# Núcleo sin motores. Incluye la capa Unix (`process_unix`: grupos de procesos, vigilante de
+# memoria y barrido de huérfanos en macOS) y la de Windows (`process`: Job Objects).
+run -p sp-core
 run -p sp-examples
 run -p sp-sign
 
@@ -59,20 +57,10 @@ run -p sp-ocr --lib --test synth --test run
 run -p sp-organize --lib --test qpdf
 
 # App: contratos IPC, configuración y seguridad (capabilities, CSP), rutas y argumentos. Fuera
-# la prueba que exige la copia de PDFium de `vendor/`. En macOS, `args` («Abrir con»), `paths`,
-# `thumbnail` y las pruebas de `organize_commands` que validan rutas de entrada dependen de
-# `is_local_disk_path` para Unix (hoy rechaza toda ruta fuera de Windows): tarea 2.
-app=(--test capabilities --test config --test events --test signature_commands
-  --test organize_commands)
-skip=(--skip vendor_dir_prefers_packaged_resources)
-if [ "$mac" = 0 ]; then
-  app+=(--test args --test paths --test thumbnail)
-else
-  skip+=(--skip accepts_pdf_even_without_conversion_sources
-    --skip a_bad_input_is_named_by_its_position_and_never_by_its_path
-    --skip conversions_are_not_capped_by_the_organize_limit)
-fi
-run -p seraphin-pdf-app "${app[@]}" -- "${skip[@]}"
+# la prueba que exige la copia de PDFium de `vendor/`.
+run -p seraphin-pdf-app --test capabilities --test config --test events --test signature_commands \
+  --test organize_commands --test args --test paths --test thumbnail \
+  -- --skip vendor_dir_prefers_packaged_resources
 
 if [ "${#failed[@]}" -gt 0 ]; then
   printf 'Fallaron: %s\n' "${failed[@]}"
