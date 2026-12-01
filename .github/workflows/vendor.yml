@@ -1,0 +1,210 @@
+# Prepara los motores de terceros de Windows (vendor/) y veraPDF (vendor-dev/, solo pruebas) con los
+# scripts del repositorio y los sube como artefacto `vendor-windows-latest` (vendor-pack.tar.gz):
+#
+#   scripts/fetch-vendor.ps1 -VcpkgRoot   PDFium + libheif/libde265 (vcpkg)
+#   scripts/fetch-qpdf.ps1                qpdf (ZIP oficial)
+#   scripts/fetch-tesseract.ps1 -VcpkgRoot Tesseract (vcpkg) + modelos
+#   scripts/fetch-verapdf.ps1             veraPDF (Java de actions/setup-java)
+#   scripts/fetch-libreoffice.ps1         solo con la entrada `libreoffice` (release)
+#
+# macOS queda aplazado (v1.0.0 sale solo para Windows): los borradores de scripts/mac/ no se usan
+# aqui todavia.
+#
+# vcpkg se clona en el commit fijado (el mismo de los scripts). La primera compilacion tarda
+# 30-60 min; despues todo sale de la cache:
+#   - motores: clave = huella de los scripts y del triplete (sin LibreOffice);
+#   - LibreOffice: su propia clave (huella de su script); solo si se pide;
+#   - binarios de vcpkg: se guardan aunque algo falle, para que el siguiente intento no recompile
+#     lo que ya estaba bien.
+# Los motores solo se guardan si todo salio bien (una entrada de cache no se puede sobrescribir).
+#
+# Lo usa ci.yml (sin LibreOffice); release.yml lo usara con LibreOffice. Sin secretos.
+name: Motores
+
+on:
+  workflow_call:
+    inputs:
+      libreoffice:
+        description: Incluir LibreOffice (unos 300 MB)
+        type: boolean
+        default: false
+  workflow_dispatch:
+    inputs:
+      libreoffice:
+        description: Incluir LibreOffice (unos 300 MB)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  # El mismo commit que scripts/fetch-vendor.ps1 y scripts/fetch-tesseract.ps1.
+  VCPKG_COMMIT: ba33ef1a2fb3c6519e819cd767bb8fd1677f1323
+  VCPKG_DISABLE_METRICS: "1"
+
+jobs:
+  vendor:
+    name: Motores (windows-latest)
+    runs-on: windows-latest
+    timeout-minutes: 300
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      # veraPDF necesita Java (el script comprueba `--version`).
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Claves de cache
+        id: keys
+        run: |
+          files="scripts/fetch-vendor.ps1 scripts/fetch-qpdf.ps1 scripts/fetch-tesseract.ps1
+                 scripts/fetch-verapdf.ps1 scripts/vcpkg-triplets/x64-windows-seraphin.cmake"
+          {
+            echo "vendor=vendor-windows-$(cat $files | git hash-object --stdin)"
+            echo "lo=libreoffice-windows-$(git hash-object scripts/fetch-libreoffice.ps1)"
+            echo "vcpkg=vcpkg-bin-windows-$VCPKG_COMMIT-$(git hash-object scripts/vcpkg-triplets/x64-windows-seraphin.cmake)"
+          } >> "$GITHUB_OUTPUT"
+          # Dentro del espacio de trabajo (target/, fuera de git) para poder usar hashFiles.
+          mkdir -p target/vcpkg-archives
+          echo "VCPKG_DEFAULT_BINARY_CACHE=$GITHUB_WORKSPACE/target/vcpkg-archives" >> "$GITHUB_ENV"
+
+      - name: Restaurar motores
+        id: vendor-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            vendor/pdfium
+            vendor/libheif
+            vendor/qpdf
+            vendor/tesseract
+            vendor-dev
+          key: ${{ steps.keys.outputs.vendor }}
+
+      - name: Restaurar LibreOffice
+        id: lo-cache
+        if: inputs.libreoffice
+        uses: actions/cache/restore@v4
+        with:
+          path: vendor/libreoffice
+          key: ${{ steps.keys.outputs.lo }}
+
+      - name: Restaurar binarios de vcpkg
+        if: steps.vendor-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/restore@v4
+        with:
+          path: target/vcpkg-archives
+          key: ${{ steps.keys.outputs.vcpkg }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ${{ steps.keys.outputs.vcpkg }}-
+
+      # Sin historia: solo el commit fijado (el bootstrap descarga vcpkg.exe solo si hay que
+      # compilar algo). Se clona siempre: -VcpkgRoot es obligatorio en fetch-tesseract.ps1.
+      - name: vcpkg en el commit fijado
+        run: |
+          root="$RUNNER_TEMP/vcpkg"
+          git init -q "$root"
+          git -C "$root" remote add origin https://github.com/microsoft/vcpkg
+          git -C "$root" fetch -q --depth 1 origin "$VCPKG_COMMIT"
+          git -C "$root" checkout -q FETCH_HEAD
+          echo "VCPKG_ROOT=$root" >> "$GITHUB_ENV"
+          touch "$RUNNER_TEMP/vendor-start"
+
+      - name: Preparar motores
+        id: prepare
+        run: |
+          set -o pipefail
+          win() { powershell -NoProfile -ExecutionPolicy Bypass -File "$@" 2>&1 | tee -a "$RUNNER_TEMP/vendor.log"; }
+          win scripts/fetch-vendor.ps1 -VcpkgRoot "$VCPKG_ROOT"
+          win scripts/fetch-qpdf.ps1
+          win scripts/fetch-tesseract.ps1 -VcpkgRoot "$VCPKG_ROOT"
+          win scripts/fetch-verapdf.ps1
+
+      - name: Preparar LibreOffice
+        id: lo
+        if: inputs.libreoffice
+        run: |
+          set -o pipefail
+          powershell -NoProfile -ExecutionPolicy Bypass -File scripts/fetch-libreoffice.ps1 2>&1 |
+            tee -a "$RUNNER_TEMP/vendor.log"
+
+      - name: Comprobar vendor/
+        id: check
+        env:
+          WITH_LO: ${{ inputs.libreoffice }}
+        run: |
+          need="vendor/pdfium/bin/pdfium.dll vendor/libheif/bin/heif.dll vendor/libheif/bin/libde265.dll
+                vendor/qpdf/bin/qpdf.exe vendor/tesseract/bin/tesseract.exe
+                vendor/tesseract/tessdata/eng.traineddata vendor/tesseract/tessdata/spa.traineddata
+                vendor/tesseract/tessdata/osd.traineddata vendor/tesseract/tessdata/pdf.ttf"
+          if [ "$WITH_LO" = true ]; then need="$need vendor/libreoffice/program/soffice.com"; fi
+          missing=0
+          for f in $need; do
+            [ -f "$f" ] || { echo "::error title=Falta en vendor/::$f"; missing=1; }
+          done
+          ls vendor-dev/verapdf/greenfield-apps-*.jar >/dev/null 2>&1 ||
+            { echo "::error title=Falta en vendor-dev/::veraPDF"; missing=1; }
+          for d in vendor/*/VERSION; do echo "== $d"; cat "$d"; done
+          exit "$missing"
+
+      # Los registros completos piden autenticacion: el final del registro y de los logs de vcpkg
+      # (buildtrees) se publican como anotaciones.
+      - name: Resumen de fallos
+        if: failure()
+        run: |
+          enc() { cut -c1-300 | sed -e 's/%/%25/g' -e 's/\r//g' | awk '{printf "%s%%0A", $0}'; }
+          log="$RUNNER_TEMP/vendor.log"
+          if [ -f "$log" ]; then
+            echo "::error title=Motores: final del registro::$(tail -n 45 "$log" | enc)"
+          fi
+          if [ -n "${VCPKG_ROOT:-}" ] && [ -d "$VCPKG_ROOT/buildtrees" ]; then
+            find "$VCPKG_ROOT/buildtrees" -type f -name '*.log' -newer "$RUNNER_TEMP/vendor-start" \
+              -exec ls -t {} + 2>/dev/null | head -n 4 | while IFS= read -r f; do
+              echo "::error title=vcpkg $(basename "$f")::$(tail -n 35 "$f" | enc)"
+            done
+          fi
+          exit 0
+
+      - name: Guardar motores
+        if: steps.vendor-cache.outputs.cache-hit != 'true' && steps.check.outcome == 'success'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            vendor/pdfium
+            vendor/libheif
+            vendor/qpdf
+            vendor/tesseract
+            vendor-dev
+          key: ${{ steps.keys.outputs.vendor }}
+
+      - name: Guardar LibreOffice
+        if: always() && inputs.libreoffice && steps.lo-cache.outputs.cache-hit != 'true' && steps.lo.outcome == 'success'
+        uses: actions/cache/save@v4
+        with:
+          path: vendor/libreoffice
+          key: ${{ steps.keys.outputs.lo }}
+
+      - name: Guardar binarios de vcpkg
+        if: always() && steps.vendor-cache.outputs.cache-hit != 'true' && hashFiles('target/vcpkg-archives/**') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: target/vcpkg-archives
+          key: ${{ steps.keys.outputs.vcpkg }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+      # Relativo al espacio de trabajo: el tar de Git Bash tomaria `D:` por un host remoto.
+      - name: Empaquetar vendor/
+        run: tar -czf vendor-pack.tar.gz vendor vendor-dev
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vendor-windows-latest
+          path: vendor-pack.tar.gz
+          retention-days: 3
+          compression-level: 0
+          if-no-files-found: error

@@ -1,5 +1,7 @@
 # Integración continua: interfaz (typecheck, vitest, build) y núcleo Rust en Windows y macOS
-# (Apple Silicon): formato, clippy sin avisos y las pruebas que no necesitan motores externos.
+# (Apple Silicon): formato, clippy sin avisos y pruebas. En Windows, con los motores de vendor/
+# (PDFium, libheif, qpdf, Tesseract) y veraPDF que prepara `vendor.yml`; LibreOffice no (es de la
+# release). En macOS, solo las pruebas que no necesitan motores (motores de mac aplazados).
 #
 # Sin secretos y sin red en la app: la red solo se usa aquí para instalar herramientas.
 name: CI
@@ -57,8 +59,16 @@ jobs:
       - name: Build
         run: pnpm -C app build
 
+  # Motores de terceros de Windows (caché por huella de los scripts), como artefacto.
+  vendor:
+    name: Motores
+    uses: ./.github/workflows/vendor.yml
+    with:
+      libreoffice: false
+
   rust:
     name: Rust (${{ matrix.os }})
+    needs: vendor
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -85,9 +95,30 @@ jobs:
         with:
           shared-key: ci
 
+      # Windows: veraPDF (pruebas de PDF/A de sp-docops) necesita Java; los motores llegan del
+      # trabajo `vendor` como un tar (conserva la estructura de vendor/ y vendor-dev/).
+      - uses: actions/setup-java@v4
+        if: runner.os == 'Windows'
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: actions/download-artifact@v4
+        if: runner.os == 'Windows'
+        with:
+          name: vendor-windows-latest
+
+      - name: Motores (vendor/)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          tar -xzf vendor-pack.tar.gz
+          rm vendor-pack.tar.gz
+          cat vendor/*/VERSION
+
       # `tauri-build` exige que existan `frontendDist` y las rutas de `bundle.resources` al
-      # compilar `app/src-tauri`. Los motores (PDFium, qpdf, Tesseract, libheif, LibreOffice)
-      # aún no se descargan en CI: carpetas con un marcador, sin binarios.
+      # compilar `app/src-tauri`. Las que no traiga vendor/ (LibreOffice en Windows; todo en
+      # macOS) quedan como carpetas con un marcador, sin binarios.
       - name: Marcadores de recursos y frontend
         shell: bash
         run: |
@@ -95,8 +126,10 @@ jobs:
           for d in app/dist vendor/pdfium/bin vendor/libheif/bin vendor/libreoffice \
                    vendor/tesseract/bin vendor/tesseract/tessdata vendor/tesseract/licenses \
                    vendor/qpdf/bin vendor/qpdf/licenses vendor/libheif/licenses vendor/pdfium/licenses; do
-            mkdir -p "$d"
-            touch "$d/.ci-placeholder"
+            if [ ! -d "$d" ] || [ -z "$(ls -A "$d")" ]; then
+              mkdir -p "$d"
+              touch "$d/.ci-placeholder"
+            fi
           done
           [ -f app/dist/index.html ] || echo '<!doctype html><title>CI</title>' > app/dist/index.html
           [ -f vendor/pdfium/LICENSE ] || touch vendor/pdfium/LICENSE
@@ -107,12 +140,15 @@ jobs:
       - name: Clippy
         run: cargo clippy --workspace --all-targets -- -D warnings
 
-      # Pruebas que no necesitan motores externos (ver la lista y el porqué en
-      # `.github/ci-tests.sh`). Las que cargan PDFium, qpdf, Tesseract, libheif o LibreOffice
-      # entran cuando CI descargue los motores (Fase 9, tareas 3 y 5).
-      - name: Pruebas sin motores
+      # Pruebas (lista y porqué en `.github/ci-tests.sh`). En Windows, con motores: la falta de
+      # qpdf, Tesseract o veraPDF es un fallo, no un salto (solo en Windows: en macOS no hay
+      # motores y basta con que la variable exista para exigirlos). Sin LibreOffice ni Office.
+      - name: Pruebas
         shell: bash
         run: |
+          if [ "$RUNNER_OS" = Windows ]; then
+            export SP_REQUIRE_QPDF=1 SP_REQUIRE_TESSERACT=1 SP_REQUIRE_VERAPDF=1
+          fi
           set -o pipefail
           bash .github/ci-tests.sh 2>&1 | tee "$RUNNER_TEMP/tests.log"
 
