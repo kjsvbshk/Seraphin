@@ -17,6 +17,9 @@
 - Claude puede hacer commit y push **solo** en la rama `release/v1`; `main`, etiquetas, la release y reescribir el historial son del usuario.
 - El texto del spec sobre LibreOffice como respaldo de PDF → Office se puede actualizar.
 - veraPDF con el Java del sistema: mejora posterior, no entra en esta fase.
+- **Cambio de alcance (2026-11-30, durante la Task 3):** la v1.0.0 sale **solo para Windows**. macOS queda
+  aplazado hasta que el usuario tenga un Mac: lo hecho (Tasks 1–2: compila, clippy y pruebas sin motores en
+  `macos-15`) se mantiene en CI; las Tasks 4–6 y la parte mac de las Tasks 3 y 7 quedan pendientes.
 
 ## Decisiones del controlador (corregibles)
 - **Firma digital en Rust puro en los dos SO** (`p12-keystore` + `ring` + `sha2` + `zeroize`): un solo camino, nada toca almacenes del sistema. Las pruebas de la Fase 8 (pyHanko, verificación CMS, PDF/A) siguen valiendo y se repiten en los dos SO.

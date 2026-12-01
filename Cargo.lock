@@ -3700,7 +3700,7 @@ dependencies = [
 
 [[package]]
 name = "seraphin-pdf-app"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "base64 0.22.1",
  "crossbeam-channel",
@@ -4041,7 +4041,7 @@ dependencies = [
 
 [[package]]
 name = "sp-convert"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "image",
  "libloading 0.8.9",
@@ -4061,7 +4061,7 @@ dependencies = [
 
 [[package]]
 name = "sp-core"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "libc",
  "serde",
@@ -4076,7 +4076,7 @@ dependencies = [
 
 [[package]]
 name = "sp-corpus"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "calamine",
  "image",
@@ -4092,7 +4092,7 @@ dependencies = [
 
 [[package]]
 name = "sp-docops"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "flate2",
  "image",
@@ -4111,11 +4111,11 @@ dependencies = [
 
 [[package]]
 name = "sp-examples"
-version = "0.1.0"
+version = "1.0.0"
 
 [[package]]
 name = "sp-ocr"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "image",
  "roxmltree",
@@ -4131,7 +4131,7 @@ dependencies = [
 
 [[package]]
 name = "sp-office"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "cfb",
  "roxmltree",
@@ -4147,7 +4147,7 @@ dependencies = [
 
 [[package]]
 name = "sp-ooxml"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "calamine",
  "image",
@@ -4163,7 +4163,7 @@ dependencies = [
 
 [[package]]
 name = "sp-organize"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "lopdf",
  "pdfium-render",
@@ -4178,7 +4178,7 @@ dependencies = [
 
 [[package]]
 name = "sp-pdf"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "image",
  "kamadak-exif",
@@ -4196,7 +4196,7 @@ dependencies = [
 
 [[package]]
 name = "sp-reflow"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "sp-core",
  "sp-examples",
@@ -4206,7 +4206,7 @@ dependencies = [
 
 [[package]]
 name = "sp-sign"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "sp-core",
  "tempfile",
