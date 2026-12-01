@@ -7,7 +7,7 @@ use serde_json::Value;
 use sp_convert::{Capabilities, EngineStatus, Format, Registry};
 use sp_core::{ErrorCode, JobId, JobQueue, JobSpec, OutputTarget, SpError, SpResult};
 use std::collections::{HashMap, HashSet};
-use std::path::{Component, Path, PathBuf, Prefix};
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError, RwLock};
 use tauri::{AppHandle, State};
 use tauri_plugin_opener::OpenerExt;
@@ -15,29 +15,10 @@ use tauri_plugin_opener::OpenerExt;
 /// Herramientas que `submit_job` acepta (no hay un comando genérico «ejecutar»).
 const KNOWN_TOOLS: [&str; 3] = ["convert", crate::organize::TOOL, crate::docops::TOOL];
 
-/// `true` solo para rutas absolutas de disco local (`C:\...`), decidido sin tocar el sistema de
-/// archivos. Rechaza UNC (incluidas las formas con barras mezcladas, que Windows interpreta como
-/// UNC), `\\?\`, `\\.\`, rutas relativas y relativas a unidad (`C:foo`).
-pub fn is_local_disk_path(p: &Path) -> bool {
-    let mut it = p.components();
-    matches!(
-        (it.next(), it.next()),
-        (Some(Component::Prefix(prefix)), Some(Component::RootDir))
-            if matches!(prefix.kind(), Prefix::Disk(_))
-    )
-}
-
-/// Como `is_local_disk_path`, pero para rutas ya canonicalizadas: con más de 260 caracteres
-/// `canonicalize` devuelve la forma verbatim (`VerbatimDisk`), que sigue siendo un disco local.
-/// Sigue rechazando UNC, `VerbatimUNC`, `DeviceNS` y cualquier otro prefijo.
-pub fn is_canonical_local_disk_path(p: &Path) -> bool {
-    let mut it = p.components();
-    matches!(
-        (it.next(), it.next()),
-        (Some(Component::Prefix(prefix)), Some(Component::RootDir))
-            if matches!(prefix.kind(), Prefix::Disk(_) | Prefix::VerbatimDisk(_))
-    )
-}
+/// Rutas de disco local, decididas sin tocar el disco (Windows: `C:\...`; Unix: absolutas fuera
+/// de `/net` y `/Network`) y, ya canonicalizadas, comprobando el montaje en macOS. Viven en
+/// `sp-core` para que la app y los motores usen la misma regla.
+pub use sp_core::{is_canonical_local_disk_path, is_local_disk_path};
 
 #[derive(Debug, Default)]
 struct AllowInner {

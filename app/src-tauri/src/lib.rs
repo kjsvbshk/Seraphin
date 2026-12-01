@@ -105,8 +105,11 @@ pub const DOCUMENT_TEMP_PREFIXES: [&str; 12] = [
 
 /// Borra lo que dejó una ejecución que se cerró o se cayó a medias: en `temp_root`, los
 /// temporales con contenido de documentos de procesos que ya no viven; en la carpeta de modelos
-/// del usuario, las importaciones interrumpidas.
+/// del usuario, las importaciones interrumpidas. En macOS, antes, los grupos de procesos de motores
+/// que esa ejecución dejó vivos.
 pub fn sweep_leftovers(temp_root: &Path, tess: &Tesseract) {
+    // Primero los procesos (macOS): un motor huérfano puede seguir escribiendo en su temporal.
+    sp_core::sweep_orphan_process_groups(temp_root, &sp_core::process_alive);
     sp_core::sweep_stale_workspaces(temp_root, &DOCUMENT_TEMP_PREFIXES, &sp_core::process_alive);
     tess.sweep_stale_imports(&sp_core::process_alive);
 }

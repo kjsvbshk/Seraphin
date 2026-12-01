@@ -187,6 +187,7 @@ mod shape {
     use seraphin_pdf_app_lib::commands::{PathAllowlist, is_local_disk_path};
     use std::path::Path;
 
+    #[cfg(windows)]
     #[test]
     fn only_absolute_local_disk_paths_pass() {
         for ok in [r"C:\a\b.pdf", r"c:\a.pdf", r"D:\x\..\y.pdf", "C:/a/b.pdf"] {
@@ -213,6 +214,7 @@ mod shape {
         }
     }
 
+    #[cfg(windows)]
     #[test]
     fn allowlist_check_rejects_network_shapes_before_touching_disk() {
         let list = PathAllowlist::default();
@@ -220,6 +222,37 @@ mod shape {
             list.allow_existing(Path::new(bad));
             assert!(list.check(Path::new(bad)).is_err(), "{bad}");
         }
+    }
+
+    /// Unix: rutas absolutas, salvo `/net` y `/Network` (montaje automático de red en macOS),
+    /// rechazadas por su forma: no se consulta el disco.
+    #[cfg(unix)]
+    #[test]
+    fn unix_absolute_paths_pass_except_automounted_network_ones() {
+        for ok in ["/Users/a/b.pdf", "/tmp/x/../y.pdf", "/Volumes/USB/a.pdf"] {
+            assert!(is_local_disk_path(Path::new(ok)), "{ok}");
+        }
+        for bad in [
+            "/net/seraphin-no-such-host/a.pdf",
+            "/Network/Servers/seraphin-no-such-host/a.pdf",
+            "/NET/seraphin-no-such-host/a.pdf",
+            "/tmp/../net/seraphin-no-such-host/a.pdf",
+            "a.pdf",
+            "../a.pdf",
+            "",
+        ] {
+            assert!(!is_local_disk_path(Path::new(bad)), "{bad}");
+        }
+        let list = PathAllowlist::default();
+        let t0 = std::time::Instant::now();
+        for bad in ["/net/seraphin-no-such-host/a.pdf", "/Network/x/a.pdf"] {
+            list.allow_existing(Path::new(bad));
+            assert!(list.check(Path::new(bad)).is_err(), "{bad}");
+        }
+        assert!(
+            t0.elapsed() < std::time::Duration::from_secs(2),
+            "no debe consultar la red"
+        );
     }
 
     #[test]
@@ -249,6 +282,7 @@ mod shape {
 }
 
 /// Más de 260 caracteres: `canonicalize` devuelve `\\?\C:\...` (VerbatimDisk) y debe aceptarse.
+#[cfg(windows)]
 #[test]
 fn accepts_paths_longer_than_260_chars() {
     let dir = tempfile::tempdir().unwrap();
@@ -276,6 +310,7 @@ fn accepts_paths_longer_than_260_chars() {
     );
 }
 
+#[cfg(windows)]
 #[test]
 fn canonical_shape_accepts_verbatim_disk_only() {
     use seraphin_pdf_app_lib::commands::is_canonical_local_disk_path as f;
@@ -285,4 +320,23 @@ fn canonical_shape_accepts_verbatim_disk_only() {
     assert!(!f(Path::new(r"\\srv\share\a.pdf")));
     assert!(!f(Path::new(r"\\.\C:\a.pdf")));
     assert!(!f(Path::new(r"C:a.pdf")));
+}
+
+/// Unix: rutas largas (no hay límite de 260) y, ya canonicalizadas, en un montaje local.
+#[cfg(unix)]
+#[test]
+fn unix_long_paths_are_accepted_and_canonical_ones_are_on_a_local_mount() {
+    use seraphin_pdf_app_lib::commands::is_canonical_local_disk_path as f;
+    let dir = tempfile::tempdir().unwrap();
+    let mut deep = dir.path().to_path_buf();
+    while deep.as_os_str().len() < 300 {
+        deep.push("carpeta-con-nombre-largo-0123456789");
+    }
+    fs::create_dir_all(&deep).unwrap();
+    let pdf = deep.join("largo.pdf");
+    fs::write(&pdf, b"%PDF-1.4").unwrap();
+    let got = validate_input_path(&pdf, &[Format::Pdf]).unwrap();
+    assert!(got.is_file());
+    assert!(f(&got), "{got:?}");
+    assert!(!f(Path::new("/net/seraphin-no-such-host/a.pdf")));
 }

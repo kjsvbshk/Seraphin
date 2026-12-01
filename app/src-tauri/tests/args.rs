@@ -98,6 +98,31 @@ fn only_valid_pdfs_reach_the_viewer() {
     assert!(got[0].to_lowercase().ends_with("ok.pdf"));
 }
 
+#[cfg(unix)]
+#[test]
+fn unix_automounted_network_paths_are_rejected_by_shape_before_touching_the_disk() {
+    use seraphin_pdf_app_lib::instance::scan_args;
+    let dir = tempfile::tempdir().unwrap();
+    let ok = dir.path().join("ok.pdf");
+    fs::write(&ok, b"%PDF-1.4").unwrap();
+    let args = s(&[
+        "seraphin",
+        "/net/seraphin-no-such-host/share/a.pdf",
+        "/Network/Servers/seraphin-no-such-host/b.pdf",
+        "/tmp/../net/seraphin-no-such-host/c.pdf",
+        ok.to_str().unwrap(),
+    ]);
+    let t0 = std::time::Instant::now();
+    let got = scan_args(&args, dir.path());
+    assert!(
+        t0.elapsed() < std::time::Duration::from_secs(2),
+        "no debe consultar la red"
+    );
+    assert_eq!(got.files, vec![ok]);
+    assert_eq!(got.network_rejected, 3);
+}
+
+#[cfg(windows)]
 #[test]
 fn network_paths_are_rejected_by_shape_before_touching_the_disk() {
     use seraphin_pdf_app_lib::instance::scan_args;

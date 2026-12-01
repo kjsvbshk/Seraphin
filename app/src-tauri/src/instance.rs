@@ -8,6 +8,7 @@
 use crate::commands::{is_local_disk_path, validate_input_path};
 use serde::Serialize;
 use sp_convert::Format;
+use sp_core::is_network_path;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 use tauri::{AppHandle, Emitter, Manager};
@@ -28,19 +29,6 @@ pub struct ArgFiles {
     pub files: Vec<PathBuf>,
     /// Cuántos argumentos eran rutas de red (UNC) y se rechazaron sin tocar el disco.
     pub network_rejected: usize,
-}
-
-/// Rutas de red: prefijo UNC, UNC verbatim o de dispositivo (formas `//servidor/recurso`).
-fn is_network_path(p: &Path) -> bool {
-    use std::path::{Component, Prefix};
-    matches!(
-        p.components().next(),
-        Some(Component::Prefix(prefix))
-            if matches!(
-                prefix.kind(),
-                Prefix::UNC(..) | Prefix::VerbatimUNC(..) | Prefix::DeviceNS(_)
-            )
-    )
 }
 
 /// Analiza `args` (el primer elemento es el ejecutable y se salta): ignora los que empiezan por
