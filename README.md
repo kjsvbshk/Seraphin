@@ -509,3 +509,5 @@ artefacto del run, sin crear release.
   `licenses/`, junto a los textos de licencia de cada motor). Se regenera con `scripts/licenses.ps1`
   (requiere `cargo-about`).
 - Reglas del proyecto en [`AGENTS.md`](AGENTS.md).
+
+<p align="center"><em>Create by Kjsvbshk</em></p>
