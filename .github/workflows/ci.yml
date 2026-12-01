@@ -131,7 +131,9 @@ jobs:
         shell: bash
         run: |
           mkdir -p "$SP_EXAMPLES_DIR"
-          for d in app/dist vendor/pdfium/bin vendor/libheif/bin vendor/libreoffice                    vendor/tesseract/bin vendor/tesseract/tessdata vendor/tesseract/licenses                    vendor/qpdf/bin vendor/qpdf/licenses vendor/libheif/licenses vendor/pdfium/licenses; do
+          for d in app/dist vendor/pdfium/bin vendor/libheif/bin vendor/libreoffice \
+            vendor/tesseract/bin vendor/tesseract/tessdata vendor/tesseract/licenses \
+            vendor/qpdf/bin vendor/qpdf/licenses vendor/libheif/licenses vendor/pdfium/licenses; do
             if [ ! -d "$d" ] || [ -z "$(ls -A "$d")" ]; then
               mkdir -p "$d"
               touch "$d/.ci-placeholder"
@@ -192,7 +194,9 @@ jobs:
         shell: bash
         run: |
           mkdir -p "$SP_EXAMPLES_DIR"
-          for d in app/dist vendor/pdfium/bin vendor/libheif/bin vendor/libreoffice                    vendor/tesseract/bin vendor/tesseract/tessdata vendor/tesseract/licenses                    vendor/qpdf/bin vendor/qpdf/licenses vendor/libheif/licenses vendor/pdfium/licenses; do
+          for d in app/dist vendor/pdfium/bin vendor/libheif/bin vendor/libreoffice \
+            vendor/tesseract/bin vendor/tesseract/tessdata vendor/tesseract/licenses \
+            vendor/qpdf/bin vendor/qpdf/licenses vendor/libheif/licenses vendor/pdfium/licenses; do
             if [ ! -d "$d" ] || [ -z "$(ls -A "$d")" ]; then
               mkdir -p "$d"
               touch "$d/.ci-placeholder"
