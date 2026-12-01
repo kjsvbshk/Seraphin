@@ -327,12 +327,27 @@ mod mac {
             std::env::temp_dir().join(format!("{MARKER_PREFIX}{}-{pgid}", std::process::id()));
         let text = format!("{}\n{}\n", info.ri_proc_start_abstime, exe.display());
         // Nunca se reutiliza ni se sigue un enlace que otro haya dejado con ese nombre.
-        let mut file = std::fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .custom_flags(libc::O_NOFOLLOW)
-            .open(&path)
-            .ok()?;
+        let create = || {
+            std::fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .custom_flags(libc::O_NOFOLLOW)
+                .open(&path)
+        };
+        let mut file = match create() {
+            Ok(file) => file,
+            // Una marca vieja con el mismo nombre (pid de la app y pgid reutilizados tras un
+            // cierre brusco): se borra solo si es un archivo normal y se reintenta una vez.
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
+                let stale = std::fs::symlink_metadata(&path).ok()?;
+                if !stale.file_type().is_file() {
+                    return None;
+                }
+                std::fs::remove_file(&path).ok()?;
+                create().ok()?
+            }
+            Err(_) => return None,
+        };
         if file.write_all(text.as_bytes()).is_err() {
             drop(file);
             let _ = std::fs::remove_file(&path);
@@ -426,7 +441,9 @@ mod mac {
         if pids.is_empty() {
             // Sin miembros listados pero con el grupo vivo: libproc falló sin decirlo. Con el
             // líder ya muerto (zombi sin recoger) el grupo también «existe»; matarlo entonces no
-            // tiene efecto, así que se trata igual.
+            // tiene efecto, así que se trata igual. Que sea seguro depende de que el líder zombi
+            // retiene su pid (y con él el número del grupo) hasta que se le recoge: por eso
+            // `exists` se consulta aquí y no se reordena frente a `kill`.
             return if exists(pgid) { Step::Kill } else { Step::Stop };
         }
         let mut total: u64 = 0;
@@ -540,6 +557,49 @@ mod mac {
             let each = |_| Measure::Bytes(60 * MB);
             assert_eq!(step(Some(vec![7]), true, &each), Step::Continue);
             assert_eq!(step(Some(vec![7, 8]), true, &each), Step::KillExceeded);
+        }
+
+        /// Una marca vieja con el mismo nombre se sustituye; un enlace con ese nombre, no.
+        #[test]
+        #[allow(clippy::unwrap_used)]
+        fn a_stale_marker_is_replaced_but_a_link_is_not_followed() {
+            use std::os::unix::process::CommandExt;
+            let mut child = std::process::Command::new("sleep")
+                .arg("30")
+                .process_group(0)
+                .spawn()
+                .unwrap();
+            let pgid = libc::pid_t::try_from(child.id()).unwrap();
+            let path = std::env::temp_dir().join(format!(
+                "{}{}-{pgid}",
+                super::MARKER_PREFIX,
+                std::process::id()
+            ));
+
+            std::fs::write(&path, "vieja\n").unwrap();
+            let written = super::write_marker(pgid);
+            assert_eq!(written.as_deref(), Some(path.as_path()));
+            let text = std::fs::read_to_string(&path).unwrap();
+            assert_ne!(text, "vieja\n");
+            assert_eq!(text.lines().count(), 2, "{text}");
+            std::fs::remove_file(&path).unwrap();
+
+            let target = std::env::temp_dir().join(format!("sp-marker-target-{pgid}"));
+            std::fs::write(&target, "intacto").unwrap();
+            std::os::unix::fs::symlink(&target, &path).unwrap();
+            assert_eq!(super::write_marker(pgid), None);
+            assert!(
+                std::fs::symlink_metadata(&path)
+                    .unwrap()
+                    .file_type()
+                    .is_symlink()
+            );
+            assert_eq!(std::fs::read_to_string(&target).unwrap(), "intacto");
+            std::fs::remove_file(&path).unwrap();
+            std::fs::remove_file(&target).unwrap();
+
+            child.kill().unwrap();
+            child.wait().unwrap();
         }
     }
 }
