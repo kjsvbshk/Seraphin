@@ -44,12 +44,14 @@ impl TempWorkspace {
 impl Drop for TempWorkspace {
     fn drop(&mut self) {
         // En Windows un proceso recién muerto (o un antivirus) puede retener archivos unos
-        // instantes: se reintenta antes de rendirse.
-        for attempt in 0..20 {
+        // instantes: se reintenta antes de rendirse. En Unix borrar no depende de quién tenga
+        // abiertos los archivos: un intento basta.
+        const ATTEMPTS: u32 = if cfg!(windows) { 20 } else { 1 };
+        for attempt in 0..ATTEMPTS {
             if std::fs::remove_dir_all(&self.path).is_ok() || !self.path.exists() {
                 return;
             }
-            if attempt < 19 {
+            if attempt + 1 < ATTEMPTS {
                 std::thread::sleep(std::time::Duration::from_millis(100));
             }
         }

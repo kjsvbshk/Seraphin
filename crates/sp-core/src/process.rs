@@ -1,16 +1,23 @@
 //! Guarda de árbol de procesos: Job Object de Windows con `KILL_ON_JOB_CLOSE` y, opcionalmente,
-//! un tope de memoria por proceso. Al soltarlo mueren todos los procesos del árbol.
-
-#[cfg(not(windows))]
-use std::process::Child;
+//! un tope de memoria por proceso; en Unix, grupo de procesos propio (ver `process/unix.rs`). Al
+//! soltarla mueren todos los procesos del árbol.
 
 #[cfg(windows)]
 pub use win::TreeGuard;
 
+#[cfg(unix)]
+mod unix;
+#[cfg(unix)]
+pub use unix::{TreeGuard, process_alive, sweep_orphan_process_groups};
+
+/// En Windows el Job Object (`KILL_ON_JOB_CLOSE`) no deja huérfanos: no hay nada que barrer.
+#[cfg(windows)]
+pub fn sweep_orphan_process_groups(_root: &std::path::Path, _is_alive: &dyn Fn(u32) -> bool) {}
+
 #[cfg(windows)]
 mod win {
     use std::os::windows::io::AsRawHandle;
-    use std::process::Child;
+    use std::process::{Child, Command};
     use std::time::{Duration, Instant};
     use windows_sys::Win32::Foundation::{CloseHandle, HANDLE};
     use windows_sys::Win32::System::JobObjects::{
@@ -36,6 +43,16 @@ mod win {
     unsafe impl Sync for TreeGuard {}
 
     impl TreeGuard {
+        /// En Windows no hace falta preparar la orden: el Job se asigna tras lanzarla.
+        pub fn configure(_cmd: &mut Command) {}
+
+        /// El tope de Windows lo aplica el núcleo (la reserva falla dentro del proceso): la
+        /// guarda nunca mata por memoria.
+        #[must_use]
+        pub fn memory_exceeded(&self) -> bool {
+            false
+        }
+
         /// Crea el Job y le asigna `child` (los procesos que éste lance después heredan el Job).
         /// Si Windows no deja crearlo o asignarlo la guarda queda inactiva (`is_active()` es
         /// `false`) y solo se podrá matar el proceso directo.
@@ -180,36 +197,4 @@ pub fn process_alive(pid: u32) -> bool {
         CloseHandle(process);
         ok == 0 || code == STILL_ACTIVE as u32
     }
-}
-
-/// Sin forma de saberlo: se da por vivo (no se borra nada).
-#[cfg(not(windows))]
-#[must_use]
-pub fn process_alive(_pid: u32) -> bool {
-    true
-}
-
-/// Sin Job Objects: solo se puede matar el proceso directo.
-#[cfg(not(windows))]
-pub struct TreeGuard;
-
-#[cfg(not(windows))]
-impl TreeGuard {
-    #[must_use]
-    pub fn attach(_: &Child) -> Self {
-        Self
-    }
-    #[must_use]
-    pub fn attach_limited(_: &Child, _max_process_bytes: usize) -> Self {
-        Self
-    }
-    #[must_use]
-    pub fn is_active(&self) -> bool {
-        false
-    }
-    pub fn kill_tree(&self, child: &mut Child) {
-        let _ = child.kill();
-        let _ = child.wait();
-    }
-    pub fn reap(&self) {}
 }
