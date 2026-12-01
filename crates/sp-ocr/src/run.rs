@@ -187,7 +187,8 @@ impl Tesseract {
             Err(_) => guard.kill_tree(&mut child),
         }
         let stdout = reader.and_then(|r| r.join().ok()).unwrap_or_default();
-        if guard.memory_exceeded() {
+        // Una cancelación o un plazo vencido mandan sobre la memoria (como en qpdf).
+        if guard.memory_exceeded() && waited.is_ok() {
             // Solo en macOS (el vigilante mató el grupo). En Windows la reserva falla dentro de
             // Tesseract y sale con un código distinto de cero: el mismo `EngineFailed`.
             return Err(SpError::with_detail(
