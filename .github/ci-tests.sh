@@ -53,6 +53,11 @@ run -p sp-office --lib --test locate_profile --test license --test msoffice_prob
 # OCR: modelos, contrato de Tesseract y PDF sintético (sin Tesseract se salta).
 run -p sp-ocr --lib --test synth --test run
 
+# Documento: solo las pruebas de fuentes de PDF/A (lectura y subconjunto de Arial del sistema,
+# `C:\Windows\Fonts` o `/System/Library/Fonts/Supplemental`). El resto de `sp-docops --lib` usa
+# PDFium/qpdf y entra cuando CI tenga los motores (tareas 3–5).
+run -p sp-docops --lib -- pdfa::fonts::
+
 # qpdf: sin `vendor/qpdf` sus pruebas se saltan.
 run -p sp-organize --lib --test qpdf
 
