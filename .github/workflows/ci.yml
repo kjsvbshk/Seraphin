@@ -97,7 +97,7 @@ jobs:
 
       # Windows: veraPDF (pruebas de PDF/A de sp-docops) necesita Java; los motores llegan del
       # trabajo `vendor` como un tar (conserva la estructura de vendor/ y vendor-dev/).
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         if: runner.os == 'Windows'
         with:
           distribution: temurin
@@ -115,6 +115,26 @@ jobs:
           tar -xzf vendor-pack.tar.gz
           rm vendor-pack.tar.gz
           cat vendor/*/VERSION
+
+      # Windows: la interfaz compilada de verdad (las pruebas de `print_html` comprueban que sus
+      # recursos de `dist/assets` no se leen desde las ventanas de impresión).
+      - uses: pnpm/action-setup@v4
+        if: runner.os == 'Windows'
+        with:
+          version: 10.25.0
+
+      - uses: actions/setup-node@v5
+        if: runner.os == 'Windows'
+        with:
+          node-version: lts/*
+          cache: pnpm
+          cache-dependency-path: app/pnpm-lock.yaml
+
+      - name: Interfaz (dist/)
+        if: runner.os == 'Windows'
+        run: |
+          pnpm -C app install --frozen-lockfile
+          pnpm -C app build
 
       # `tauri-build` exige que existan `frontendDist` y las rutas de `bundle.resources` al
       # compilar `app/src-tauri`. Las que no traiga vendor/ (LibreOffice en Windows; todo en
