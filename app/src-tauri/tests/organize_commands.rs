@@ -1,5 +1,5 @@
 //! Tarea `organize` en la app: validación de rutas y opciones, enrutado y una unión real con el
-//! `qpdf.exe` del repositorio (se salta con `SKIP` si no está).
+//! `qpdf.exe` del repositorio (se salta con `SKIP` si no está, salvo con `SP_REQUIRE_QPDF=1`).
 #![allow(clippy::unwrap_used)]
 
 use seraphin_pdf_app_lib::commands::{validate_spec, with_digital_sign, with_qpdf};
@@ -195,6 +195,10 @@ fn merge_job_ends_with_one_output() {
         .join(format!("qpdf{}", std::env::consts::EXE_SUFFIX))
         .is_file()
     {
+        assert!(
+            std::env::var_os("SP_REQUIRE_QPDF").is_none_or(|v| v != "1"),
+            "SP_REQUIRE_QPDF=1 y no hay vendor/qpdf/bin/qpdf.exe"
+        );
         eprintln!("SKIP: sin vendor/qpdf (scripts/fetch-qpdf.ps1)");
         return;
     }
@@ -317,6 +321,10 @@ fn a_run_error_uses_the_list_position_sent_by_the_interface() {
         .join(format!("qpdf{}", std::env::consts::EXE_SUFFIX))
         .is_file()
     {
+        assert!(
+            std::env::var_os("SP_REQUIRE_QPDF").is_none_or(|v| v != "1"),
+            "SP_REQUIRE_QPDF=1 y no hay vendor/qpdf/bin/qpdf.exe"
+        );
         eprintln!("SKIP: sin vendor/qpdf (scripts/fetch-qpdf.ps1)");
         return;
     }

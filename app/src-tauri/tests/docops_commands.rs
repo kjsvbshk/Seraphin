@@ -394,6 +394,10 @@ fn protect_job_ends_with_one_output_and_errors_hide_the_password() {
         .join(format!("qpdf{}", std::env::consts::EXE_SUFFIX))
         .is_file()
     {
+        assert!(
+            std::env::var_os("SP_REQUIRE_QPDF").is_none_or(|v| v != "1"),
+            "SP_REQUIRE_QPDF=1 y no hay vendor/qpdf/bin/qpdf.exe"
+        );
         eprintln!("SKIP: sin vendor/qpdf (scripts/fetch-qpdf.ps1)");
         return;
     }
@@ -511,6 +515,10 @@ fn listing_annotations_and_text_validates_the_path_without_echoing_it() {
         .join(format!("qpdf{}", std::env::consts::EXE_SUFFIX))
         .is_file()
     {
+        assert!(
+            std::env::var_os("SP_REQUIRE_QPDF").is_none_or(|v| v != "1"),
+            "SP_REQUIRE_QPDF=1 y no hay vendor/qpdf/bin/qpdf.exe"
+        );
         eprintln!("SKIP: sin vendor/qpdf (scripts/fetch-qpdf.ps1)");
         return;
     }
@@ -557,6 +565,10 @@ fn listing_fields_validates_the_path_without_echoing_it() {
         .join(format!("qpdf{}", std::env::consts::EXE_SUFFIX))
         .is_file()
     {
+        assert!(
+            std::env::var_os("SP_REQUIRE_QPDF").is_none_or(|v| v != "1"),
+            "SP_REQUIRE_QPDF=1 y no hay vendor/qpdf/bin/qpdf.exe"
+        );
         eprintln!("SKIP: sin vendor/qpdf (scripts/fetch-qpdf.ps1)");
         return;
     }
@@ -689,6 +701,10 @@ fn digital_sign_job_signs_and_says_who_signed() {
         .join(format!("qpdf{}", std::env::consts::EXE_SUFFIX))
         .is_file()
     {
+        assert!(
+            std::env::var_os("SP_REQUIRE_QPDF").is_none_or(|v| v != "1"),
+            "SP_REQUIRE_QPDF=1 y no hay vendor/qpdf/bin/qpdf.exe"
+        );
         eprintln!("SKIP: sin vendor/qpdf (scripts/fetch-qpdf.ps1)");
         return;
     }

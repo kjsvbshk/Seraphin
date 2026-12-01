@@ -56,8 +56,16 @@ fn language_list_reports_bundled_user_and_missing() {
 
 #[test]
 fn tesseract_dir_resolves_to_vendor_in_debug_builds() {
-    if !cfg!(debug_assertions) || !vendor("tesseract").is_dir() {
-        eprintln!("SKIP solo en depuración y con vendor/tesseract");
+    if !cfg!(debug_assertions) {
+        eprintln!("SKIP solo en depuración");
+        return;
+    }
+    if !vendor("tesseract").is_dir() {
+        assert!(
+            std::env::var_os("SP_REQUIRE_TESSERACT").is_none(),
+            "SP_REQUIRE_TESSERACT=1 pero no hay vendor/tesseract"
+        );
+        eprintln!("SKIP falta vendor/tesseract");
         return;
     }
     let resources = tempfile::tempdir().unwrap();
