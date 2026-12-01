@@ -17,3 +17,6 @@ accepted = [
 targets = ["x86_64-pc-windows-msvc", "aarch64-apple-darwin"]
 ignore-dev-dependencies = true
 ignore-build-dependencies = true
+# Los crates propios (GPL-3.0-or-later, ver LICENSE) no son de terceros: todos llevan
+# `publish = false` y aqui se excluyen de la comprobacion.
+private = { ignore = true }

@@ -189,7 +189,7 @@ jobs:
           if ($p.ExitCode -ne 0) { throw "El instalador salió con $($p.ExitCode)" }
           Get-ChildItem $dir | Format-Table Name, Length
           foreach ($f in 'libreoffice\program\soffice.com', 'pdfium', 'qpdf', 'tesseract\tessdata',
-                         'licenses\THIRD_PARTY_LICENSES.md') {
+                         'licenses\THIRD_PARTY_LICENSES.md', 'licenses\LICENSE') {
             if (-not (Test-Path (Join-Path $dir $f))) { throw "Falta $f en la instalación" }
           }
           "SP_BUNDLE_RESOURCES=$dir" >> $env:GITHUB_ENV
@@ -273,6 +273,12 @@ jobs:
           ## macOS
 
           Próximamente.
+
+          ## Licencia
+
+          Seraphin PDF se distribuye bajo GPL-3.0-or-later (ver \`LICENSE\` en el repositorio; el
+          código fuente de esta versión es el de la etiqueta ${GITHUB_REF_NAME}). Los componentes de
+          terceros conservan sus licencias (\`THIRD_PARTY_LICENSES.md\`, también dentro del instalador).
           EOF
           gh release create "$GITHUB_REF_NAME" --draft --verify-tag \
             --title "Seraphin PDF v${VERSION}" --notes-file "$RUNNER_TEMP/notes.md" \

@@ -265,6 +265,8 @@ fn installer_is_nsis_per_user_and_registers_pdf() {
         .map(|v| v.as_str().unwrap())
         .collect();
     assert!(dests.contains(&"licenses/THIRD_PARTY_LICENSES.md"));
+    // Licencia propia (GPL-3.0-or-later): viaja con el programa.
+    assert!(dests.contains(&"licenses/LICENSE"));
     assert!(dests.contains(&"licenses/libheif"));
 }
 

@@ -49,7 +49,8 @@
       "../../vendor/tesseract/licenses": "licenses/tesseract",
       "../../vendor/qpdf/bin": "qpdf",
       "../../vendor/qpdf/licenses": "licenses/qpdf",
-      "../../THIRD_PARTY_LICENSES.md": "licenses/THIRD_PARTY_LICENSES.md"
+      "../../THIRD_PARTY_LICENSES.md": "licenses/THIRD_PARTY_LICENSES.md",
+      "../../LICENSE": "licenses/LICENSE"
     },
     "shortDescription": "Seraphin PDF",
     "fileAssociations": [

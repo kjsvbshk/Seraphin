@@ -75,6 +75,8 @@ Carga solo las necesarias para la tarea.
 Permitidas: MIT, Apache-2.0, BSD, MPL-2.0; LGPL solo como DLL aparte. Prohibidas: AGPL/GPL
 (MuPDF, Ghostscript, Poppler, iText, pdf2docx, OCRmyPDF). Toda dependencia nueva se justifica
 y se añade a `THIRD_PARTY_LICENSES.md`.
+La licencia propia del proyecto es **GPL-3.0-or-later** (`LICENSE`; decisión del usuario, 2026-11-30);
+la regla de dependencias de arriba (permitidas/prohibidas) no cambia.
 Aceptadas además (usuario, 2026-11-28) las permisivas que arrastra el OCR: libtiff, libpng
 (PNG Reference Library), libjpeg-turbo (IJG) y zlib. Si una dependencia es necesaria y da mejor
 funcionamiento con una licencia permisiva no listada, se puede usar dejando constancia.

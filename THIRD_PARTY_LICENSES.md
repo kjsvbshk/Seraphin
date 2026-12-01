@@ -5047,17 +5047,6 @@ SOFTWARE.
 ### MIT License
 
 Usada por:
-- seraphin-pdf-app 1.0.0
-- sp-convert 1.0.0
-- sp-core 1.0.0
-- sp-docops 1.0.0
-- sp-ocr 1.0.0
-- sp-office 1.0.0
-- sp-ooxml 1.0.0
-- sp-organize 1.0.0
-- sp-pdf 1.0.0
-- sp-reflow 1.0.0
-- sp-sign 1.0.0
 - brotli-decompressor 5.0.3 (https://github.com/dropbox/rust-brotli-decompressor)
 - brotli-decompressor 6.4.0 (https://github.com/dropbox/rust-brotli-decompressor)
 - chrono 0.4.45 (https://github.com/chronotope/chrono)

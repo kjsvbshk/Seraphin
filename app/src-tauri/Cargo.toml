@@ -5,6 +5,7 @@ description = "Seraphin PDF"
 authors = ["Seraphin"]
 edition.workspace = true
 license.workspace = true
+publish = false
 
 [lints]
 workspace = true

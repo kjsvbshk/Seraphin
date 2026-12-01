@@ -501,8 +501,11 @@ artefacto del run, sin crear release.
 
 ## Licencias
 
-- Componentes de terceros (bibliotecas de Rust y JavaScript, PDFium, libheif/libde265, LibreOffice,
-  qpdf, Tesseract y sus modelos): [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md), que también
-  va dentro del instalador (`licenses/`), junto a los textos de licencia de cada motor. Se regenera
-  con `scripts/licenses.ps1` (requiere `cargo-about`).
+- Seraphin PDF se distribuye bajo **GPL-3.0-or-later** (ver [`LICENSE`](LICENSE)). El código fuente
+  de cada versión está en este repositorio, en la etiqueta correspondiente (p. ej. `v1.0.0`).
+- Los componentes de terceros (bibliotecas de Rust y JavaScript, PDFium, libheif/libde265,
+  LibreOffice, qpdf, Tesseract y sus modelos) conservan sus licencias (ver
+  [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md), que también va dentro del instalador, en
+  `licenses/`, junto a los textos de licencia de cada motor). Se regenera con `scripts/licenses.ps1`
+  (requiere `cargo-about`).
 - Reglas del proyecto en [`AGENTS.md`](AGENTS.md).
