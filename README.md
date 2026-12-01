@@ -6,10 +6,61 @@
 
 <p align="center"><em>Tus PDF, en tu equipo.</em></p>
 
-App de escritorio para Windows 11 para trabajar con PDFs (ver, convertir, leer escaneos con OCR,
-organizar, proteger, editar, firmar y archivar en PDF/A). Todo
-se procesa en tu equipo: ningún archivo ni dato de uso sale del dispositivo. Reglas del proyecto en
-[`AGENTS.md`](AGENTS.md).
+App de escritorio para Windows para trabajar con tus PDF: verlos, convertirlos, leer escaneos con
+OCR, organizarlos, editarlos, firmarlos, protegerlos, comprimirlos y archivarlos en PDF/A. Todo se
+procesa en tu equipo: ningún archivo ni dato de uso sale del dispositivo.
+
+## Herramientas
+
+| Grupo | Herramientas |
+|---|---|
+| Convertir | Imágenes a PDF (JPG, PNG, GIF, BMP, TIFF, WebP, HEIC) · Documento a PDF (Word, ODT, RTF, TXT, HWP, EPUB, Pages, ZIP) · Hoja de cálculo a PDF (Excel, ODS, CSV, TSV) · Presentación a PDF (PowerPoint, ODP) · Web a PDF (HTML) · PDF a Word · PDF a Excel · PDF a PowerPoint · PDF a JPG · PDF a PNG · PDF a PDF/A · PDF con OCR |
+| Organizar | Unir · Dividir · Extraer páginas · Borrar páginas · Rotar · Organizar |
+| Editar | Ver PDF · Editar PDF · Anotar · Rellenar formularios · Recortar · Redactar · Marca de agua · Numerar páginas |
+| Firmar y seguridad | Firmar · Firmar con certificado · Proteger con contraseña · Desbloquear · Aplanar |
+| Comprimir | Comprimir |
+
+Los detalles y límites de cada una están más abajo.
+
+## Privacidad
+
+- **100 % local.** Los archivos se procesan en tu equipo con motores incluidos en la app (PDFium,
+  LibreOffice, qpdf, Tesseract, libheif). Nada se sube a ningún servidor.
+- **Sin red.** La app no tiene telemetría, ni fuentes web, ni comprobación de actualizaciones, ni
+  descarga nada (tampoco idiomas de OCR: si quieres otro, lo añades tú). Detalles técnicos en
+  [«Sin red»](#sin-red).
+- El original nunca se modifica: cada herramienta guarda una copia nueva junto a él (o en la carpeta
+  que elijas) sin sobrescribir nada.
+
+## Descargar e instalar (Windows)
+
+1. Descarga de [Releases](../../releases/latest) el instalador `Seraphin-PDF_<versión>_x64-setup.exe`
+   y `SHA256SUMS.txt`.
+2. Comprueba la huella en PowerShell, en la carpeta de la descarga. Debe coincidir con la de
+   `SHA256SUMS.txt`:
+
+   ```powershell
+   Get-FileHash .\Seraphin-PDF_1.0.0_x64-setup.exe -Algorithm SHA256
+   ```
+
+3. Ejecuta el instalador. **Aún no está firmado**, así que Windows SmartScreen puede decir que
+   protegió tu equipo de una app desconocida: pulsa **Más información** → **Ejecutar de todas
+   formas**. Se instala solo para tu usuario, sin permisos de administrador, y añade «Seraphin PDF»
+   a «Abrir con» para los `.pdf`.
+
+### Requisitos
+
+- **Windows 10 u 11 de 64 bits (x64).** Se prueba en Windows 11.
+- **WebView2**, que ya viene con Windows 11 y con los Windows 10 actualizados. Si faltara, el
+  instalador lo descarga de Microsoft (es lo único que puede usar la red, y solo durante la
+  instalación).
+- Unos 700 MB libres (LibreOffice ocupa la mayor parte).
+- **Opcional: Microsoft Word con licencia**, solo como respaldo de PDF → Word («Reintentar con
+  Word»). Si tienes Office, también puede hacer Office → PDF; si no, lo hace LibreOffice, incluido.
+
+### macOS
+
+Próximamente.
 
 ## Sin red
 
@@ -21,16 +72,19 @@ navegador: `additionalBrowserArgs` en `app/src-tauri/tauri.conf.json` (ventana p
 WebView2 hay que volver a medir las conexiones de la app compilada. La actualización del propio
 runtime es cosa de Windows y queda fuera de la app.
 
-## Compilar
+## Compilar desde el código
+
+Las publicaciones las compila `.github/workflows/release.yml` (ver [«Publicar»](#publicar)). Para
+hacerlo en tu equipo:
 
 ### Requisitos
 
-- Windows 11 x64 con **Visual Studio 2022 Build Tools** (carga de trabajo «Desarrollo para el escritorio con C++»).
+- Windows 10 u 11 x64 con **Visual Studio 2022 Build Tools** (carga de trabajo «Desarrollo para el escritorio con C++»).
 - **Rust** estable (`rust-toolchain.toml` fija el canal `stable-x86_64-pc-windows-msvc`).
 - **Node 24** y **pnpm 10**.
 - **Git** y PowerShell 5.1 o superior.
 - Para compilar el OCR (`tesseract.exe`) y HEIC (`libheif`/`libde265`): un checkout de [vcpkg](https://github.com/microsoft/vcpkg) en el commit indicado en `scripts/fetch-vendor.ps1` y `scripts/fetch-tesseract.ps1`.
-- WebView2 viene con Windows 11; el instalador usa el arranque estándar de Tauri si faltara.
+- WebView2 viene con Windows 11 (y con los Windows 10 actualizados); el instalador usa el arranque estándar de Tauri si faltara.
 
 ### Pasos (en este orden)
 
@@ -104,7 +158,7 @@ Notas:
   se cumplen los umbrales. Sin LibreOffice se saltan (con aviso) los de ida y vuelta, salvo con
   `SP_REQUIRE_LIBREOFFICE=1`. `SP_CORPUS_VERBOSE=1` lista en la consola las palabras que faltan.
   La misma comprobación como test (lento, ~2 min; marcado `#[ignore]`): `cargo test -p sp-corpus -- --ignored`.
-- Licencias de terceros: `THIRD_PARTY_LICENSES.md` (se regenera con `scripts/licenses.ps1`; requiere `cargo-about`).
+- Licencias de terceros: ver [«Licencias»](#licencias).
 
 ## Motores
 
@@ -430,3 +484,25 @@ Límites:
   Revisa el resultado.
 - Una página muy grande se lee a menos resolución (tope de 25 megapíxeles); cada página tarda unos
   segundos.
+
+## Publicar
+
+`.github/workflows/release.yml` se ejecuta al empujar una etiqueta `v*` (p. ej. `v1.0.0`):
+
+1. Comprueba que `Cargo.toml`, `app/package.json`, `app/src-tauri/tauri.conf.json` y `Cargo.lock`
+   tienen la misma versión que la etiqueta.
+2. Prepara los motores con `vendor.yml` (incluido LibreOffice), compila el instalador NSIS, lo instala
+   en silencio y prueba la copia de LibreOffice instalada.
+3. Calcula `SHA256SUMS.txt` y crea la release como **borrador** con el instalador y las huellas.
+   Publicarla es manual, tras revisarla.
+
+Con «Run workflow» (`workflow_dispatch`) hace un ensayo: compila, prueba y deja el instalador como
+artefacto del run, sin crear release.
+
+## Licencias
+
+- Componentes de terceros (bibliotecas de Rust y JavaScript, PDFium, libheif/libde265, LibreOffice,
+  qpdf, Tesseract y sus modelos): [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md), que también
+  va dentro del instalador (`licenses/`), junto a los textos de licencia de cada motor. Se regenera
+  con `scripts/licenses.ps1` (requiere `cargo-about`).
+- Reglas del proyecto en [`AGENTS.md`](AGENTS.md).

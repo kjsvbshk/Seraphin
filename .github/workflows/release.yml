@@ -1,0 +1,279 @@
+# Publicación de Seraphin PDF (solo Windows x64 en la v1.0.0; macOS aplazado).
+#
+#   1. Versión: Cargo.toml (workspace), app/package.json y app/src-tauri/tauri.conf.json dicen
+#      lo mismo; en una etiqueta, además, coinciden con ella (v1.0.0 -> 1.0.0).
+#   2. Motores: vendor.yml con LibreOffice (PDFium, libheif, qpdf, Tesseract, LibreOffice).
+#   3. Windows: `pnpm -C app tauri build` (NSIS), instalación silenciosa del instalador y pruebas
+#      de lo instalado (LibreOffice incluido) y de LibreOffice; SHA256SUMS.txt; artefacto.
+#   4. Solo al empujar una etiqueta `v*`: release en BORRADOR con el instalador y SHA256SUMS.txt.
+#      La publica una persona después de revisarla.
+#
+# workflow_dispatch es un ensayo: compila, prueba y sube el artefacto, sin crear release.
+# Sin secretos: solo el GITHUB_TOKEN del trabajo de la release (el único con contents: write).
+# Sin cachés de compilación (ni de Rust ni de pnpm): lo publicado se compila desde cero.
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+    # TEMPORAL: ensayo sin release al cambiar este archivo en la rama de trabajo. Se quita tras el
+    # primer ensayo verde. (GitHub no aplica `paths` a las etiquetas.)
+    branches:
+      - release/v1
+    paths:
+      - .github/workflows/release.yml
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+  # Sin los PDF de ejemplo locales (nunca están en el repositorio): las pruebas que los usan se saltan.
+  SP_EXAMPLES_DIR: ${{ github.workspace }}/target/no-examples
+
+jobs:
+  version:
+    name: Versión
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+
+      - name: Comprobar versión
+        id: check
+        env:
+          IS_TAG: ${{ startsWith(github.ref, 'refs/tags/') }}
+        run: |
+          python3 - <<'EOF' >> "$GITHUB_OUTPUT"
+          import json, os, sys, tomllib
+          cargo = tomllib.load(open("Cargo.toml", "rb"))["workspace"]["package"]["version"]
+          pkg = json.load(open("app/package.json", encoding="utf-8"))["version"]
+          conf = json.load(open("app/src-tauri/tauri.conf.json", encoding="utf-8"))["version"]
+          lock = tomllib.load(open("Cargo.lock", "rb"))["package"]
+          app = next(p["version"] for p in lock if p["name"] == "seraphin-pdf-app")
+          found = {"Cargo.toml": cargo, "app/package.json": pkg,
+                   "app/src-tauri/tauri.conf.json": conf, "Cargo.lock": app}
+          print(f"versiones: {found}", file=sys.stderr)
+          if len(set(found.values())) != 1:
+              print(f"::error title=Versión::no coinciden: {found}", file=sys.stderr)
+              sys.exit(1)
+          if os.environ["IS_TAG"] == "true":
+              tag = os.environ["GITHUB_REF_NAME"]
+              if tag != f"v{cargo}":
+                  print(f"::error title=Versión::la etiqueta {tag} no es v{cargo}", file=sys.stderr)
+                  sys.exit(1)
+          print(f"version={cargo}")
+          EOF
+
+  vendor:
+    name: Motores
+    needs: version
+    uses: ./.github/workflows/vendor.yml
+    with:
+      libreoffice: true
+
+  windows:
+    name: Instalador (Windows x64)
+    needs: [version, vendor]
+    runs-on: windows-latest
+    timeout-minutes: 150
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+
+      - uses: actions-rust-lang/setup-rust-toolchain@166cdcfd11aee3cb47222f9ddb555ce30ddb9659 # v1.17.0
+        with:
+          cache: false
+          # Sin esto la acción exporta RUSTFLAGS="-D warnings", que anula los rustflags de
+          # `.cargo/config.toml` (+crt-static): el instalador dependería del VC++ Redistributable.
+          rustflags: ""
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: vendor-windows-latest
+
+      # vendor-dev/ (veraPDF, solo pruebas) no se empaqueta ni se usa aquí: fuera.
+      - name: Motores (vendor/)
+        run: |
+          tar -xzf vendor-pack.tar.gz
+          rm -rf vendor-pack.tar.gz vendor-dev
+          cat vendor/*/VERSION
+          test -f vendor/libreoffice/program/soffice.com
+
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
+        with:
+          version: 10.25.0
+
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: lts/*
+
+      - name: Dependencias de la interfaz
+        run: pnpm -C app install --frozen-lockfile
+
+      # Nada debe anular los rustflags de `.cargo/config.toml` (+crt-static).
+      - name: Sin RUSTFLAGS
+        run: |
+          for v in RUSTFLAGS CARGO_ENCODED_RUSTFLAGS CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS; do
+            if [ -n "${!v+x}" ]; then echo "::error title=RUSTFLAGS::$v está definida"; exit 1; fi
+          done
+
+      # --- Firma de código (DESACTIVADA: aún no hay certificado) -------------------------------
+      # Para activarla: secretos WINDOWS_CERTIFICATE (PFX en base64) y WINDOWS_CERTIFICATE_PASSWORD,
+      # descomentar el paso y añadir a `tauri build` la configuración con la huella, p. ej.
+      #   --config '{"bundle":{"windows":{"certificateThumbprint":"<huella>",
+      #             "digestAlgorithm":"sha256","timestampUrl":"http://timestamp.digicert.com"}}}'
+      # (el sello de tiempo usa la red solo al compilar, nunca en la app).
+      #
+      # - name: Importar certificado
+      #   shell: pwsh
+      #   env:
+      #     WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
+      #     WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+      #   run: |
+      #     $pfx = Join-Path $env:RUNNER_TEMP 'cert.pfx'
+      #     [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WINDOWS_CERTIFICATE))
+      #     $pw = ConvertTo-SecureString $env:WINDOWS_CERTIFICATE_PASSWORD -AsPlainText -Force
+      #     Import-PfxCertificate -FilePath $pfx -CertStoreLocation Cert:\CurrentUser\My -Password $pw
+      #     Remove-Item $pfx
+      # -----------------------------------------------------------------------------------------
+
+      # Solo NSIS (el target de tauri.conf.json). `beforeBuildCommand` compila la interfaz.
+      - name: Compilar instalador
+        run: pnpm -C app tauri build
+
+      - name: Comprobar ejecutable y nombre del instalador
+        id: installer
+        run: |
+          exe=target/release/seraphin-pdf-app.exe
+          test -f "$exe"
+          # CRT estática: el ejecutable no importa el runtime de VC++ (el UCRT, api-ms-win-crt-*,
+          # es parte de Windows 10 y 11).
+          if grep -a -i -q -E 'vcruntime140|msvcp140' "$exe"; then
+            echo "::error title=CRT::$exe depende del VC++ Redistributable"; exit 1
+          fi
+          src="target/release/bundle/nsis/Seraphin PDF_${VERSION}_x64-setup.exe"
+          test -f "$src"
+          # Sin espacios: GitHub los cambia por puntos al subir y SHA256SUMS dejaría de cuadrar.
+          mkdir -p dist-release
+          name="Seraphin-PDF_${VERSION}_x64-setup.exe"
+          cp "$src" "dist-release/$name"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          ls -l dist-release
+
+      # Instala de verdad (por usuario, sin administrador) en una carpeta temporal y prueba la
+      # copia de LibreOffice instalada: convierte y no lleva el importador de PDF con Poppler.
+      - name: Instalar en silencio
+        shell: pwsh
+        env:
+          NAME: ${{ steps.installer.outputs.name }}
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'seraphin-install'
+          $p = Start-Process -FilePath "dist-release\$env:NAME" -ArgumentList '/S', "/D=$dir" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "El instalador salió con $($p.ExitCode)" }
+          Get-ChildItem $dir | Format-Table Name, Length
+          foreach ($f in 'libreoffice\program\soffice.com', 'pdfium', 'qpdf', 'tesseract\tessdata',
+                         'licenses\THIRD_PARTY_LICENSES.md') {
+            if (-not (Test-Path (Join-Path $dir $f))) { throw "Falta $f en la instalación" }
+          }
+          "SP_BUNDLE_RESOURCES=$dir" >> $env:GITHUB_ENV
+
+      - name: Pruebas de lo instalado y de LibreOffice
+        env:
+          SP_REQUIRE_LIBREOFFICE: "1"
+        run: |
+          mkdir -p "$SP_EXAMPLES_DIR"
+          set -o pipefail
+          cargo test -p sp-office --test bundled --test libreoffice --test no_network \
+            -- --test-threads=2 2>&1 | tee "$RUNNER_TEMP/tests.log"
+
+      - name: Resumen de fallos
+        if: failure()
+        run: bash .github/ci-failures.sh "$RUNNER_TEMP/tests.log" release
+
+      - name: SHA256SUMS.txt
+        working-directory: dist-release
+        run: |
+          sha256sum -- *.exe > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
+
+      # Tras las pruebas: el instalador ya estaba compilado y no puede llevar nada que dejen.
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: seraphin-pdf-windows-x64
+          path: |
+            dist-release/*.exe
+            dist-release/SHA256SUMS.txt
+          retention-days: 14
+          compression-level: 0
+          if-no-files-found: error
+
+  release:
+    name: Borrador de release
+    needs: [version, windows]
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: seraphin-pdf-windows-x64
+          path: dist-release
+
+      - name: Comprobar SHA256SUMS.txt
+        working-directory: dist-release
+        run: sha256sum -c SHA256SUMS.txt
+
+      - name: Crear borrador
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cat > "$RUNNER_TEMP/notes.md" <<EOF
+          Seraphin PDF es una app de escritorio para trabajar con PDF (convertir, organizar, editar,
+          firmar, proteger, comprimir, OCR y PDF/A). Todo se procesa en tu equipo: ningún archivo ni
+          dato de uso sale del dispositivo.
+
+          ## Descarga (Windows 10 u 11, x64)
+
+          - \`Seraphin-PDF_${VERSION}_x64-setup.exe\`: instalador por usuario, sin permisos de administrador.
+          - \`SHA256SUMS.txt\`: huella SHA-256 del instalador.
+
+          ## Instalación sin firma
+
+          El instalador aún no está firmado: Windows SmartScreen puede avisar de que es una app
+          desconocida. Pulsa **Más información** → **Ejecutar de todas formas**.
+
+          Antes, comprueba la huella en PowerShell; debe coincidir con la de \`SHA256SUMS.txt\`:
+
+          \`\`\`powershell
+          Get-FileHash .\Seraphin-PDF_${VERSION}_x64-setup.exe -Algorithm SHA256
+          \`\`\`
+
+          ## macOS
+
+          Próximamente.
+          EOF
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag \
+            --title "Seraphin PDF v${VERSION}" --notes-file "$RUNNER_TEMP/notes.md" \
+            dist-release/*.exe dist-release/SHA256SUMS.txt
