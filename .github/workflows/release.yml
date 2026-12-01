@@ -17,12 +17,6 @@ on:
   push:
     tags:
       - "v*"
-    # TEMPORAL: ensayo sin release al cambiar este archivo en la rama de trabajo. Se quita tras el
-    # primer ensayo verde. (GitHub no aplica `paths` a las etiquetas.)
-    branches:
-      - release/v1
-    paths:
-      - .github/workflows/release.yml
   workflow_dispatch:
 
 concurrency:
