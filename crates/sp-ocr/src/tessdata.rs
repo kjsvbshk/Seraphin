@@ -1,6 +1,6 @@
 use std::fs::{self, File};
 use std::io::{Read, Write};
-use std::path::{Component, Path, PathBuf, Prefix};
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
@@ -195,12 +195,22 @@ fn lang_of_file_name(file: &Path) -> SpResult<Lang> {
 
 /// Ruta absoluta de disco local: nada de relativas ni de red (UNC), antes de tocar el disco.
 /// Vale la forma verbatim de un disco que da `canonicalize` con rutas largas.
+#[cfg(windows)]
 fn is_local_disk_file(path: &Path) -> bool {
+    use std::path::{Component, Prefix};
     let mut parts = path.components();
     matches!(
         (parts.next(), parts.next()),
         (Some(Component::Prefix(p)), Some(Component::RootDir)) if matches!(p.kind(), Prefix::Disk(_) | Prefix::VerbatimDisk(_))
     )
+}
+
+/// Unix: absoluta y fuera de `/net`/`/Network` por la forma (antes de tocar el disco) y, ya
+/// resuelta, en un montaje local (macOS: `statfs` con `MNT_LOCAL`).
+#[cfg(not(windows))]
+fn is_local_disk_file(path: &Path) -> bool {
+    sp_core::is_local_disk_path(path)
+        && fs::canonicalize(path).is_ok_and(|c| sp_core::is_canonical_local_disk_path(&c))
 }
 
 impl Tesseract {

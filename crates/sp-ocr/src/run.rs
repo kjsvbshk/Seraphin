@@ -143,6 +143,7 @@ impl Tesseract {
             const CREATE_NO_WINDOW: u32 = 0x0800_0000;
             cmd.creation_flags(CREATE_NO_WINDOW);
         }
+        TreeGuard::configure(&mut cmd);
         let mut child = cmd.spawn().map_err(|e| {
             SpError::with_detail(ErrorCode::EngineUnavailable, format!("tesseract.exe: {e}"))
         })?;
@@ -186,6 +187,14 @@ impl Tesseract {
             Err(_) => guard.kill_tree(&mut child),
         }
         let stdout = reader.and_then(|r| r.join().ok()).unwrap_or_default();
+        if guard.memory_exceeded() {
+            // Solo en macOS (el vigilante mató el grupo). En Windows la reserva falla dentro de
+            // Tesseract y sale con un código distinto de cero: el mismo `EngineFailed`.
+            return Err(SpError::with_detail(
+                ErrorCode::EngineFailed,
+                "tesseract: superó el límite de memoria",
+            ));
+        }
         Ok(RunOutput {
             code: waited?,
             stdout: String::from_utf8_lossy(&stdout).into_owned(),

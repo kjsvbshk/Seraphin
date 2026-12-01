@@ -11,13 +11,25 @@ use std::time::{Duration, Instant};
 /// Cada cuánto se consulta el proceso, la cancelación y el tiempo límite.
 const POLL: Duration = Duration::from_millis(20);
 
-/// `file:///` de una ruta absoluta de Windows, con los caracteres no seguros codificados en
-/// porcentaje (UTF-8): válido para `-env:UserInstallation=`.
+/// `file:///` de una ruta absoluta, con los caracteres no seguros codificados en porcentaje
+/// (UTF-8 en Windows; los bytes tal cual en Unix): válido para `-env:UserInstallation=`.
+///
+/// Windows: `C:\a` → `file:///C:/a` (también desde la forma verbatim `\\?\C:\a`). Unix: `/a` →
+/// `file:///a` (`file://` + la ruta absoluta).
 pub(crate) fn file_url(path: &Path) -> String {
-    let s = path.to_string_lossy().replace('\\', "/");
-    let s = s.strip_prefix("//?/").unwrap_or(&s);
-    let mut out = String::from("file:///");
-    for b in s.bytes() {
+    #[cfg(windows)]
+    let (bytes, prefix) = {
+        let s = path.to_string_lossy().replace('\\', "/");
+        let s = s.strip_prefix("//?/").unwrap_or(&s).to_owned();
+        (s.into_bytes(), "file:///")
+    };
+    #[cfg(not(windows))]
+    let (bytes, prefix) = {
+        use std::os::unix::ffi::OsStrExt;
+        (path.as_os_str().as_bytes().to_vec(), "file://")
+    };
+    let mut out = String::from(prefix);
+    for b in bytes {
         if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'~' | b'/' | b':') {
             out.push(char::from(b));
         } else {
@@ -77,6 +89,7 @@ pub(crate) fn run_soffice_code(
         const CREATE_NO_WINDOW: u32 = 0x0800_0000;
         cmd.creation_flags(CREATE_NO_WINDOW);
     }
+    TreeGuard::configure(&mut cmd);
     let mut child = cmd.spawn().map_err(|e| {
         SpError::with_detail(
             ErrorCode::EngineUnavailable,
@@ -113,6 +126,21 @@ mod tests {
     use super::file_url;
     use std::path::Path;
 
+    #[cfg(unix)]
+    #[test]
+    fn unix_file_url_is_file_slashes_plus_the_encoded_absolute_path() {
+        assert_eq!(
+            file_url(Path::new("/Users/José Año/Library/Caches/p")),
+            "file:///Users/Jos%C3%A9%20A%C3%B1o/Library/Caches/p"
+        );
+        assert_eq!(
+            file_url(Path::new("/tmp/a#b%c?d/e")),
+            "file:///tmp/a%23b%25c%3Fd/e"
+        );
+        assert_eq!(file_url(Path::new("/")), "file:///");
+    }
+
+    #[cfg(windows)]
     #[test]
     fn file_url_encodes_spaces_and_non_ascii_as_utf8() {
         assert_eq!(

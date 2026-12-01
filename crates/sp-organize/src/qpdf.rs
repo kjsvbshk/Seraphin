@@ -134,6 +134,7 @@ impl Qpdf {
             const CREATE_NO_WINDOW: u32 = 0x0800_0000;
             cmd.creation_flags(CREATE_NO_WINDOW);
         }
+        TreeGuard::configure(&mut cmd);
         let mut child = cmd
             .spawn()
             .map_err(|e| unavailable(format!("qpdf.exe: {e}")))?;
@@ -174,6 +175,13 @@ impl Qpdf {
         }
         let stdout = joined(stdout);
         let (stderr, stderr_truncated) = stderr.and_then(|r| r.join().ok()).unwrap_or_default();
+        if guard.memory_exceeded() {
+            // Solo en macOS (el vigilante mató el grupo); en Windows es el `bad_alloc` de qpdf,
+            // que `classify` traduce al mismo `TooLarge`.
+            return Err(waited
+                .err()
+                .unwrap_or_else(|| SpError::new(ErrorCode::TooLarge)));
+        }
 
         let warnings = classify(waited?.code(), &String::from_utf8_lossy(&stderr))?;
         Ok(QpdfRun {
