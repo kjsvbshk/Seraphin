@@ -1,0 +1,239 @@
+/* ============================================================================
+   Animación de inicio de Seraphin PDF — «El despertar».
+   Una sola técnica: el isotipo completo se revela con una máscara radial que se abre desde
+   su centro, como un iris. La luz ambiental acompaña la apertura y luego se atenúa.
+
+   Línea de tiempo (s):
+     0.0–0.3   atmósfera: fondo vino y primera luz
+     0.3–1.6   despertar: la máscara radial se abre; un borde de luz la acompaña
+     0.3–1.85  asentamiento: el isotipo llega a su escala definitiva
+     1.8–2.4   nombre: SERAPHIN sube tras una máscara tipográfica
+     2.1–2.6   lema
+     hasta 2.8 permanencia · salida 0.5 (cuando la app esté lista)
+
+   El SVG no se toca: la máscara, la luz y la escala (uniforme) actúan sobre él entero.
+   La luz usa `mix-blend-mode: lighten` con tonos más oscuros que el marfil: aclara el vino
+   y deja el marfil del isotipo exactamente igual.
+   Colores: tokens de marca fijos en ambos temas (`brand-wine`, `brand-wine-lo`, `brand-onwine`).
+   Se muestra siempre completa (decisión del usuario): no hay variante de movimiento reducido.
+   ========================================================================== */
+
+/* Radios animables de la máscara y del borde de luz. */
+@property --splash-iris {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 0%;
+}
+@property --splash-rim {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 0%;
+}
+
+.splash {
+  --splash-out: cubic-bezier(0.16, 1, 0.3, 1); /* frena largo y suave */
+  --splash-inout: cubic-bezier(0.65, 0, 0.35, 1);
+  /* Vino aclarado con marfil (≈16 % y ≈30 %): la luz ambiental. */
+  --splash-light: #864b4d;
+  --splash-light-hi: #98645f;
+
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  overflow: hidden;
+  /* Opaco desde el primer fotograma, del color que ya pintó la ventana: la interfaz no se ve debajo. */
+  background: var(--color-app-bg);
+  color: var(--color-brand-onwine);
+  user-select: none;
+  cursor: default;
+  /* Reloj de la secuencia: no cambia nada visible; su final marca «secuencia terminada». */
+  animation: splash-timeline 2.8s linear both;
+}
+
+.splash--exit {
+  animation: splash-exit 0.5s ease-in-out both;
+  will-change: opacity;
+}
+
+.splash__bg {
+  position: absolute;
+  inset: 0;
+  background: var(--color-brand-wine);
+  animation: splash-fade 0.3s ease-out both;
+}
+
+/* Viñeta: oscurece solo los bordes; el centro queda en vino puro. */
+.splash__vignette {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle, transparent 45%, var(--color-brand-wine-lo) 135%);
+  animation: splash-fade 1.6s ease-out both;
+}
+
+.splash__stage {
+  position: relative;
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  text-align: center;
+}
+.splash--exit .splash__stage {
+  animation: splash-stage-exit 0.5s ease-in both;
+}
+
+/* Asentamiento: el conjunto llega despacio a su escala definitiva. */
+.splash__emblem {
+  position: relative;
+  width: clamp(140px, 38vmin, 280px);
+  aspect-ratio: 1;
+  animation: splash-settle 1.55s var(--splash-out) 0.3s both;
+}
+
+/* El iris: máscara radial de borde suave que se abre desde el centro del isotipo. */
+.splash__emblem svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  -webkit-mask-image: radial-gradient(
+    circle closest-side at 50% 50%,
+    #000 calc(var(--splash-iris) - 16%),
+    transparent var(--splash-iris)
+  );
+  mask-image: radial-gradient(
+    circle closest-side at 50% 50%,
+    #000 calc(var(--splash-iris) - 16%),
+    transparent var(--splash-iris)
+  );
+  animation: splash-iris 1.3s var(--splash-inout) 0.3s both;
+}
+
+/* Luz ambiental y borde de luz: capas aparte, más grandes que el isotipo. */
+.splash__aura,
+.splash__rim {
+  position: absolute;
+  inset: -45%;
+  pointer-events: none;
+  mix-blend-mode: lighten;
+  -webkit-mask-image: radial-gradient(circle closest-side, #000 55%, transparent 100%);
+  mask-image: radial-gradient(circle closest-side, #000 55%, transparent 100%);
+}
+.splash__aura {
+  background: radial-gradient(
+    circle closest-side,
+    var(--splash-light) 0%,
+    #7c3d43 45%,
+    var(--color-brand-wine) 100%
+  );
+  animation: splash-aura 2s ease-in-out 0.1s both;
+}
+/* Sigue el borde de la máscara (el 108 % del isotipo equivale al 57 % de esta capa). */
+.splash__rim {
+  background: radial-gradient(
+    circle closest-side,
+    var(--color-brand-wine) calc(var(--splash-rim) - 18%),
+    var(--splash-light-hi) var(--splash-rim),
+    var(--color-brand-wine) calc(var(--splash-rim) + 12%)
+  );
+  animation: splash-rim 1.3s var(--splash-inout) 0.3s both;
+}
+
+/* Máscara tipográfica: el nombre sube desde detrás de su propia línea. */
+.splash__wordmark {
+  overflow: hidden;
+  margin: clamp(18px, 4.5vmin, 36px) 0 0;
+  /* El espaciado deja un hueco tras la última letra: se compensa para centrar. */
+  padding: 0.2em 0 0.2em 0.42em;
+  font-family: var(--font-mono);
+  font-size: clamp(18px, 3.4vmin, 28px);
+  font-weight: 700;
+  letter-spacing: 0.42em;
+  line-height: 1;
+}
+.splash__wordmark-text {
+  display: block;
+  animation: splash-word 0.6s var(--splash-out) 1.8s both;
+}
+
+.splash__tagline {
+  margin: clamp(8px, 1.6vmin, 14px) 0 0;
+  padding-left: 0.3em;
+  font-family: var(--font-mono);
+  font-size: clamp(9px, 1.4vmin, 11px);
+  letter-spacing: 0.3em;
+  line-height: 1;
+  animation: splash-tagline 0.5s ease-out 2.1s both;
+}
+
+.splash__status {
+  min-height: 1em;
+  margin: clamp(16px, 4vmin, 28px) 0 0;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  line-height: 1;
+  text-transform: uppercase;
+}
+.splash__status:not(:empty) {
+  animation: splash-pulse 1.6s ease-in-out infinite alternate;
+}
+
+@keyframes splash-timeline {
+  from { opacity: 1; }
+  to { opacity: 1; }
+}
+
+@keyframes splash-exit {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@keyframes splash-stage-exit {
+  from { transform: none; }
+  to { transform: scale(1.04); }
+}
+
+@keyframes splash-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes splash-settle {
+  from { transform: scale(0.9); }
+  to { transform: none; }
+}
+
+@keyframes splash-iris {
+  from { --splash-iris: 0%; }
+  to { --splash-iris: 108%; }
+}
+
+@keyframes splash-aura {
+  0% { opacity: 0; }
+  60% { opacity: 1; }
+  100% { opacity: 0.55; }
+}
+
+@keyframes splash-rim {
+  0% { --splash-rim: 0%; opacity: 0; }
+  25% { opacity: 1; }
+  70% { opacity: 0.85; }
+  100% { --splash-rim: 57%; opacity: 0; }
+}
+
+@keyframes splash-word {
+  from { opacity: 0; transform: translateY(110%); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes splash-tagline {
+  from { opacity: 0; }
+  to { opacity: 0.7; }
+}
+
+@keyframes splash-pulse {
+  from { opacity: 0.45; }
+  to { opacity: 0.9; }
+}

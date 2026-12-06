@@ -28,6 +28,7 @@ import { EditScreen } from "./features/editor/EditScreen";
 import { SignScreen } from "./features/editor/SignScreen";
 import { DigitalSignScreen } from "./features/editor/DigitalSignScreen";
 import { useNav } from "./features/home/nav";
+import { settleStartup } from "./features/splash/startup";
 import { ImagesToPdf } from "./features/images/ImagesToPdf";
 import { PdfToImages } from "./features/images/PdfToImages";
 import { JobsPanel } from "./features/jobs/JobsPanel";
@@ -87,12 +88,13 @@ export default function App() {
 
   // Suscripción a las tareas y a soltar archivos, antes de que el usuario pueda lanzar nada.
   useEffect(() => {
-    ensureJobsListener().catch(() => setNotice("No se pudo escuchar el progreso de las tareas."));
+    const jobs = ensureJobsListener().catch(() => setNotice("No se pudo escuchar el progreso de las tareas."));
     // Qué formatos y conversiones hay lo decide Rust; si falla, la interfaz usa sus valores por defecto.
-    useCapabilities.getState().load().catch(() => undefined);
+    // Su respuesta confirma además que el lado Rust ya atiende comandos.
+    const caps = useCapabilities.getState().load().catch(() => undefined);
     let off: (() => void) | undefined;
     let disposed = false;
-    onFileDrop({
+    const drop = onFileDrop({
       onEnter: () => setDragging(true),
       onLeave: () => setDragging(false),
       onDrop: handleDrop,
@@ -104,12 +106,14 @@ export default function App() {
       .catch(() => setNotice("No se pudo activar arrastrar y soltar."));
     // «Abrir con» / doble clic en un PDF / segunda instancia.
     let offOpen: (() => void) | undefined;
-    listenOpenFiles()
+    const open = listenOpenFiles()
       .then((un) => {
         if (disposed) un();
         else offOpen = un;
       })
       .catch(() => setNotice("No se pudieron recibir los archivos para abrir."));
+    // La animación de inicio espera a que todo esto termine (bien o con aviso).
+    void settleStartup([jobs, caps, drop, open]);
     return () => {
       disposed = true;
       off?.();
