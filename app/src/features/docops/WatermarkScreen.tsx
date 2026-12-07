@@ -151,6 +151,7 @@ function WatermarkForm({ item, folder, setFolder }: { item: PdfItem | undefined;
               <Range label="Ancho de la imagen" value={width} min={10} max={100} onChange={setWidth} />
             </>
           )}
+          <div className="grid grid-cols-2 gap-3">
           <Labelled label="Disposición">
             <Segmented
               label="Disposición"
@@ -173,6 +174,7 @@ function WatermarkForm({ item, folder, setFolder }: { item: PdfItem | undefined;
               ]}
             />
           </Labelled>
+          </div>
           <Range label="Opacidad" value={opacity} min={10} max={100} onChange={setOpacity} />
           <PagesField ranges={ranges} />
         </div>

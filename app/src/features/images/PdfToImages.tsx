@@ -7,6 +7,7 @@ import { Segmented } from "../../ui/Segmented";
 import { fileName, useNav } from "../home/nav";
 import { runJob } from "../jobs/run";
 import { PasswordPrompt } from "../viewer/PasswordPrompt";
+import { ToolWorkspace, WorkspaceAction, WorkspaceStatus, useDocPreview } from "../workspace/Workspace";
 
 type Mode = "pages" | "extract";
 type Dpi = "96" | "150" | "300";
@@ -79,6 +80,8 @@ export function PdfToImages() {
     }
   };
 
+  const preview = useDocPreview(pdf);
+
   if (pdf && needPassword) {
     return (
       <PasswordPrompt
@@ -91,11 +94,7 @@ export function PdfToImages() {
   }
 
   return (
-    <div className="scroll-thin h-full overflow-y-auto p-6">
-      <div className="mx-auto flex max-w-3xl flex-col gap-4">
-        <h1 className="font-display text-2xl font-extrabold tracking-[-0.035em]">
-          PDF a <span className="font-serif font-medium italic text-brand-cream">imagen</span>
-        </h1>
+    <ToolWorkspace title="PDF a" accent="imagen" intro="Guarda cada página como imagen o saca las imágenes que contiene. El PDF no se modifica." doc={preview}>
 
         <Card title="Archivo">
           <div className="flex items-center justify-between gap-3">
@@ -107,7 +106,7 @@ export function PdfToImages() {
         </Card>
 
         <Card title="Opciones">
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-4">
             <div>
               <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-app-muted">Qué obtener</p>
               <Segmented
@@ -133,7 +132,7 @@ export function PdfToImages() {
               />
             </div>
             {mode === "pages" && (
-              <div className="sm:col-span-2">
+              <div>
                 <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-app-muted">Calidad</p>
                 <Segmented
                   label="Calidad"
@@ -147,7 +146,7 @@ export function PdfToImages() {
                 />
               </div>
             )}
-            <div className="flex items-center justify-between gap-3 sm:col-span-2">
+            <div className="flex items-center justify-between gap-3">
               <span className="min-w-0 truncate text-sm text-app-muted" title={folder ?? undefined}>
                 {folder ? `Guardar en ${folder}` : "Guardar junto al PDF"}
               </span>
@@ -165,12 +164,14 @@ export function PdfToImages() {
           </div>
         </Card>
 
-        <div className="flex justify-end">
+        <WorkspaceAction>
           <Button variant="primary" disabled={!pdf || busy} onClick={() => void convert()}>
             Convertir
           </Button>
-        </div>
-      </div>
-    </div>
+        </WorkspaceAction>
+        <WorkspaceStatus>
+          <p className="text-xs text-app-muted">{pdf ? "El resultado aparece en Tareas. El PDF no se modifica." : "Elige un PDF o suéltalo en la ventana."}</p>
+        </WorkspaceStatus>
+    </ToolWorkspace>
   );
 }

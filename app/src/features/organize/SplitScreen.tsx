@@ -7,7 +7,7 @@ import { Field } from "../../ui/Field";
 import { Segmented } from "../../ui/Segmented";
 import { fileName } from "../home/nav";
 import { isNoop } from "./operation";
-import { Actions, NOOP, OutputCard, PasswordGate, ScreenLayout, SingleFileCard, useOrganizeJob, useOrganizeList } from "./parts";
+import { Actions, NOOP, OutputCard, PasswordGate, ScreenLayout, SingleFileCard, docOf, useOrganizeJob, useOrganizeList } from "./parts";
 import { rangeError } from "./ranges";
 import type { PdfItem } from "./store";
 
@@ -120,7 +120,7 @@ export function SplitScreen() {
   const [mode, setMode] = useState<Mode>("ranges");
   const [folder, setFolder] = useState<string | null>(null);
   return (
-    <ScreenLayout title="Dividir" accent="PDF" intro="Reparte las páginas de un PDF en varios archivos. El original no se modifica.">
+    <ScreenLayout doc={docOf(item)} title="Dividir" accent="PDF" intro="Reparte las páginas de un PDF en varios archivos. El original no se modifica.">
       <PasswordGate list="split" items={items} />
       <SingleFileCard list="split" item={item} />
       <SplitForm key={item?.id ?? ""} item={item} mode={mode} setMode={setMode} folder={folder} setFolder={setFolder} />

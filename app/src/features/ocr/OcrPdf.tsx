@@ -14,6 +14,7 @@ import { useLatestJob } from "../jobs/useLatestJob";
 import { LanguagePicker } from "./LanguagePicker";
 import { effectiveLangs, errorText, useOcrLanguages } from "./store";
 import { isProtected, OCR_PROTECTED, useTextStatus, withoutTextMessage } from "./useTextStatus";
+import { ToolWorkspace, WorkspaceAction, WorkspaceStatus, useDocPreview } from "../workspace/Workspace";
 
 const ALREADY_TEXT = "Este PDF ya tiene texto: no necesita OCR.";
 
@@ -85,6 +86,7 @@ function OcrPdfScreen({ folder, setFolder }: { folder: string | null; setFolder:
     }
   };
 
+  const preview = useDocPreview(pdf);
   const running = job?.estado === "en-cola" || job?.estado === "en-curso";
   const first = job?.outputs[0];
   const failed = job?.estado === "error";
@@ -94,14 +96,7 @@ function OcrPdfScreen({ folder, setFolder }: { folder: string | null; setFolder:
   const blocked = !available || protectedPdf || hasText;
 
   return (
-    <div className="scroll-thin h-full overflow-y-auto p-6">
-      <div className="mx-auto flex max-w-3xl flex-col gap-4">
-        <h1 className="font-display text-2xl font-extrabold tracking-[-0.035em]">
-          PDF con <span className="font-serif font-medium italic text-brand-cream">OCR</span>
-        </h1>
-        <p className="text-sm text-app-muted">
-          Convierte un PDF escaneado en uno con texto que se puede buscar y seleccionar. Las páginas no se modifican y todo se queda en tu equipo.
-        </p>
+    <ToolWorkspace title="PDF con" accent="OCR" intro="Convierte un PDF escaneado en uno con texto que se puede buscar y seleccionar. Las páginas no se modifican y todo se queda en tu equipo." doc={preview}>
 
         <Card title="Archivo">
           <div className="flex items-center justify-between gap-3">
@@ -195,7 +190,7 @@ function OcrPdfScreen({ folder, setFolder }: { folder: string | null; setFolder:
           </Card>
         )}
 
-        <div className="flex items-center justify-end gap-3">
+        <WorkspaceAction>
           {!available && (
             <p id={unavailableId} className="text-xs text-app-muted">
               OCR no disponible
@@ -209,8 +204,10 @@ function OcrPdfScreen({ folder, setFolder }: { folder: string | null; setFolder:
           >
             Hacer OCR
           </Button>
-        </div>
-      </div>
-    </div>
+        </WorkspaceAction>
+        <WorkspaceStatus>
+          <p className="text-xs text-app-muted">{pdf ? "El original no se modifica." : "Elige un PDF o suéltalo en la ventana."}</p>
+        </WorkspaceStatus>
+    </ToolWorkspace>
   );
 }

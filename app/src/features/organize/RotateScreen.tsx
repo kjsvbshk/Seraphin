@@ -5,6 +5,7 @@ import { useArrangement } from "./arrangement";
 import { PageGrid, type GridSource } from "./PageGrid";
 import { Actions, OutputCard, PasswordGate, ScreenLayout, SingleFileCard, useOrganizeJob, useOrganizeList } from "./parts";
 import { MAX_ITEMS, TOO_MANY, toRotation } from "./pages";
+import { WorkspacePane } from "../workspace/Workspace";
 
 export function RotateScreen() {
   const files = useOrganizeList("rotate");
@@ -25,16 +26,18 @@ export function RotateScreen() {
   else if (Object.keys(op.rotations).length === 0) reason = "Gira al menos una página.";
 
   return (
-    <ScreenLayout title="Rotar" accent="páginas" intro="Gira las páginas que estén torcidas y guarda una copia. El original no se modifica.">
+    <ScreenLayout paged={false} title="Rotar" accent="páginas" intro="Gira las páginas que estén torcidas y guarda una copia. El original no se modifica.">
       <PasswordGate list="rotate" items={files} />
       <SingleFileCard list="rotate" item={file} />
-      <Card title="Páginas">
-        {items.length > 0 ? (
-          <PageGrid key={file?.id} items={items} sources={sources} onChange={setItems} onRestore={restore} />
-        ) : (
-          <p className="text-sm text-app-muted">Aquí verás las miniaturas de las páginas.</p>
-        )}
-      </Card>
+      <WorkspacePane>
+        <Card title="Páginas">
+          {items.length > 0 ? (
+            <PageGrid key={file?.id} items={items} sources={sources} onChange={setItems} onRestore={restore} />
+          ) : (
+            <p className="text-sm text-app-muted">Aquí verás las miniaturas de las páginas.</p>
+          )}
+        </Card>
+      </WorkspacePane>
       <OutputCard folder={folder} setFolder={setFolder} />
       <Actions
         label="Rotar PDF"

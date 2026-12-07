@@ -1,15 +1,16 @@
 /** Lo común de las seis pantallas, sobre las piezas de `organize/parts`. */
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { pageUrl } from "../../ipc/client";
 import type { PageSize } from "../../ipc/types";
 import { Card } from "../../ui/Card";
 import { Field } from "../../ui/Field";
 import { fileName } from "../home/nav";
 import { errorText } from "../ocr/store";
-import { Actions, OutputCard, PasswordGate, ScreenLayout, SingleFileCard, useOrganizeList, useTaskJob } from "../organize/parts";
+import { Actions, OutputCard, PasswordGate, ScreenLayout, SingleFileCard, docOf, useOrganizeList, useTaskJob } from "../organize/parts";
 import { rangeError } from "../organize/ranges";
 import type { ListId, PdfItem } from "../organize/store";
+import { PagePreview, WorkspaceCenter, useWorkspace } from "../workspace/Workspace";
 
 export type DocListId = Extract<ListId, "protect" | "unlock" | "flatten" | "compress" | "page-numbers" | "watermark" | "crop" | "forms" | "pdf-to-pdfa" | "digital-sign" | "edit" | "sign" | "redact" | "annotate">;
 
@@ -62,7 +63,7 @@ export function DocScreen({
   const [owner, setOwner] = useState({ id: item?.id, key: 0 });
   if (owner.id !== item?.id) setOwner({ id: item?.id, key: owner.id === undefined ? owner.key : owner.key + 1 });
   return (
-    <ScreenLayout title={title} accent={accent} intro={intro}>
+    <ScreenLayout title={title} accent={accent} intro={intro} doc={docOf(item)}>
       <PasswordGate list={list} items={items} />
       <SingleFileCard list={list} item={item} guard={guard} />
       <div key={owner.key} className="contents">
@@ -149,12 +150,13 @@ export function PagesField({ ranges }: { ranges: ReturnType<typeof usePageRanges
   );
 }
 
-/** Ancho de la vista aproximada, en píxeles CSS. */
+/** Ancho de la vista aproximada fuera del espacio de trabajo, en píxeles CSS. */
 const PREVIEW_WIDTH = 240;
 
 /**
- * La página elegida con lo que se le pondría encima. `children` recibe los píxeles por punto y
- * el tamaño de la página en puntos. Es orientativa: la posición final la calcula Rust.
+ * La página con lo que se le pondría encima. `children` recibe los píxeles por punto y el tamaño
+ * de la página en puntos. Es orientativa: la posición final la calcula Rust. En el espacio de
+ * trabajo ocupa el centro y sigue a las miniaturas; `page` es por la que empieza.
  */
 export function Preview({
   item,
@@ -162,12 +164,24 @@ export function Preview({
   children,
 }: {
   item: PdfItem | undefined;
-  /** Página (desde 1). */
+  /** Primera página afectada (desde 1). */
   page: number;
   children: (scale: number, size: PageSize) => ReactNode;
 }) {
-  const size = item?.pages?.[page - 1];
-  if (!size || !(size[0] > 0) || !(size[1] > 0)) return null;
+  const ws = useWorkspace();
+  const setPage = ws?.setPage;
+  // Al cambiar las páginas elegidas se va a la primera de ellas.
+  useEffect(() => setPage?.(page), [setPage, page]);
+  const shown = ws ? ws.page : page;
+  const size = item?.pages?.[shown - 1];
+  if (!item || !size || !(size[0] > 0) || !(size[1] > 0)) return null;
+  if (ws) {
+    return (
+      <WorkspaceCenter>
+        <PagePreview doc={{ docId: item.docId, pages: item.pages }} page={shown} zoom={ws.zoom} overlay={children} />
+      </WorkspaceCenter>
+    );
+  }
   const scale = PREVIEW_WIDTH / size[0];
   const dpr = window.devicePixelRatio || 1;
   return (
@@ -178,13 +192,13 @@ export function Preview({
           style={{ width: PREVIEW_WIDTH, height: size[1] * scale }}
         >
           {item.docId && (
-            <img src={pageUrl(item.docId, page - 1, PREVIEW_WIDTH * dpr)} alt="" draggable={false} className="h-full w-full" />
+            <img src={pageUrl(item.docId, shown - 1, PREVIEW_WIDTH * dpr)} alt="" draggable={false} className="h-full w-full" />
           )}
           <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden font-[Helvetica,Arial,sans-serif] leading-none">
             {children(scale, size)}
           </div>
         </div>
-        <figcaption className="text-xs text-app-muted">Vista aproximada · página {page}</figcaption>
+        <figcaption className="text-xs text-app-muted">Vista aproximada · página {shown}</figcaption>
       </figure>
     </Card>
   );

@@ -17,6 +17,7 @@ import { effectiveLangs, errorText, useOcrLanguages } from "../ocr/store";
 import { isProtected, OCR_PROTECTED, useTextStatus, withoutTextMessage } from "../ocr/useTextStatus";
 import { PasswordPrompt } from "../viewer/PasswordPrompt";
 import { useSettings } from "./settings";
+import { ToolWorkspace, WorkspaceAction, WorkspaceStatus, useDocPreview } from "../workspace/Workspace";
 
 const NOMBRE: Record<OfficeTarget, string> = { docx: "Word", xlsx: "Excel", pptx: "PowerPoint" };
 
@@ -133,6 +134,8 @@ function FromPdfScreen({ folder, setFolder }: FolderProps) {
       .catch((e: unknown) => fail(e, "No se pudo reintentar la tarea."));
   };
 
+  const preview = useDocPreview(pdf);
+
   if (pdf && needPassword) {
     return (
       <PasswordPrompt
@@ -168,11 +171,7 @@ function FromPdfScreen({ folder, setFolder }: FolderProps) {
   const sameAgain = job?.error?.code !== "password" && !job?.usedPassword;
 
   return (
-    <div className="scroll-thin h-full overflow-y-auto p-6">
-      <div className="mx-auto flex max-w-3xl flex-col gap-4">
-        <h1 className="font-display text-2xl font-extrabold tracking-[-0.035em]">
-          Desde <span className="font-serif font-medium italic text-brand-cream">PDF</span>
-        </h1>
+    <ToolWorkspace title="Desde" accent="PDF" intro="Pasa un PDF a Word, Excel o PowerPoint. El PDF no se modifica." doc={preview}>
 
         <Card title="Archivo">
           <div className="flex items-center justify-between gap-3">
@@ -305,12 +304,14 @@ function FromPdfScreen({ folder, setFolder }: FolderProps) {
           </Card>
         )}
 
-        <div className="flex justify-end">
+        <WorkspaceAction>
           <Button variant="primary" disabled={!pdf || busy || running || analyzing} onClick={() => void convert()}>
             {analyzing ? "Analizando…" : "Convertir"}
           </Button>
-        </div>
-      </div>
-    </div>
+        </WorkspaceAction>
+        <WorkspaceStatus>
+          <p className="text-xs text-app-muted">{pdf ? "El PDF no se modifica." : "Elige un PDF o suéltalo en la ventana."}</p>
+        </WorkspaceStatus>
+    </ToolWorkspace>
   );
 }

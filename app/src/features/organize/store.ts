@@ -129,6 +129,14 @@ function close(docId: string): void {
 }
 
 let counter = 0;
+/** Contraseñas ya escritas en otra parte de la app (el visor), por archivo. Solo en memoria y de un solo uso. */
+const remembered = new Map<string, string>();
+
+/** El próximo `add` de ese archivo lo abre con esta contraseña, sin volver a pedirla. */
+export function rememberPassword(path: string, password: string): void {
+  remembered.set(pathKey(path), password);
+}
+
 /** Pantallas a la vista. */
 const active = new Set<ListId>();
 /** Archivos que se están abriendo. */
@@ -211,7 +219,9 @@ export const useOrganize = create<OrganizeState>((set, get) => {
           continue;
         }
         known.add(key);
-        fresh.push({ id: `org-${++counter}`, path, status: "loading" });
+        const password = remembered.get(key);
+        remembered.delete(key);
+        fresh.push({ id: `org-${++counter}`, path, status: "loading", password });
       }
       if (!fresh.length) return repeated;
       if (!multiple) drop(current);

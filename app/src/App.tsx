@@ -1,4 +1,4 @@
-import { Files, FolderOpen, Home as HomeIcon, ListChecks, Settings as SettingsIcon, X } from "lucide-react";
+import { Compass, Files, FolderOpen, Home as HomeIcon, ListChecks, Settings as SettingsIcon, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { onFileDrop } from "./ipc/native";
 import { Home, openPdfDialog } from "./features/home/Home";
@@ -28,7 +28,10 @@ import { EditScreen } from "./features/editor/EditScreen";
 import { SignScreen } from "./features/editor/SignScreen";
 import { DigitalSignScreen } from "./features/editor/DigitalSignScreen";
 import { useNav } from "./features/home/nav";
-import { settleStartup } from "./features/splash/startup";
+import { settleStartup, useStartup } from "./features/splash/startup";
+import { Tour, TourOffer } from "./features/tour/Tour";
+import { useTour } from "./features/tour/store";
+import { GENERAL, tourFor } from "./features/tour/tours";
 import { ImagesToPdf } from "./features/images/ImagesToPdf";
 import { PdfToImages } from "./features/images/PdfToImages";
 import { JobsPanel } from "./features/jobs/JobsPanel";
@@ -123,6 +126,17 @@ export default function App() {
 
   // Sin pestañas abiertas, el visor cede su lugar a Inicio.
   const view = screen === "viewer" && !hasTabs ? "home" : screen;
+  const guide = tourFor(view);
+
+  // La primera vez, con la interfaz ya a la vista y en Inicio, la guía general sale sola.
+  const shown = useStartup((s) => s.shown);
+  const [greeted, setGreeted] = useState(false);
+  useEffect(() => {
+    if (!shown || greeted) return;
+    setGreeted(true);
+    const tour = useTour.getState();
+    if (view === "home" && !tour.seen.includes(GENERAL.id)) tour.start(GENERAL);
+  }, [shown, greeted, view]);
 
   return (
     <div className="flex h-screen w-screen flex-col overflow-hidden bg-app-bg text-app-text">
@@ -139,17 +153,31 @@ export default function App() {
                 Documentos ({tabCount})
               </Button>
             )}
-            <Button size="sm" onClick={() => void openPdfDialog().catch(() => setNotice("No se pudo abrir el selector de archivos."))}>
+            <Button
+              size="sm"
+              data-tour="app-open"
+              onClick={() => void openPdfDialog().catch(() => setNotice("No se pudo abrir el selector de archivos."))}
+            >
               <FolderOpen size={14} aria-hidden="true" />
               Abrir PDF
             </Button>
-            <Button size="sm" aria-pressed={view === "settings"} onClick={() => go("settings")}>
+            <Button size="sm" data-tour="app-settings" aria-pressed={view === "settings"} onClick={() => go("settings")}>
               <SettingsIcon size={14} aria-hidden="true" />
               Ajustes
             </Button>
-            <Button size="sm" aria-pressed={jobsOpen} aria-controls="jobs-panel" onClick={toggleJobs}>
+            <Button size="sm" data-tour="app-jobs" aria-pressed={jobsOpen} aria-controls="jobs-panel" onClick={toggleJobs}>
               <ListChecks size={14} aria-hidden="true" />
               Tareas{running > 0 ? ` (${running})` : ""}
+            </Button>
+            <Button
+              size="sm"
+              data-tour="app-guide"
+              disabled={!guide}
+              title={guide ? `Guía de ${guide.name}` : "Esta pantalla no tiene guía"}
+              onClick={() => guide && useTour.getState().start(guide)}
+            >
+              <Compass size={14} aria-hidden="true" />
+              Guía
             </Button>
           </>
         }
@@ -190,6 +218,8 @@ export default function App() {
         </div>
         {jobsOpen && <JobsPanel />}
       </div>
+      {guide && guide.id !== GENERAL.id && <TourOffer key={guide.id} tour={guide} />}
+      <Tour />
       {dragging && <DropOverlay />}
     </div>
   );

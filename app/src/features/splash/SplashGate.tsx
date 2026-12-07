@@ -10,7 +10,10 @@ import { useStartup } from "./startup";
 export function SplashGate({ children }: { children: ReactNode }) {
   const ready = useStartup((s) => s.ready);
   const [done, setDone] = useState(false);
-  const finish = useCallback(() => setDone(true), []);
+  const finish = useCallback(() => {
+    setDone(true);
+    useStartup.setState({ shown: true });
+  }, []);
 
   return (
     <>

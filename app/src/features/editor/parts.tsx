@@ -13,7 +13,8 @@ import { buildDocSpec } from "../docops/operation";
 import { DocActions, useDocTask } from "../docops/parts";
 import { bounds, moveBy, resizeBy, round, type Geometry } from "./geometry";
 import { buildEditorOperation, itemsProblem } from "./operation";
-import { PageEditor, type EditorItem, type PageEditorProps } from "./PageEditor";
+import { type EditorItem, type PageEditorProps } from "./PageEditor";
+import { WorkspacePage } from "../workspace/Workspace";
 import { isDirty, useEditor, type PlacedItem } from "./store";
 import { ElementVisual } from "./visuals";
 
@@ -179,14 +180,14 @@ export function EditorCard({
   else if (item.status === "loading") empty = "Abriendo el PDF…";
   else if (item.status !== "ready" || !item.pages) empty = "Todavía no se pueden mostrar las páginas.";
 
-  return (
-    <Card title="Página">
-      {empty ? (
+  return empty ? (
+      <Card title="Página">
         <p role="status" className="text-sm text-app-muted">
           {empty}
         </p>
-      ) : (
-        <PageEditor
+      </Card>
+    ) : (
+        <WorkspacePage
           {...props}
           docId={item?.docId}
           pages={item?.pages ?? []}
@@ -196,8 +197,6 @@ export function EditorCard({
           onChange={change}
           onDelete={useEditor.getState().remove}
         />
-      )}
-    </Card>
   );
 }
 

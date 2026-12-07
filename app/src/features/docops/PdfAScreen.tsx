@@ -2,6 +2,7 @@ import { Card } from "../../ui/Card";
 import type { PdfItem } from "../organize/store";
 import { buildDocSpec } from "./operation";
 import { DocActions, DocScreen, useDocTask } from "./parts";
+import { PanelNotes } from "../workspace/Workspace";
 
 /** PDF/A no admite cifrado: se dice antes de lanzar nada. */
 export const PDFA_ENCRYPTED = "Este PDF está protegido con contraseña y PDF/A no lo admite: quítasela antes con Desbloquear.";
@@ -24,6 +25,7 @@ function PdfAForm({ item, folder, setFolder }: { item: PdfItem | undefined; fold
           </p>
         </div>
       </Card>
+      <PanelNotes>
       <Card title="Cuándo no se puede">
         <div className="flex flex-col gap-2 text-sm text-app-muted">
           <p>
@@ -37,6 +39,7 @@ function PdfAForm({ item, folder, setFolder }: { item: PdfItem | undefined; fold
           </p>
         </div>
       </Card>
+      </PanelNotes>
       <DocActions
         label="Convertir a PDF/A"
         verb="PDF/A"

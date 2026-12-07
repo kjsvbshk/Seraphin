@@ -8,6 +8,7 @@ import { Check, Trash2 } from "lucide-react";
 import { memo, useCallback, useRef, useState, type KeyboardEvent } from "react";
 import { pageUrl } from "../../ipc/client";
 import type { PageSize } from "../../ipc/types";
+import { useWorkspace } from "../workspace/Workspace";
 import { arrowStep, gridCells, useVisibleCells } from "./grid";
 
 /** Ancho de la miniatura en píxeles CSS. */
@@ -101,6 +102,8 @@ export function PageThumbs({
   disabled?: boolean;
   onToggle: (page: number) => void;
 }) {
+  // En el espacio de trabajo ocupa el centro: sin tope de alto.
+  const roomy = useWorkspace() !== null;
   const root = useRef<HTMLDivElement>(null);
   const visible = useVisibleCells(root, pages.length);
   const [current, setCurrent] = useState(1);
@@ -132,7 +135,7 @@ export function PageThumbs({
       role="group"
       aria-label="Miniaturas de las páginas"
       onKeyDown={onKeyDown}
-      className="scroll-thin flex max-h-[26rem] flex-wrap gap-1 overflow-y-auto rounded-md border border-app-line bg-app-bg p-2"
+      className={`scroll-thin flex ${roomy ? "" : "max-h-[26rem] "}flex-wrap gap-1 overflow-y-auto rounded-md border border-app-line bg-app-bg p-2`}
     >
       {pages.map(([w, h], i) => {
         const page = i + 1;

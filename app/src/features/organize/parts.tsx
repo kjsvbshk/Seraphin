@@ -15,6 +15,7 @@ import type { JobView } from "../jobs/store";
 import { useLatestJob } from "../jobs/useLatestJob";
 import { errorText } from "../ocr/store";
 import { PasswordPrompt } from "../viewer/PasswordPrompt";
+import { ToolWorkspace, WorkspaceAction, WorkspaceCenter, WorkspaceFile, WorkspaceOutput, WorkspaceStatus, useWorkspace, type WorkspaceDoc } from "../workspace/Workspace";
 import { pathKey, useViewer } from "../viewer/store";
 import { buildSpec, type OrganizeInput } from "./operation";
 import { acceptsMany, useOrganize, type ListId, type PdfItem } from "./store";
@@ -79,14 +80,17 @@ export function blockedFiles(items: PdfItem[]): string | null {
 export function PasswordGate({ list, items }: { list: ListId; items: PdfItem[] }) {
   const item = items.find((i) => i.status === "password");
   if (!item) return null;
+  // En el espacio de trabajo ocupa el sitio del documento que todavía no se puede ver.
   return (
-    <PasswordPrompt
-      key={item.id}
-      name={fileName(item.path)}
-      error={item.error}
-      onSubmit={(pw) => useOrganize.getState().submitPassword(list, item.id, pw)}
-      onCancel={() => useOrganize.getState().remove(list, item.id)}
-    />
+    <WorkspaceCenter>
+      <PasswordPrompt
+        key={item.id}
+        name={fileName(item.path)}
+        error={item.error}
+        onSubmit={(pw) => useOrganize.getState().submitPassword(list, item.id, pw)}
+        onCancel={() => useOrganize.getState().remove(list, item.id)}
+      />
+    </WorkspaceCenter>
   );
 }
 
@@ -100,6 +104,7 @@ export function SingleFileCard({
   /** Envuelve cambiar o quitar el PDF. */
   guard?: (action: () => void) => void;
 }) {
+  const inWorkspace = useWorkspace() !== null;
   // Primero se elige: cancelar el selector o elegir el mismo no cambia (ni pierde) nada.
   const choose = async () => {
     try {
@@ -109,6 +114,33 @@ export function SingleFileCard({
       useNav.getState().setNotice("No se pudo abrir el selector de archivos.");
     }
   };
+  // En el espacio de trabajo el archivo va arriba, junto al título: deja el panel para las opciones.
+  if (inWorkspace) {
+    return (
+      <>
+        <WorkspaceFile>
+          <span className="min-w-0 max-w-64 truncate text-xs" title={item?.path}>
+            {item ? fileName(item.path) : <span className="text-app-muted">Suelta un PDF en la ventana o elígelo.</span>}
+          </span>
+          {item && item.status !== "error" && <span className="shrink-0 text-[10px] text-app-muted">{itemStatus(item)}</span>}
+          <Button size="sm" className="shrink-0" onClick={() => void choose()}>
+            Elegir PDF
+          </Button>
+          {item && (
+            <Button size="sm" className="shrink-0" onClick={() => guard(() => useOrganize.getState().remove(list, item.id))}>
+              Quitar
+            </Button>
+          )}
+        </WorkspaceFile>
+        {item?.status === "error" && (
+          <p role="alert" className="flex items-center gap-2 text-sm text-app-danger">
+            <CircleAlert size={14} className="shrink-0" aria-hidden="true" />
+            {itemStatus(item)}
+          </p>
+        )}
+      </>
+    );
+  }
   return (
     <Card title="Archivo">
       <div className="flex items-center justify-between gap-3">
@@ -141,6 +173,7 @@ export function OutputCard({
   /** Dónde se guarda si no se elige carpeta. */
   beside?: string;
 }) {
+  const inWorkspace = useWorkspace() !== null;
   const choose = async () => {
     try {
       const f = await pickFolder();
@@ -149,6 +182,24 @@ export function OutputCard({
       useNav.getState().setNotice("No se pudo abrir el selector de carpetas.");
     }
   };
+  // En el espacio de trabajo va en la barra de estado: no gasta sitio de las opciones.
+  if (inWorkspace) {
+    return (
+      <WorkspaceOutput>
+        <span className="min-w-0 max-w-72 truncate text-app-muted" title={folder ?? undefined}>
+          {folder ? `Guardar en ${folder}` : beside}
+        </span>
+        <Button size="sm" onClick={() => void choose()}>
+          Elegir carpeta…
+        </Button>
+        {folder && (
+          <Button size="sm" onClick={() => setFolder(null)}>
+            Junto al original
+          </Button>
+        )}
+      </WorkspaceOutput>
+    );
+  }
   return (
     <Card title="Salida">
       <div className="flex items-center justify-between gap-3">
@@ -213,7 +264,7 @@ export function useOrganizeJob(version = ""): OrganizeJob {
   return { ...task, submit: (op, inputs, folder, titulo) => task.submit(buildSpec(op, inputs, folder), titulo) };
 }
 
-function ResultCard({ job }: { job: JobView }) {
+function ResultCard({ job, inline = false }: { job: JobView; inline?: boolean }) {
   const first = job.outputs[0];
   const fail = (e: unknown) => useNav.getState().setNotice(errorText(e, "No se pudo completar la acción."));
   const open = () => {
@@ -224,8 +275,8 @@ function ResultCard({ job }: { job: JobView }) {
       openPath(first).catch(fail);
     }
   };
-  return (
-    <Card title="Resultado">
+  const body = (
+    <>
       {(job.estado === "en-cola" || job.estado === "en-curso") && (
         <Progress job={job} verb="Procesando" label="Progreso de la tarea" />
       )}
@@ -255,8 +306,11 @@ function ResultCard({ job }: { job: JobView }) {
         </p>
       )}
       {job.estado === "cancelado" && <p className="text-sm text-app-muted">Tarea cancelada.</p>}
-    </Card>
+    </>
   );
+  // En la barra de estado va sin tarjeta, en una línea.
+  if (inline) return <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1 [&>div]:flex-row [&>div]:flex-wrap [&>div]:items-center [&>div]:gap-x-4">{body}</div>;
+  return <Card title="Resultado">{body}</Card>;
 }
 
 /** Resultado de la última tarea y botón principal con el motivo cuando no se puede usar. */
@@ -278,48 +332,67 @@ export function Actions({
   const ready = engineReady(useCapabilities((s) => s.caps?.engines), "qpdf");
   const why = ready ? reason : unavailable;
   const whyId = useId();
+  const inWorkspace = useWorkspace() !== null;
+  const button = (
+    <Button variant="primary" aria-describedby={why ? whyId : undefined} disabled={why !== null || task.busy} onClick={onRun}>
+      {label}
+    </Button>
+  );
+  const whyText = why && (
+    <p id={whyId} className="text-xs text-app-muted">
+      {why}
+    </p>
+  );
+  // En el espacio de trabajo: la acción arriba a la derecha; qué falta y el resultado, abajo.
+  if (inWorkspace) {
+    return (
+      <>
+        <WorkspaceAction>{button}</WorkspaceAction>
+        <WorkspaceStatus>
+          {task.job ? <ResultCard job={task.job} inline /> : null}
+          {whyText}
+          {!task.job && !why && <p className="text-xs text-app-muted">Todo listo. Tu original no se modifica.</p>}
+        </WorkspaceStatus>
+      </>
+    );
+  }
   return (
     <>
       {task.job && <ResultCard job={task.job} />}
       <div className="flex items-center justify-end gap-3">
-        {why && (
-          <p id={whyId} className="text-xs text-app-muted">
-            {why}
-          </p>
-        )}
-        <Button
-          variant="primary"
-          aria-describedby={why ? whyId : undefined}
-          disabled={why !== null || task.busy}
-          onClick={onRun}
-        >
-          {label}
-        </Button>
+        {whyText}
+        {button}
       </div>
     </>
   );
 }
 
+/** Una pantalla de herramienta, en el espacio de trabajo común. */
 export function ScreenLayout({
   title,
   accent,
   intro,
+  doc,
+  paged,
   children,
 }: {
   title: string;
   accent: string;
   intro: string;
+  /** El documento que se enseña al centro y en las miniaturas. */
+  doc?: WorkspaceDoc;
+  /** En falso, el centro lo pone la pantalla (una rejilla de páginas, una lista de archivos). */
+  paged?: boolean;
   children: ReactNode;
 }) {
   return (
-    <div className="scroll-thin h-full overflow-y-auto p-6">
-      <div className="mx-auto flex max-w-3xl flex-col gap-4">
-        <h1 className="font-display text-2xl font-extrabold tracking-[-0.035em]">
-          {title} <span className="font-serif font-medium italic text-brand-cream">{accent}</span>
-        </h1>
-        <p className="text-sm text-app-muted">{intro}</p>
-        {children}
-      </div>
-    </div>
+    <ToolWorkspace title={title} accent={accent} intro={intro} doc={doc} paged={paged}>
+      {children}
+    </ToolWorkspace>
   );
+}
+
+/** El documento de un archivo de la lista, cuando ya se puede ver. */
+export function docOf(item: PdfItem | undefined): WorkspaceDoc | undefined {
+  return item?.status === "ready" && item.pages ? { docId: item.docId, pages: item.pages } : undefined;
 }

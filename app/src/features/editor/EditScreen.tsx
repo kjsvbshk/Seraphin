@@ -967,6 +967,7 @@ function Workspace({ item }: { item: PdfItem | undefined }) {
       <div
         id={panelId}
         role="tabpanel"
+        data-tour="edit-ribbon"
         aria-label={TABS.find((t) => t.id === tab)?.label}
         className="border-b border-app-line bg-app-panel"
       >
@@ -1167,7 +1168,7 @@ function Workspace({ item }: { item: PdfItem | undefined }) {
 
       <div className="flex min-h-0 flex-1">
         {thumbs && total > 0 && item && (
-          <aside className="flex w-44 shrink-0 flex-col border-r border-app-line bg-app-panel">
+          <aside data-tour="edit-pages" className="flex w-44 shrink-0 flex-col border-r border-app-line bg-app-panel">
             <Thumbnails docId={item.docId} pages={pages} sources={sources} page={current} onPage={onThumb} />
             <div role="toolbar" aria-label="Páginas de la copia" className="flex flex-wrap items-center justify-center gap-1 border-t border-app-line p-1.5">
               <PageAction label="Añadir página en blanco" text="Añadir" onClick={addBlank} />
@@ -1181,9 +1182,9 @@ function Workspace({ item }: { item: PdfItem | undefined }) {
             </p>
           </aside>
         )}
-        <div className="min-h-0 min-w-0 flex-1 bg-app-bg">{center}</div>
+        <div data-tour="edit-center" className="min-h-0 min-w-0 flex-1 bg-app-bg">{center}</div>
         {props && (
-          <aside aria-label="Propiedades" className="scroll-thin flex w-72 shrink-0 flex-col gap-4 overflow-y-auto border-l border-app-line bg-app-panel p-3">
+          <aside aria-label="Propiedades" data-tour="edit-props" className="scroll-thin flex w-72 shrink-0 flex-col gap-4 overflow-y-auto border-l border-app-line bg-app-panel p-3">
             {tool === "image" && (
               <section>
                 <h2 className="mb-3 text-[11px] font-bold uppercase tracking-[0.14em] text-brand-cream-lo">Imagen</h2>
@@ -1228,7 +1229,7 @@ function Workspace({ item }: { item: PdfItem | undefined }) {
         )}
       </div>
 
-      <footer className="flex min-h-9 flex-wrap items-center gap-x-4 gap-y-1 border-t border-app-line bg-app-panel px-3 py-1.5 text-xs">
+      <footer data-tour="edit-status" className="flex min-h-9 flex-wrap items-center gap-x-4 gap-y-1 border-t border-app-line bg-app-panel px-3 py-1.5 text-xs">
         {(state === "en-cola" || state === "en-curso") && task.job && (
           <p role="status" className="flex items-center gap-2 text-app-text">
             <Loader2 size={14} className="shrink-0 animate-spin text-brand-cream-lo" aria-hidden="true" />

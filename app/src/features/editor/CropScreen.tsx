@@ -6,7 +6,8 @@ import { buildDocSpec } from "../docops/operation";
 import { DocActions, DocScreen, PagesField, useDocTask, usePageRanges } from "../docops/parts";
 import type { PdfItem } from "../organize/store";
 import { buildCropOperation, cropBox, cropProblem } from "./crop";
-import { PageEditor, type EditorItem } from "./PageEditor";
+import { type EditorItem } from "./PageEditor";
+import { WorkspacePage } from "../workspace/Workspace";
 import { GeometryFields, Warning } from "./parts";
 
 const AREA_ID = "crop-area";
@@ -63,7 +64,7 @@ function CropForm({ item, folder, setFolder }: { item: PdfItem | undefined; fold
                 ? `Zona elegida en la página ${reference}. Muévela con las flechas, cambia su tamaño con Ctrl + flechas o escribe sus medidas.`
                 : "Arrastra sobre la página para elegir lo que se queda. Con el teclado, pulsa Intro sobre la página."}
             </p>
-            <PageEditor
+            <WorkspacePage
               docId={item?.docId}
               pages={item?.pages ?? []}
               page={page}

@@ -13,7 +13,8 @@ import { buildDocSpec } from "../docops/operation";
 import { DocActions, DocScreen, useDocTask } from "../docops/parts";
 import type { PdfItem } from "../organize/store";
 import { newBox } from "./placing";
-import { PageEditor, type EditorItem } from "./PageEditor";
+import { type EditorItem } from "./PageEditor";
+import { WorkspacePage, WorkspaceRibbon } from "../workspace/Workspace";
 import { EditorGuard, GeometryFields, guardChange, Warning } from "./parts";
 import { buildRedactOperation, MAX_AREAS, pagesSummary, redactAreas, redactProblem } from "./redact";
 import { useEditor } from "./store";
@@ -110,6 +111,7 @@ function RedactForm({ item, folder, setFolder }: { item: PdfItem | undefined; fo
               Arrastra sobre la página para marcar cada zona; puedes marcar varias, en varias páginas. Con el teclado, pulsa Intro
               sobre la página y ajústala con las flechas.
             </p>
+            <WorkspaceRibbon>
             <div role="group" aria-label="Qué hace el ratón" className="flex gap-2">
               <Button size="sm" aria-pressed={drawing} onClick={() => setDrawing(true)}>
                 Dibujar zonas
@@ -118,7 +120,8 @@ function RedactForm({ item, folder, setFolder }: { item: PdfItem | undefined; fo
                 Mover zonas
               </Button>
             </div>
-            <PageEditor
+            </WorkspaceRibbon>
+            <WorkspacePage
               docId={item?.docId}
               pages={item?.pages ?? []}
               page={page}

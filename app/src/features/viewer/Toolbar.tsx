@@ -20,6 +20,7 @@ export function Toolbar({
   onZoom,
   onGoto,
   label = "Visor",
+  bare = false,
   notice,
   children,
 }: {
@@ -29,6 +30,8 @@ export function Toolbar({
   onZoom: (z: Zoom) => void;
   onGoto: (index: number) => void;
   label?: string;
+  /** Sin caja propia: va dentro de otra barra. */
+  bare?: boolean;
   /** Algo que decir de la página a la vista (p. ej. que no tiene texto). */
   notice?: string;
   /** Controles propios de quien la usa, al final. */
@@ -45,7 +48,7 @@ export function Toolbar({
 
   return (
     <div
-      className="flex items-center gap-2 border-b border-app-line bg-app-panel px-3 py-1.5"
+      className={bare ? "flex shrink-0 items-center gap-2" : "flex items-center gap-2 border-b border-app-line bg-app-panel px-3 py-1.5"}
       role="toolbar"
       aria-label={label}
     >

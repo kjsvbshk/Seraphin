@@ -31,7 +31,8 @@ import {
 import { ColorField } from "./fields";
 import type { Geometry } from "./geometry";
 import { LIMITS } from "./operation";
-import { PageEditor, type Creation, type DrawTool, type EditorItem } from "./PageEditor";
+import { type Creation, type DrawTool, type EditorItem } from "./PageEditor";
+import { PanelNotes, WorkspacePage, WorkspaceRibbon } from "../workspace/Workspace";
 import { EditorGuard, GeometryFields, guardChange, NumberField, Warning } from "./parts";
 import { newBox, newLine } from "./placing";
 import { useEditor } from "./store";
@@ -389,9 +390,11 @@ function AnnotateForm({ item, folder, setFolder }: { item: PdfItem | undefined; 
 
   return (
     <>
+      <PanelNotes>
       <Card title="Herramientas">
         <div className="flex flex-col gap-3">
-          <div role="group" aria-label="Herramientas" className="flex flex-wrap gap-1 rounded-lg border border-app-line bg-app-card p-1">
+          <WorkspaceRibbon>
+          <div role="group" aria-label="Herramientas" className="flex shrink-0 gap-1 rounded-lg border border-app-line bg-app-card p-1">
             {TOOLS.map((t) => (
               <button
                 key={t.value}
@@ -406,6 +409,7 @@ function AnnotateForm({ item, folder, setFolder }: { item: PdfItem | undefined; 
               </button>
             ))}
           </div>
+          </WorkspaceRibbon>
           <p className="text-sm text-app-muted">
             Resaltar, subrayar y tachar se ajustan a las palabras de la zona que marques; si ahí no hay texto (una página escaneada), se
             marca la zona. Con el teclado: elige la herramienta, pulsa Intro sobre la página y ajusta con las flechas. La mano alzada
@@ -427,13 +431,15 @@ function AnnotateForm({ item, folder, setFolder }: { item: PdfItem | undefined; 
           )}
         </div>
       </Card>
-      <Card title="Página">
-        {empty ? (
+      </PanelNotes>
+      {empty ? (
+        <Card title="Página">
           <p role="status" className="text-sm text-app-muted">
             {empty}
           </p>
-        ) : (
-          <PageEditor
+        </Card>
+      ) : (
+          <WorkspacePage
             docId={item?.docId}
             pages={item?.pages ?? []}
             page={page}
@@ -460,8 +466,7 @@ function AnnotateForm({ item, folder, setFolder }: { item: PdfItem | undefined; 
               if (drafts.find((d) => d.id === id)?.type === "note") noteRef.current?.focus();
             }}
           />
-        )}
-      </Card>
+      )}
       <Card title="Anotación">
         {selected && item?.pages ? (
           <DraftFields
@@ -511,6 +516,7 @@ function AnnotateForm({ item, folder, setFolder }: { item: PdfItem | undefined; 
           </p>
         )}
       </Card>
+      <PanelNotes>
       <Card title="Antes de aplicar">
         <ul className="list-disc space-y-1 pl-4 text-xs leading-relaxed text-brand-cream-lo">
           <li>Las anotaciones nuevas no llevan tu nombre ni la fecha.</li>
@@ -521,6 +527,7 @@ function AnnotateForm({ item, folder, setFolder }: { item: PdfItem | undefined; 
           <li>Una firma digital deja de ser válida.</li>
         </ul>
       </Card>
+      </PanelNotes>
       <DocActions
         label="Anotar PDF"
         verb="Anotar"

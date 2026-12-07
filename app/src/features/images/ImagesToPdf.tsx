@@ -11,6 +11,7 @@ import { fileName, useNav } from "../home/nav";
 import { runJob } from "../jobs/run";
 import { useViewer } from "../viewer/store";
 import { useImages, type ImageItem } from "./store";
+import { ToolWorkspace, WorkspaceAction, WorkspacePane, WorkspaceStatus } from "../workspace/Workspace";
 
 function Thumb({ item }: { item: ImageItem }) {
   if (item.thumb && item.thumb !== "none") {
@@ -91,12 +92,9 @@ export function ImagesToPdf() {
   };
 
   return (
-    <div className="scroll-thin h-full overflow-y-auto p-6">
-      <div className="mx-auto flex max-w-3xl flex-col gap-4">
-        <h1 className="font-display text-2xl font-extrabold tracking-[-0.035em]">
-          Imágenes a <span className="font-serif font-medium italic text-brand-cream">PDF</span>
-        </h1>
+    <ToolWorkspace title="Imágenes a" accent="PDF" intro="Junta fotos e imágenes en un PDF, en el orden de la lista." paged={false}>
 
+        <WorkspacePane>
         <Card title="Imágenes">
           {items.length === 0 ? (
             <p className="text-sm text-app-muted">Suelta imágenes en la ventana o añádelas con el botón.</p>
@@ -149,9 +147,10 @@ export function ImagesToPdf() {
             {items.length > 0 && <Button onClick={clear}>Vaciar lista</Button>}
           </div>
         </Card>
+        </WorkspacePane>
 
         <Card title="Opciones">
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-4">
             <div>
               <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-app-muted">
                 Tamaño de página
@@ -178,11 +177,11 @@ export function ImagesToPdf() {
                 ]}
               />
             </div>
-            <div className="flex items-center justify-between gap-3 sm:col-span-2">
+            <div className="flex items-center justify-between gap-3">
               <span className="text-sm">Unir en un solo PDF</span>
               <Switch checked={merge} onChange={setMerge} label="Unir en un solo PDF" />
             </div>
-            <div className="flex items-center justify-between gap-3 sm:col-span-2">
+            <div className="flex items-center justify-between gap-3">
               <span className="min-w-0 truncate text-sm text-app-muted" title={folder ?? undefined}>
                 {folder ? `Guardar en ${folder}` : "Guardar junto a la primera imagen"}
               </span>
@@ -200,12 +199,14 @@ export function ImagesToPdf() {
           </div>
         </Card>
 
-        <div className="flex justify-end">
+        <WorkspaceAction>
           <Button variant="primary" disabled={items.length === 0 || busy} onClick={() => void create()}>
             Crear PDF
           </Button>
-        </div>
-      </div>
-    </div>
+        </WorkspaceAction>
+        <WorkspaceStatus>
+          <p className="text-xs text-app-muted">{items.length ? "El resultado aparece en Tareas. Tus imágenes no se modifican." : "Añade imágenes o suéltalas en la ventana."}</p>
+        </WorkspaceStatus>
+    </ToolWorkspace>
   );
 }

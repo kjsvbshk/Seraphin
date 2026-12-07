@@ -20,6 +20,7 @@ import {
 } from "./parts";
 import { MAX_ITEMS, TOO_MANY, toOperation } from "./pages";
 import { useOrganize } from "./store";
+import { WorkspacePane } from "../workspace/Workspace";
 
 export function OrganizeScreen() {
   const files = useOrganizeList("organize");
@@ -46,6 +47,7 @@ export function OrganizeScreen() {
 
   return (
     <ScreenLayout
+      paged={false}
       title="Organizar"
       accent="páginas"
       intro="Ordena, gira, quita o añade páginas, también de varios PDF. Se guarda una copia: tus originales no se modifican."
@@ -83,13 +85,15 @@ export function OrganizeScreen() {
           {files.length > 0 && <Button onClick={() => clear("organize")}>Vaciar lista</Button>}
         </div>
       </Card>
-      <Card title="Páginas">
-        {files.some((f) => f.pages) ? (
-          <PageGrid items={items} sources={sources} reorder onChange={setItems} onRestore={restore} />
-        ) : (
-          <p className="text-sm text-app-muted">Aquí verás las miniaturas de las páginas.</p>
-        )}
-      </Card>
+      <WorkspacePane>
+        <Card title="Páginas">
+          {files.some((f) => f.pages) ? (
+            <PageGrid items={items} sources={sources} reorder onChange={setItems} onRestore={restore} />
+          ) : (
+            <p className="text-sm text-app-muted">Aquí verás las miniaturas de las páginas.</p>
+          )}
+        </Card>
+      </WorkspacePane>
       <OutputCard folder={folder} setFolder={setFolder} beside="Guardar junto al primer PDF que uses" />
       <Actions
         label="Organizar PDF"

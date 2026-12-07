@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 
 vi.mock("../../ipc/native", () => ({ pickPdfs: vi.fn(async () => []) }));
 vi.mock("../../ipc/client", () => ({
@@ -20,6 +20,7 @@ import { JobsPanel } from "../jobs/JobsPanel";
 import { useJobs } from "../jobs/store";
 import { Home } from "./Home";
 import { useNav } from "./nav";
+import { TOOLS } from "./tools";
 
 beforeEach(() => {
   useNav.setState({ screen: "home", notice: null });
@@ -27,15 +28,54 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+const todas = () => fireEvent.click(screen.getByRole("button", { name: "Todas" }));
+
 describe("Home", () => {
-  it("muestra las 5 categorías; «PDF a PDF/A» ya está disponible", () => {
+  it("empieza en una categoría: sus herramientas caben sin bajar; las demás, a un clic", () => {
     render(<Home />);
+    const nav = screen.getByRole("navigation", { name: "Categorías" });
+    const names = [...nav.querySelectorAll("button")].map((b) => b.textContent);
+    expect(names).toEqual(["Todas", "Convertir", "Organizar", "Editar", "Firmar y seguridad", "Comprimir"]);
+    expect(screen.getByRole("button", { name: "Convertir" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "PDF a Word" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Unir" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Organizar" }));
+    expect(screen.getByRole("button", { name: "Unir" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "PDF a Word" })).not.toBeInTheDocument();
+  });
+
+  it("«Todas» muestra las 5 categorías; «PDF a PDF/A» ya está disponible", () => {
+    render(<Home />);
+    todas();
     for (const c of ["Convertir", "Organizar", "Editar", "Firmar y seguridad", "Comprimir"]) {
       expect(screen.getByRole("heading", { name: c })).toBeInTheDocument();
     }
-    const pdfa = screen.getByRole("button", { name: /PDF a PDF\/A/ });
+    const pdfa = screen.getByRole("button", { name: "PDF a PDF/A" });
     expect(pdfa).toBeEnabled();
     expect(pdfa).not.toHaveTextContent("Pronto");
+  });
+
+  it("cada herramienta lleva su icono y una línea que dice qué hace", () => {
+    render(<Home />);
+    todas();
+    const cards = [...document.querySelectorAll<HTMLElement>("[data-tool]")];
+    expect(cards).toHaveLength(TOOLS.length);
+    for (const card of cards) {
+      expect(card.querySelector("svg")).not.toBeNull();
+      const described = document.getElementById(card.getAttribute("aria-describedby") ?? "");
+      expect(described?.textContent?.length ?? 0, card.dataset.tool).toBeGreaterThan(10);
+    }
+    expect(screen.getByRole("button", { name: "Unir" })).toHaveAccessibleDescription(/varios PDF/);
+  });
+
+  it("el buscador encuentra herramientas de cualquier categoría, sin acentos ni mayúsculas", () => {
+    render(<Home />);
+    fireEvent.change(screen.getByRole("searchbox", { name: "Buscar una herramienta" }), { target: { value: "paginas" } });
+    const found = [...document.querySelectorAll<HTMLElement>("[data-tool]")].map((c) => c.dataset.tool);
+    expect(found).toEqual(expect.arrayContaining(["extract-pages", "delete-pages", "page-numbers"]));
+    expect(found).not.toContain("pdf-to-word");
+    fireEvent.change(screen.getByRole("searchbox", { name: "Buscar una herramienta" }), { target: { value: "zzz" } });
+    expect(screen.getByText(/Ninguna herramienta coincide/)).toBeInTheDocument();
   });
 
   it.each([
@@ -61,7 +101,9 @@ describe("Home", () => {
     ["Marca de agua", "watermark"],
   ])("«%s» lleva a su pantalla", (nombre, pantalla) => {
     render(<Home />);
-    fireEvent.click(screen.getByRole("button", { name: nombre }));
+    todas();
+    const grid = screen.getByRole("region", { name: "Herramientas" });
+    fireEvent.click(within(grid).getByRole("button", { name: nombre }));
     expect(useNav.getState().screen).toBe(pantalla);
   });
 
@@ -72,22 +114,11 @@ describe("Home", () => {
     expect(useNav.getState().imageFormat).toBe("png");
   });
 
-  it("el subtítulo cuenta también PDF a Word, Excel y PowerPoint", () => {
+  it("la franja de soltar es corta y dice que todo se queda en el equipo", () => {
     render(<Home />);
-    expect(screen.getByText(/se pueden pasar a Word, Excel o PowerPoint/)).toBeInTheDocument();
-  });
-
-  it("el subtítulo cuenta las herramientas del editor", () => {
-    render(<Home />);
-    const intro = screen.getByText(/Todo se queda en tu equipo/);
-    for (const tool of [/tu firma/, /recortar/, /tachar/, /rellenar sus formularios/, /anotarlo/]) {
-      expect(intro.textContent).toMatch(tool);
-    }
-  });
-
-  it("el subtítulo menciona el OCR para PDF escaneados", () => {
-    render(<Home />);
-    expect(screen.getByText(/también los escaneados, con OCR/)).toBeInTheDocument();
+    const zone = screen.getByRole("region", { name: "Zona para soltar archivos" });
+    expect(zone).toHaveTextContent(/Todo se queda en tu equipo/);
+    expect(zone.textContent?.length ?? 0).toBeLessThan(200);
   });
 
   it("«PDF con OCR» está disponible y lleva a su pantalla", () => {

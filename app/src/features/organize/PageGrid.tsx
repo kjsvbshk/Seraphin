@@ -28,6 +28,7 @@ import {
 } from "react";
 import { pageUrl } from "../../ipc/client";
 import { Button } from "../../ui/Button";
+import { useWorkspace } from "../workspace/Workspace";
 import { arrowStep, gridCells, useVisibleCells } from "./grid";
 import { displaySize, insertBlank, move, moveBy, remove, rotate, type Item } from "./pages";
 
@@ -147,6 +148,8 @@ export function PageGrid({
   onChange: (items: Item[]) => void;
   onRestore: () => void;
 }) {
+  // En el espacio de trabajo ocupa el centro: sin tope de alto.
+  const roomy = useWorkspace() !== null;
   const root = useRef<HTMLDivElement>(null);
   const [marked, setMarked] = useState(NONE);
   const [current, setCurrent] = useState<string | null>(null);
@@ -375,7 +378,7 @@ export function PageGrid({
         tabIndex={-1}
         onKeyDown={onKeyDown}
         onPointerMove={onPointerMove}
-        className="scroll-thin flex max-h-[32rem] min-h-24 select-none flex-wrap content-start gap-1 overflow-y-auto rounded-md border border-app-line bg-app-bg p-2"
+        className={`scroll-thin flex ${roomy ? "" : "max-h-[32rem] "}min-h-24 select-none flex-wrap content-start gap-1 overflow-y-auto rounded-md border border-app-line bg-app-bg p-2`}
       >
         {items.map((item, i) => {
           const [w, h] = displaySize(item);

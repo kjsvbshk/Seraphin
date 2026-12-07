@@ -11,6 +11,7 @@ import { useViewer } from "../viewer/store";
 import { docExtensions, docSources } from "./formats";
 import { convertOptions } from "./settings";
 import { useToPdf } from "./store";
+import { ToolWorkspace, WorkspaceAction, WorkspacePane, WorkspaceStatus } from "../workspace/Workspace";
 
 export function ToPdf() {
   const items = useToPdf((s) => s.items);
@@ -74,12 +75,9 @@ export function ToPdf() {
   const convertible = items.filter((i) => i.format !== null).length;
 
   return (
-    <div className="scroll-thin h-full overflow-y-auto p-6">
-      <div className="mx-auto flex max-w-3xl flex-col gap-4">
-        <h1 className="font-display text-2xl font-extrabold tracking-[-0.035em]">
-          Convertir a <span className="font-serif font-medium italic text-brand-cream">PDF</span>
-        </h1>
+    <ToolWorkspace title="Convertir a" accent="PDF" intro="Documentos, hojas de cálculo, presentaciones y páginas web, guardados como PDF. Tus originales no se modifican." paged={false}>
 
+        <WorkspacePane>
         <section
           aria-label="Zona para soltar archivos"
           className="rounded-xl border-2 border-dashed border-app-line bg-app-panel px-6 py-8 text-center"
@@ -149,13 +147,16 @@ export function ToPdf() {
             </div>
           )}
         </Card>
+        </WorkspacePane>
 
-        <div className="flex justify-end">
+        <WorkspaceAction>
           <Button variant="primary" disabled={convertible === 0 || busy} onClick={() => void convert()}>
             {busy ? "Enviando…" : "Convertir"}
           </Button>
-        </div>
-      </div>
-    </div>
+        </WorkspaceAction>
+        <WorkspaceStatus>
+          <p className="text-xs text-app-muted">{items.length ? "El resultado aparece en Tareas." : "Añade archivos o suéltalos en la ventana."}</p>
+        </WorkspaceStatus>
+    </ToolWorkspace>
   );
 }

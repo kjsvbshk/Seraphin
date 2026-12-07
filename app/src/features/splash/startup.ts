@@ -6,9 +6,11 @@ export const STARTUP_TIMEOUT_MS = 10_000;
 interface StartupState {
   /** El arranque del frontend terminó (bien o con avisos): ya se puede mostrar la interfaz. */
   ready: boolean;
+  /** La animación de inicio ya se retiró: la interfaz está a la vista. */
+  shown: boolean;
 }
 
-export const useStartup = create<StartupState>(() => ({ ready: false }));
+export const useStartup = create<StartupState>(() => ({ ready: false, shown: false }));
 
 /** Fuentes locales cargadas: al descubrir la interfaz no cambia la tipografía. */
 function fontsReady(): Promise<unknown> {

@@ -10,7 +10,8 @@ import { DocActions, DocScreen, useDocTask } from "../docops/parts";
 import { fileName, useNav } from "../home/nav";
 import type { PdfItem } from "../organize/store";
 import { ImagePicker } from "./fields";
-import { PageEditor, type EditorItem } from "./PageEditor";
+import { type EditorItem } from "./PageEditor";
+import { PanelNotes, WorkspacePage } from "../workspace/Workspace";
 import { EditorGuard, GeometryFields, guardChange, Warning } from "./parts";
 import { newBox } from "./placing";
 import { useEditor } from "./store";
@@ -156,6 +157,7 @@ function DigitalSignForm({ item, folder, setFolder }: { item: PdfItem | undefine
 
   return (
     <>
+      <PanelNotes>
       <Card title="Qué es esta firma">
         <div className="flex flex-col gap-2 text-sm text-app-muted">
           <p>
@@ -172,6 +174,7 @@ function DigitalSignForm({ item, folder, setFolder }: { item: PdfItem | undefine
           </Warning>
         </div>
       </Card>
+      </PanelNotes>
       <Card title="Tu certificado">
         <div className="flex flex-col gap-3">
           <div className="flex items-center justify-between gap-3">
@@ -230,7 +233,7 @@ function DigitalSignForm({ item, folder, setFolder }: { item: PdfItem | undefine
                   ? `Recuadro en la página ${placed.page}. Muévelo con las flechas, cambia su tamaño con Ctrl + flechas o escribe sus medidas. Dentro irán tu nombre y la fecha.`
                   : "Haz clic o arrastra sobre la página para colocar el recuadro. Con el teclado, pulsa Intro sobre la página."}
               </p>
-              <PageEditor
+              <WorkspacePage
                 docId={item?.docId}
                 pages={item?.pages ?? []}
                 page={page}

@@ -5,6 +5,7 @@ import { Card } from "../../ui/Card";
 import { fileName } from "../home/nav";
 import { Actions, OutputCard, PasswordGate, ScreenLayout, addFromDialog, blockedFiles, itemStatus, useOrganizeJob, useOrganizeList } from "./parts";
 import { useOrganize, type PdfItem } from "./store";
+import { WorkspacePane } from "../workspace/Workspace";
 
 export function MergeScreen() {
   const items = useOrganizeList("merge");
@@ -43,8 +44,9 @@ export function MergeScreen() {
   const run = () => void task.submit({ op: "merge" }, items, folder, `Unir ${items.length} PDF`);
 
   return (
-    <ScreenLayout title="Unir" accent="PDF" intro="Junta varios PDF en uno, en el orden de la lista. Tus originales no se modifican.">
+    <ScreenLayout paged={false} title="Unir" accent="PDF" intro="Junta varios PDF en uno, en el orden de la lista. Tus originales no se modifican.">
       <PasswordGate list="merge" items={items} />
+      <WorkspacePane>
       <Card title="Documentos">
         {items.length === 0 ? (
           <p className="text-sm text-app-muted">Suelta PDF en la ventana o añádelos con el botón.</p>
@@ -110,6 +112,7 @@ export function MergeScreen() {
           {items.length > 0 && <Button onClick={() => clear("merge")}>Vaciar lista</Button>}
         </div>
       </Card>
+      </WorkspacePane>
       <OutputCard folder={folder} setFolder={setFolder} beside="Guardar junto al primer PDF" />
       <Actions label="Unir PDF" reason={items.length < 2 ? "Añade al menos dos PDF." : blockedFiles(items)} task={task} onRun={run} />
     </ScreenLayout>

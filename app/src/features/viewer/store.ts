@@ -18,6 +18,8 @@ export interface Tab {
   zoom: Zoom;
   /** Índice (0-based) de la página actual. */
   page: number;
+  /** La contraseña con la que se abrió, si la pidió. Solo en memoria: para no pedirla otra vez al llevarlo a una herramienta. */
+  password?: string;
 }
 
 interface ViewerState {
@@ -65,7 +67,7 @@ export const useViewer = create<ViewerState>((set, get) => {
         void closeDocument(doc.doc_id).catch(warnClose);
         return;
       }
-      patch(id, { status: "ready", doc, name: doc.name, error: undefined });
+      patch(id, { status: "ready", doc, name: doc.name, error: undefined, password });
     } catch (e) {
       if (!get().tabs.some((t) => t.id === id)) return;
       const err = asSpError(e);

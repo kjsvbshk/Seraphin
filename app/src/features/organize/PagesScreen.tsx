@@ -9,6 +9,7 @@ import { PageThumbs } from "./PageThumbs";
 import { Actions, NOOP, OutputCard, PasswordGate, ScreenLayout, SingleFileCard, useOrganizeJob, useOrganizeList } from "./parts";
 import { formatRanges, parseRanges, rangeError } from "./ranges";
 import type { ListId, PdfItem } from "./store";
+import { WorkspacePane } from "../workspace/Workspace";
 
 type Mode = "extract" | "delete";
 
@@ -88,15 +89,17 @@ function PagesForm({
               <p className="text-xs text-app-muted">
                 También puedes pulsar las miniaturas: muévete con las flechas y marca con Espacio o Intro.
               </p>
-              <PageThumbs
-                docId={item.docId}
-                pages={item.pages}
-                selected={selected}
-                selectedLabel={copy.selected}
-                tone={mode === "delete" ? "danger" : "brand"}
-                disabled={invalid}
-                onToggle={toggle}
-              />
+              <WorkspacePane>
+                <PageThumbs
+                  docId={item.docId}
+                  pages={item.pages}
+                  selected={selected}
+                  selectedLabel={copy.selected}
+                  tone={mode === "delete" ? "danger" : "brand"}
+                  disabled={invalid}
+                  onToggle={toggle}
+                />
+              </WorkspacePane>
             </>
           ) : (
             <p className="text-sm text-app-muted">Aquí verás las miniaturas de las páginas.</p>
@@ -122,7 +125,7 @@ export function PagesScreen({ mode }: { mode: Mode }) {
   const item = items[0];
   const [folder, setFolder] = useState<string | null>(null);
   return (
-    <ScreenLayout title={copy.title} accent="páginas" intro={copy.intro}>
+    <ScreenLayout paged={false} title={copy.title} accent="páginas" intro={copy.intro}>
       <PasswordGate list={copy.list} items={items} />
       <SingleFileCard list={copy.list} item={item} />
       <PagesForm key={item?.id ?? ""} mode={mode} item={item} folder={folder} setFolder={setFolder} />
