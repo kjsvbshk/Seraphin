@@ -1,0 +1,13 @@
+   Compiling sp-docops v1.0.0 (C:\Users\Kjsvb\OneDrive\Documentos\personal_projects\seraphin\crates\sp-docops)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 20.95s
+     Running tests\edittext.rs (target\debug\build\sp-docops/d0b7138ac5a22714\out\edittext-d0b7138ac5a22714.exe)
+
+running 5 tests
+test a_long_text_breaks_into_lines_inside_the_box_and_an_empty_one_just_removes ... ok
+test an_encrypted_pdf_keeps_its_protection ... ok
+test the_old_paragraph_is_not_in_the_copy_and_the_new_one_is ... ok
+test it_goes_in_one_copy_with_the_rest ... ok
+test what_cannot_be_edited_leaves_no_copy ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.17s
+

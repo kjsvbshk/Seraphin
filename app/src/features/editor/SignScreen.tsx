@@ -8,6 +8,7 @@ import { DocScreen, Labelled } from "../docops/parts";
 import type { PdfItem } from "../organize/store";
 import { ImagePicker } from "./fields";
 import { EditorActions, EditorCard, EditorGuard, GeometryFields, guardChange, Warning } from "./parts";
+import { PhotoSignature } from "./PhotoSignature";
 import { imageBox } from "./placing";
 import { PAPER, renderTyped, SIGNATURE_FONT, type SignatureImage } from "./signature";
 import { SignaturePad } from "./SignaturePad";
@@ -67,6 +68,10 @@ function SignForm({ item, folder, setFolder }: { item: PdfItem | undefined; fold
     setPlacing(stamp !== null);
   }
 
+  // La última imagen elegida del disco: a esa se le puede limpiar el fondo.
+  const [photo, setPhoto] = useState<string | null>(null);
+  if (stamp?.path && stamp.path !== photo) setPhoto(stamp.path);
+
   const size: PageSize = item?.pages?.[page - 1] ?? [1, 1];
 
   return (
@@ -120,6 +125,7 @@ function SignForm({ item, folder, setFolder }: { item: PdfItem | undefined; fold
             </form>
           )}
           {source === "image" && <ImagePicker stamp={stamp} />}
+          {source === "image" && photo && <PhotoSignature key={photo} path={photo} stamp={stamp} onUse={(image) => pickSignature(image, "de foto")} />}
           {stamp && (
             <div className="flex items-center justify-between gap-3 border-t border-app-line pt-3">
               <span className="flex min-w-0 items-center gap-2 text-xs text-app-muted">

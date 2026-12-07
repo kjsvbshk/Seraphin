@@ -1,0 +1,116 @@
+   Compiling sp-docops v1.0.0 (C:\Users\Kjsvb\OneDrive\Documentos\personal_projects\seraphin\crates\sp-docops)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 14.40s
+     Running tests\annotate.rs (target\debug\build\sp-docops/543aaab427dd24a7\out\annotate-543aaab427dd24a7.exe)
+
+running 13 tests
+test an_annotation_on_several_pages_is_listed_once_and_removed_everywhere ... ok
+test debug_never_prints_what_was_written ... ok
+test a_redaction_mark_says_it_removes_nothing_yet_and_can_be_listed_and_removed ... ok
+test encryption_signature_and_cancel ... ok
+test lists_only_what_can_be_removed_and_never_the_author ... ok
+test refuses_what_it_cannot_do ... ok
+test removes_from_an_encrypted_pdf_and_keeps_its_protection ... ok
+test removes_one_of_ours_and_adds_another_in_the_same_run ... ok
+test removes_only_the_chosen_ones_and_leaves_no_trace ... ok
+test several_marks_at_once_get_distinct_names ... ok
+test tagged_input_says_new_annotations_are_not_tagged ... ok
+test text_lines_follow_what_is_seen_and_highlight_keeps_it_legible ... ok
+test each_mark_shows_where_placed_and_stays_an_annotation has been running for over 60 seconds
+test each_mark_shows_where_placed_and_stays_an_annotation ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 106.16s
+
+     Running tests\compose.rs (target\debug\build\sp-docops/b8c5a63e0cd7c50a\out\compose-b8c5a63e0cd7c50a.exe)
+
+running 7 tests
+test cancelled_leaves_nothing ... ok
+test a_failing_step_leaves_nothing ... ok
+test one_step_alone_works_like_that_step ... ok
+test encrypted_input_stays_protected ... ok
+test rejects_what_it_cannot_chain ... ok
+test pages_elements_and_numbers_in_one_copy ... ok
+test the_redaction_is_applied_at_the_end_over_everything_else ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.21s
+
+     Running tests\elements.rs (target\debug\build\sp-docops/2752f0762a091038\out\elements-2752f0762a091038.exe)
+
+running 21 tests
+test cancel_leaves_nothing ... ok
+test debug_never_prints_text ... ok
+test cover_hides_but_text_remains_extractable ... ok
+test diagonal_arrow_points_at_to ... ok
+test draw_order ... ok
+test image_problems_rejected ... ok
+test image_shared_once ... ok
+test keeps_encryption_and_bookmarks ... ok
+test limits_rejected ... ok
+test multiline_text ... ok
+test nan_rejected ... ok
+test non_winansi_rejected ... ok
+test pixel_budget_is_checked_before_decoding ... ok
+test repeated_path_is_loaded_once ... ok
+test repeated_point_draws_a_dot ... ok
+test retained_bytes_are_limited ... ok
+test sign_rejects_non_image ... ok
+test signed_input_is_warned ... ok
+test styled_text_lands_with_its_font ... ok
+test transparent_image_keeps_transparency ... ok
+test each_element_lands_where_seen ... ok
+
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 18.16s
+
+     Running tests\redact.rs (target\debug\build\sp-docops/d8fcbbdd3ac8e65f\out\redact-d8fcbbdd3ac8e65f.exe)
+
+running 35 tests
+test a_hairline_zone_does_not_stop_the_redaction ... FAILED
+test a_page_sharing_anything_drawn_becomes_an_image_even_if_shown_whole ... ok
+test applying_the_redaction_removes_what_the_marks_of_the_pdf_cover ... ok
+test bad_areas_are_refused ... ok
+test area_is_what_the_viewer_shows_in_every_rotation ... ok
+test by_default_every_page_is_only_an_image ... ok
+test c1_a_secret_covered_with_its_label_is_still_noticed_elsewhere ... ok
+test cancel_leaves_nothing ... ok
+test debug_only_says_how_many ... ok
+test dynamic_xfa_becomes_an_image_in_the_safe_copy ... ok
+test dynamic_xfa_is_refused ... ok
+test earlier_revisions_are_not_carried_over ... ok
+test faint_notes_and_layer_rules_are_not_changed_in_kept_pages ... ok
+test form_values_are_covered_as_seen_and_fields_disappear ... ok
+test c2_text_that_cannot_be_seen_does_not_survive ... ok
+test half_shown_shared_image_turns_the_other_page_into_an_image_too ... ok
+test hidden_layer_on_another_page_turns_it_into_an_image ... ok
+test huge_pages_are_refused ... ok
+test i2_a_longer_word_in_view_does_not_excuse_a_hidden_copy ... ok
+test i3_type3_glyphs_and_jbig2_globals_of_redacted_pages_do_not_survive ... ok
+test i4_shared_images_do_not_survive_however_they_are_shown ... ok
+test i1_case_accents_and_encoded_links_do_not_survive ... ok
+test notes_of_other_pages_stay_visible_without_their_text ... ok
+test nothing_of_the_redacted_page_is_in_any_object ... ok
+test pages_that_cannot_be_an_image_are_refused_with_a_clear_reason ... ok
+test keeps_the_encryption ... ok
+test print_only_annotations_lost_by_keeping_text_are_announced ... ok
+test says_when_short_words_or_pictures_could_not_be_searched ... ok
+test repeated_text_turns_the_page_into_an_image_and_is_announced ... ok
+test several_areas_on_several_pages ... ok
+test secrets_made_of_short_pieces_are_searched_as_a_whole ... ok
+test shared_image_hidden_by_placement_turns_the_page_into_an_image ... ok
+test shared_mask_and_forms_are_followed ... ok
+test the_safe_copy_reads_form_values_without_flattening ... ok
+test zones_given_now_are_applied_with_the_marks ... ok
+
+failures:
+
+---- a_hairline_zone_does_not_stop_the_redaction stdout ----
+
+thread 'a_hairline_zone_does_not_stop_the_redaction' (35044) panicked at crates\sp-docops\tests\redact.rs:1006:50:
+called `Result::unwrap()` on an `Err` value: SpError { code: Unsupported, detail: Some("Una zona de la página 1 queda fuera de la página."), engine: None, user_detail: true }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    a_hairline_zone_does_not_stop_the_redaction
+
+test result: FAILED. 34 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 77.50s
+
+error: test failed, to rerun pass `-p sp-docops --test redact`

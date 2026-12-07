@@ -1,0 +1,323 @@
+   Compiling sp-docops v1.0.0 (C:\Users\Kjsvb\OneDrive\Documentos\personal_projects\seraphin\crates\sp-docops)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 41.89s
+     Running unittests src\lib.rs (target\debug\build\sp-docops/874874e6a3970eef\out\sp_docops-874874e6a3970eef.exe)
+
+running 77 tests
+test annotate::tests::malformed_quads_never_leave_part_of_the_mark_out ... ok
+test annotate::tests::a_squiggle_has_a_bounded_number_of_waves_and_stays_inside_its_box ... ok
+test compose::tests::notices_are_not_repeated ... ok
+test compose::tests::picks_each_step_its_images_in_order ... ok
+test compose::tests::applying_the_redaction_can_only_close_the_chain ... ok
+test compose::tests::reads_steps_with_their_images ... ok
+test compress::tests::a_different_looking_copy_without_new_images_is_invalid_output ... ok
+test compress::tests::dropping_the_new_images_may_leave_nothing_to_gain ... ok
+test compress::tests::noise_is_accepted_and_a_missing_or_recoloured_detail_is_not ... ok
+test compress::tests::sizes_are_written_in_spanish ... ok
+test compress::tests::new_images_that_look_different_are_dropped ... ok
+test deliver::tests::only_a_wrong_copy_is_an_invalid_output ... ok
+test elements::tests::a_paragraph_aligns_and_justifies_inside_its_box ... ok
+test elements::tests::a_paragraph_breaks_its_lines_at_the_width_of_the_box ... ok
+test elements::tests::a_word_wider_than_the_box_goes_alone_and_what_cannot_be_written_is_named ... ok
+test elements::tests::deserializes_every_element ... ok
+test elements::tests::limits_all_images_together ... ok
+test elements::tests::mono_is_fixed_width_and_faces_do_not_collide ... ok
+test elements::tests::plain_text_is_written_as_before ... ok
+test elements::tests::prepare_declares_only_the_faces_used ... ok
+test elements::tests::rejects_bad_colors ... ok
+test elements::tests::stops_collecting_unwritable_characters ... ok
+test elements::tests::styled_text_uses_its_face_and_aligns_to_the_widest_line ... ok
+test elements::tests::text_style_is_optional_and_complete ... ok
+test elements::tests::underline_draws_a_rule_under_each_line ... ok
+test flatten::tests::layers_follow_the_default_configuration ... ok
+test flatten::tests::shelving_and_restoring_are_inverse ... ok
+test forms::tests::finds_the_font_of_an_appearance ... ok
+test forms::tests::reads_every_way_of_writing_a_text ... ok
+test images::tests::cancelling_stops_the_image_pass ... ok
+test images::tests::only_jpegs_read_the_same_way_are_touched ... ok
+test images::tests::unsupported_predictors_are_left_alone ... ok
+test inkphoto::tests::a_faint_stroke_needs_more_sensitivity ... ok
+test inkphoto::tests::a_photo_with_no_signature_is_an_error ... ok
+test inkphoto::tests::ink_is_the_original_or_the_one_chosen ... ok
+test inkphoto::tests::keeps_the_stroke_and_drops_shadow_ruled_line_and_specks ... ok
+test inkphoto::tests::works_on_paper_that_is_not_white ... ok
+test inspect::tests::same_protection_compares_permissions_too ... ok
+test op::tests::deserializes_every_operation ... ok
+test pdfa::analyze::tests::annotation_rules ... ok
+test pdfa::analyze::tests::blocks_what_exceeds_the_limits ... ok
+test pdfa::analyze::tests::collects_codes_and_blocks_cmyk_and_unknown_operators ... ok
+test pdfa::encodings::tests::tables_agree ... ok
+test pdfa::fonts::tests::keys_match_pdf_names ... ok
+test pdfa::fonts::tests::reads_and_subsets_arial ... ok
+test pdfa::fonts::tests::restricted_licence_is_not_embeddable ... ok
+test pdfa::fonts::tests::restricted_system_font_is_refused ... ok
+test pdfa::fonts::tests::verifies_embedded_true_type ... ok
+test pdfa::icc::tests::profile_is_well_formed ... ok
+test pdfa::tests::checks_the_file_structure ... ok
+test pdfa::xmp::tests::drops_what_xml_cannot_hold ... ok
+test pdfa::xmp::tests::packet_matches_info ... ok
+test pdfa::xmp::tests::parses_and_writes_dates ... ok
+test pdfa::xmp::tests::reads_claims_and_extras ... ok
+test picture::tests::adapt_flattens_on_white_and_converts ... ok
+test picture::tests::colors_convert_without_profiles ... ok
+test redact::scan::tests::reads_names_strings_comments_and_inline_images ... ok
+test redact::tests::notices_agree_in_number ... ok
+test redact::words::tests::reads_bytes_in_every_form ... ok
+test redact::words::tests::short_pieces_are_searched_as_a_whole ... ok
+test redact::words::tests::splits_folds_and_says_when_something_is_too_short ... ok
+test sign::incremental::tests::finds_the_last_section ... ok
+test sign::incremental::tests::groups_consecutive_numbers ... ok
+test sign::incremental::tests::writes_qpdf_json_back_as_pdf ... ok
+test sign::tests::a_repeated_warning_is_new ... ok
+test sign::tests::only_the_object_offset_is_ignored ... ok
+test sign::tests::the_original_is_read_with_room_for_the_update ... ok
+test sign::tests::warnings_do_not_depend_on_the_object_offset ... ok
+test usage::tests::cancelling_stops_the_walk_inside_a_page ... ok
+test usage::tests::doubts_are_reported ... ok
+test usage::tests::only_complete_and_bounded_streams_are_decoded ... ok
+test usage::tests::page_operators_do_not_add_up_but_kept_ones_do ... ok
+test usage::tests::reads_only_what_moves_or_draws ... ok
+test usage::tests::stops_at_the_operator_limit ... ok
+test winansi::tests::encodes_accents_and_names_what_it_cannot ... ok
+test winansi::tests::widths_match_pdfium ... ok
+test compress::tests::still_different_without_new_images_is_invalid_output ... ok
+
+test result: ok. 77 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.22s
+
+     Running tests\annotate.rs (target\debug\build\sp-docops/543aaab427dd24a7\out\annotate-543aaab427dd24a7.exe)
+
+running 13 tests
+test an_annotation_on_several_pages_is_listed_once_and_removed_everywhere ... ok
+test debug_never_prints_what_was_written ... ok
+test a_redaction_mark_says_it_removes_nothing_yet_and_can_be_listed_and_removed ... ok
+test encryption_signature_and_cancel ... ok
+test lists_only_what_can_be_removed_and_never_the_author ... ok
+test refuses_what_it_cannot_do ... ok
+test removes_from_an_encrypted_pdf_and_keeps_its_protection ... ok
+test removes_one_of_ours_and_adds_another_in_the_same_run ... ok
+test removes_only_the_chosen_ones_and_leaves_no_trace ... ok
+test several_marks_at_once_get_distinct_names ... ok
+test tagged_input_says_new_annotations_are_not_tagged ... ok
+test text_lines_follow_what_is_seen_and_highlight_keeps_it_legible ... ok
+test each_mark_shows_where_placed_and_stays_an_annotation has been running for over 60 seconds
+test each_mark_shows_where_placed_and_stays_an_annotation ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 83.58s
+
+     Running tests\compose.rs (target\debug\build\sp-docops/b8c5a63e0cd7c50a\out\compose-b8c5a63e0cd7c50a.exe)
+
+running 7 tests
+test cancelled_leaves_nothing ... ok
+test a_failing_step_leaves_nothing ... ok
+test one_step_alone_works_like_that_step ... ok
+test encrypted_input_stays_protected ... ok
+test rejects_what_it_cannot_chain ... ok
+test pages_elements_and_numbers_in_one_copy ... ok
+test the_redaction_is_applied_at_the_end_over_everything_else ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.25s
+
+     Running tests\compress.rs (target\debug\build\sp-docops/829d6600b6594b2e\out\compress-829d6600b6594b2e.exe)
+
+running 22 tests
+test a_tiny_gain_is_not_delivered ... ok
+test already_small_gives_error_and_no_file ... ok
+test cancel_leaves_no_output ... ok
+test damaged_input ... ok
+test content_that_cannot_be_decoded_for_sure_is_unreadable ... ok
+test every_way_of_drawing_an_image_counts ... ok
+test hostile_content_is_given_up_on ... ok
+test hostile_content_is_never_rendered ... ok
+test keeps_encryption_and_bookmarks ... ok
+test low_resolution_images_are_left_alone ... ok
+test large_photo_shrinks_and_keeps_page_count ... ok
+test names_resolved_through_the_page_are_not_guessed ... ok
+test predictor_and_icc_images_are_recompressed_correctly ... ok
+test signed_input_warns ... ok
+test oversized_placements_are_not_degraded ... ok
+test smask_keeps_dimensions ... ok
+test skips_cmyk_indexed_mask_decode ... ok
+test strong_smaller_than_normal ... ok
+test targets_of_unknown_kind_are_not_ignored ... ok
+test text_unchanged ... ok
+test too_large_images_are_reported ... ok
+test unfaithful_load_only_optimizes_the_structure ... ok
+
+test result: ok. 22 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 57.10s
+
+     Running tests\crop.rs (target\debug\build\sp-docops/fe794bb2aad8dffb\out\crop-fe794bb2aad8dffb.exe)
+
+running 12 tests
+test area_is_in_viewer_units_with_a_user_unit ... ok
+test a_page_object_listed_twice_only_crops_the_chosen_positions ... ok
+test boxes_stay_inside_the_new_crop_box ... ok
+test cancel_leaves_nothing ... ok
+test bad_areas_are_refused ... ok
+test deserializes_from_the_ui_payload ... ok
+test keeps_links_bookmarks_and_encryption ... ok
+test mixed_sizes_keep_the_same_relative_part ... ok
+test range_and_reference_page ... ok
+test says_that_cropping_hides_but_does_not_delete ... ok
+test small_pages_that_would_shrink_too_much_are_refused ... ok
+test cropped_page_is_the_selected_part_in_every_rotation ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 28.13s
+
+     Running tests\digital_sign.rs (target\debug\build\sp-docops/d556d527afb6d971\out\digital_sign-d556d527afb6d971.exe)
+
+running 25 tests
+test bad_fields_are_refused_before_opening_anything ... ok
+test benign_warning_offset_zero_does_not_stop_signing ... ok
+test certificate_and_request_never_print_the_password ... ok
+test a_box_outside_the_page_is_refused ... ok
+test damaged_input_is_refused ... ok
+test deserializes_the_operation ... ok
+test certified_pdfs_are_refused ... ok
+test encrypted_input_is_refused ... ok
+test expired_certificate_signs_with_a_notice ... ok
+test file_without_id_gets_one ... ok
+test invisible_signature_is_an_incremental_update_over_a_classic_xref ... ok
+test junk_before_the_header_is_refused_clearly ... ok
+test hybrid_and_previously_updated_files_stay_valid ... ok
+test linearized_file_with_hint_mismatch_is_signed ... ok
+test missing_certificate_is_refused ... ok
+test linearized_input_is_signed ... ok
+test second_signature_keeps_the_first_and_the_form_fields ... ok
+test too_large_input_is_refused_before_reading_it ... ok
+test visible_signature_lands_where_seen_on_a_rotated_page ... ok
+test signed_pdfa_still_validates ... ok
+test visible_signature_on_a_pdfa_1b_has_no_transparency ... ok
+test visible_signature_stays_small ... ok
+test visible_signature_on_a_cmyk_pdfa_keeps_it_valid ... ok
+test wrong_certificate_password_is_reported_without_echo ... ok
+test xref_stream_input_gets_an_xref_stream_update ... ok
+
+test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 23.85s
+
+     Running tests\edittext.rs (target\debug\build\sp-docops/d0b7138ac5a22714\out\edittext-d0b7138ac5a22714.exe)
+
+running 5 tests
+test a_long_text_breaks_into_lines_inside_the_box_and_an_empty_one_just_removes ... ok
+test an_encrypted_pdf_keeps_its_protection ... ok
+test the_old_paragraph_is_not_in_the_copy_and_the_new_one_is ... ok
+test it_goes_in_one_copy_with_the_rest ... ok
+test what_cannot_be_edited_leaves_no_copy ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.27s
+
+     Running tests\elements.rs (target\debug\build\sp-docops/2752f0762a091038\out\elements-2752f0762a091038.exe)
+
+running 21 tests
+test cancel_leaves_nothing ... ok
+test debug_never_prints_text ... ok
+test cover_hides_but_text_remains_extractable ... ok
+test diagonal_arrow_points_at_to ... ok
+test draw_order ... ok
+test image_problems_rejected ... ok
+test image_shared_once ... ok
+test keeps_encryption_and_bookmarks ... ok
+test limits_rejected ... ok
+test multiline_text ... ok
+test nan_rejected ... ok
+test non_winansi_rejected ... ok
+test pixel_budget_is_checked_before_decoding ... ok
+test repeated_path_is_loaded_once ... ok
+test repeated_point_draws_a_dot ... ok
+test retained_bytes_are_limited ... ok
+test sign_rejects_non_image ... ok
+test signed_input_is_warned ... ok
+test styled_text_lands_with_its_font ... ok
+test transparent_image_keeps_transparency ... ok
+test each_element_lands_where_seen ... ok
+
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 16.38s
+
+     Running tests\forms.rs (target\debug\build\sp-docops/c7ec3d7c2dfad389\out\forms-c7ec3d7c2dfad389.exe)
+
+running 21 tests
+test accepts_what_is_visible_in_unusual_layouts ... ok
+test a_blank_option_can_be_chosen_and_cleared ... ok
+test cancelled_leaves_nothing ... ok
+test clears_fields_and_leaves_the_rest_alone ... ok
+test fills_every_kind_and_shows_each_value ... ok
+test an_untouched_value_already_cut_on_screen_is_told ... ok
+test flatten_leaves_the_values_on_the_page_and_no_fields ... ok
+test flatten_refuses_an_untouched_value_it_cannot_draw ... ok
+test flatten_tells_a_stale_appearance ... ok
+test keeps_attachments_bookmarks_links_and_layers ... ok
+test lists_the_visible_fields_with_what_they_hold ... ok
+test refuses_a_field_font_without_the_drawings ... ok
+test keeps_the_protection_and_asks_for_the_password ... ok
+test refuses_characters_that_cannot_be_drawn ... ok
+test repeated_names_that_disagree_are_read_only ... ok
+test refuses_what_would_not_be_written_as_asked ... ok
+test signed_documents_are_warned_and_formless_ones_refused ... ok
+test tells_when_a_redrawn_previous_value_is_lost ... ok
+test text_that_does_not_fit_is_told_or_refused ... ok
+test the_form_default_appearance_is_the_one_checked ... ok
+test xfa_is_removed_or_refused ... ok
+
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 28.23s
+
+     Running tests\keeps.rs (target\debug\build\sp-docops/6678ac0d50edfc5a\out\keeps-6678ac0d50edfc5a.exe)
+
+running 12 tests
+test an_unreadable_structure_does_not_lose_the_attachment ... ok
+test an_unreadable_report_does_not_silence_the_signature ... ok
+test annotation_without_a_selected_appearance_stays ... ok
+test comments_left_as_annotations_are_announced ... ok
+test comments_with_text_are_announced ... ok
+test dynamic_xfa_is_refused ... ok
+test attachments_and_media_stay_as_annotations ... ok
+test hidden_content_stays_hidden ... ok
+test flattened_comments_leave_no_text_or_author ... ok
+test hybrid_xfa_is_announced ... ok
+test indirect_appearance_dictionaries_are_followed ... ok
+test very_wide_and_very_tall_pages_with_a_form ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 10.03s
+
+     Running tests\memory.rs (target\debug\build\sp-docops/5523e5cf4ac21326\out\memory-5523e5cf4ac21326.exe)
+
+running 1 test
+test redact_a_long_scanned_form ... ignored, lenta y escribe más de 1 GB: se mide con scripts/measure-memory.ps1
+
+test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\numbers.rs (target\debug\build\sp-docops/bad9121d0dc7fc96\out\numbers-bad9121d0dc7fc96.exe)
+
+running 18 tests
+test a_bad_page_outside_the_range_does_not_matter ... ok
+test a_page_used_twice_gets_both_numbers ... ok
+test cancel_leaves_no_output ... ok
+test bad_range_is_rejected ... ok
+test keeps_form_fields_and_attachments ... ok
+test keeps_old_encryption ... ok
+test keeps_bookmarks_links_and_encryption ... ok
+test mixed_page_sizes ... ok
+test of_total ... ok
+test margins_10_30_60 ... ok
+test range_and_start ... ok
+test refuses_pages_where_the_number_would_not_be_seen_right ... ok
+test signed_input_warns ... ok
+test six_positions_land_inside_margin ... ok
+test tagged_input_warns ... ok
+test trim_box_places_the_number_without_clipping_the_page ... ok
+test unusual_boxes ... ok
+test rotated_and_cropped_pages ... ok
+
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 47.81s
+
+     Running tests\pdfa.rs (target\debug\build\sp-docops/3001e501e0d02add\out\pdfa-3001e501e0d02add.exe)
+
+running 22 tests
+test annotations_without_appearance_become_pdfa ... ok
+test checkbox_with_zapf_dingbats_is_refused ... ok
+test attachment_with_inherited_resources_is_dropped ... ok
+test cmyk_is_refused ... ok
+test cid_font_without_to_unicode_becomes_pdfa ... ok
+test converting_twice_stays_valid ... ok
+test encrypted_is_refused ... ok
+test edge_printed_pdf_becomes_pdfa ... ok
+test external_pdfa_2b_keeps_its_profile ... ok
+test font_that_cannot_be_embedded_is_refused ... ok
+test external_pdfa_2u_warns_about_its_level ... ok

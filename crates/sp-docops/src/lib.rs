@@ -25,13 +25,16 @@
 //! cuanto se usan.
 
 mod annotate;
+mod compose;
 mod compress;
 mod crop;
 mod deliver;
+mod edittext;
 mod elements;
 mod flatten;
 mod forms;
 mod images;
+pub mod inkphoto;
 mod inspect;
 mod job;
 mod numbers;
@@ -51,13 +54,16 @@ pub use annotate::{
     Annotation, AnnotationRef, Existing, Mark, PageViews, list_annotations, page_text_lines,
     page_views,
 };
-pub use elements::{Box2, Element, Placed, Rgb};
+pub use compose::{Compose, Step};
+pub use edittext::TextEdit;
+pub use elements::{Align, Box2, Element, Placed, Rgb, TextStyle};
 pub use forms::{Field, FieldKind, list_fields};
 pub use op::{
     Content, DocOp, Format, Ink, Layout, Level, Margin, PageNumbers, Position, Watermark,
 };
 pub use redact::RedactArea;
 pub use sign::Certificate;
+pub use winansi::Family;
 
 use std::fmt;
 use std::fs::File;
@@ -143,6 +149,33 @@ pub fn run(
     ctx: &JobCtx,
 ) -> SpResult<JobOutcome> {
     ctx.check()?;
+    if let DocOp::Compose(plan) = op {
+        return compose::compose(qpdf, plan, req, output, ctx);
+    }
+    if let DocOp::ApplyRedactions { areas, keep_text } = op {
+        // Las marcas que trae el PDF, más las zonas que se piden ahora.
+        let mut all = annotate::redact_zones(qpdf, req.input, req.password, ctx)?;
+        // Como las marcas: un recuadro de menos de un punto (un signo suelto) sigue siendo una zona.
+        all.extend(areas.iter().map(|area| RedactArea {
+            at: Box2 {
+                w: area.at.w.max(1.0),
+                h: area.at.h.max(1.0),
+                ..area.at
+            },
+            ..*area
+        }));
+        if all.is_empty() {
+            return Err(SpError::with_user_detail(
+                ErrorCode::Unsupported,
+                "El PDF no tiene marcas de redacción que aplicar.",
+            ));
+        }
+        let redact = DocOp::Redact {
+            areas: all,
+            keep_text: *keep_text,
+        };
+        return run(qpdf, &redact, req, output, ctx);
+    }
     // Lo que se puede rechazar sin abrir el archivo.
     let suffix = match op {
         DocOp::Protect { new_password } => {
@@ -155,6 +188,10 @@ pub fn run(
         DocOp::Watermark(_) => "-marca-de-agua",
         DocOp::Compress { .. } => "-comprimido",
         DocOp::Edit { .. } => "-editado",
+        DocOp::EditText { edits } => {
+            edittext::check(edits)?;
+            "-editado"
+        }
         DocOp::Sign { .. } => "-firmado",
         DocOp::Crop { area, .. } => {
             crop::check(area)?;
@@ -174,6 +211,8 @@ pub fn run(
         }
         DocOp::PdfA => "-pdfa",
         DocOp::DigitalSign { .. } => "-firmado-digital",
+        // Ya se han ido por su camino.
+        DocOp::Compose(_) | DocOp::ApplyRedactions { .. } => return Err(unavailable()),
     };
     let given = secure::given_password(req.password)?;
     let source = canonical(req.input)?;
@@ -203,6 +242,11 @@ pub fn run(
     let mut placed = match op {
         DocOp::Edit { items } => Some(elements::prepare(items, false, req.images, ctx)?),
         DocOp::Sign { items } => Some(elements::prepare(items, true, req.images, ctx)?),
+        _ => None,
+    };
+
+    let mut paragraphs = match op {
+        DocOp::EditText { edits } => edittext::prepare(edits, ctx)?,
         _ => None,
     };
 
@@ -330,6 +374,15 @@ pub fn run(
             (&source, input, &facts),
             signing.take().ok_or_else(unavailable)?,
             req.certificate,
+            &out,
+            &mut notices,
+        )?,
+        DocOp::Compose(_) | DocOp::ApplyRedactions { .. } => return Err(unavailable()),
+        DocOp::EditText { edits } => edittext::edit(
+            &mut job,
+            req.pdfium,
+            (input, &facts, given),
+            (edits, paragraphs.take()),
             &out,
             &mut notices,
         )?,

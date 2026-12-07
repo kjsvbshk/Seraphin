@@ -9,7 +9,9 @@
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use image::{DynamicImage, ImageDecoder, ImageFormat, ImageReader, Limits};
+use sp_convert::Format;
 use sp_core::{ErrorCode, SpError, SpResult, TempWorkspace};
+use sp_docops::inkphoto::{CleanOptions, InkTone, clean_signature};
 use std::collections::{HashMap, VecDeque};
 use std::io::Cursor;
 use std::path::{Path, PathBuf};
@@ -186,6 +188,68 @@ impl SignatureStore {
         let all = std::mem::take(&mut *self.kept.lock().unwrap_or_else(PoisonError::into_inner));
         drop(all);
     }
+}
+
+/// Lado mayor con el que se limpia la foto de una firma.
+const PHOTO_SIDE: u32 = 1600;
+
+/// La firma sacada de una foto: un PNG transparente (`data:` URL) y sus medidas.
+#[derive(Clone, serde::Serialize)]
+pub struct CleanedPhoto {
+    pub data_url: String,
+    pub width: u32,
+    pub height: u32,
+}
+
+/// Deja solo el trazo de la foto de una firma (PNG o JPEG del disco). La foto no se modifica; ni
+/// ella ni su ruta salen en los errores.
+pub fn clean_photo(path: &Path, sensitivity: u8, ink: &str) -> SpResult<CleanedPhoto> {
+    let ink = match ink {
+        "original" => InkTone::Original,
+        "black" => InkTone::Black,
+        "blue" => InkTone::Blue,
+        _ => {
+            return Err(SpError::with_user_detail(
+                ErrorCode::Unsupported,
+                "La tinta elegida no es válida.",
+            ));
+        }
+    };
+    // Sin el error original: puede citar la ruta o bytes de la foto.
+    let photo =
+        crate::thumbnail::load_reduced(path, &[Format::Png, Format::Jpg], PHOTO_SIDE, false)
+            .map_err(|e| {
+                SpError::with_user_detail(
+                    e.code,
+                    "No se pudo leer la foto: elige un PNG o un JPEG de este equipo.",
+                )
+            })?
+            .to_rgba8();
+    let options = CleanOptions {
+        sensitivity: sensitivity.min(100),
+        ink,
+    };
+    let cleaned = clean_signature(&photo, options)?;
+    drop(photo);
+    let (width, height) = cleaned.dimensions();
+    let data_url = crate::thumbnail::png_data_url(&DynamicImage::ImageRgba8(cleaned))?;
+    Ok(CleanedPhoto {
+        data_url,
+        width,
+        height,
+    })
+}
+
+/// Limpia el fondo de la foto de una firma; se trabaja fuera del hilo de la interfaz.
+#[tauri::command]
+pub async fn clean_signature_photo(
+    path: String,
+    sensitivity: u8,
+    ink: String,
+) -> Result<CleanedPhoto, SpError> {
+    tauri::async_runtime::spawn_blocking(move || clean_photo(Path::new(&path), sensitivity, &ink))
+        .await
+        .map_err(|e| SpError::with_detail(ErrorCode::EngineFailed, e.to_string()))?
 }
 
 /// Guarda la firma generada en la interfaz y devuelve la ruta temporal para la tarea.

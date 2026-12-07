@@ -1,0 +1,15 @@
+   Compiling sp-docops v1.0.0 (C:\Users\Kjsvb\OneDrive\Documentos\personal_projects\seraphin\crates\sp-docops)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 3.61s
+     Running tests\compose.rs (target\debug\build\sp-docops/b8c5a63e0cd7c50a\out\compose-b8c5a63e0cd7c50a.exe)
+
+running 7 tests
+test cancelled_leaves_nothing ... ok
+test a_failing_step_leaves_nothing ... ok
+test one_step_alone_works_like_that_step ... ok
+test encrypted_input_stays_protected ... ok
+test rejects_what_it_cannot_chain ... ok
+test pages_elements_and_numbers_in_one_copy ... ok
+test the_redaction_is_applied_at_the_end_over_everything_else ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.08s
+

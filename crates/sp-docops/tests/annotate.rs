@@ -149,6 +149,23 @@ fn cases() -> Vec<(&'static str, Mark, Box2, f32)> {
             1.5,
         ),
         (
+            // Una línea ondulada al pie de la zona.
+            "Squiggly",
+            Mark::Squiggly {
+                rects: vec![zone],
+                color: RED,
+            },
+            area(40.0, 77.2, 120.0, 3.2),
+            1.5,
+        ),
+        (
+            // Tapa la zona entera.
+            "Redact",
+            Mark::Redact { rects: vec![zone] },
+            zone,
+            1.5,
+        ),
+        (
             "Square",
             Mark::Square {
                 at: area(50.0, 100.0, 80.0, 40.0),
@@ -253,6 +270,47 @@ fn each_mark_shows_where_placed_and_stays_an_annotation() {
             }
         }
     }
+}
+
+#[test]
+fn a_redaction_mark_says_it_removes_nothing_yet_and_can_be_listed_and_removed() {
+    let q = qpdf_or_skip!();
+    let tmp = dir();
+    let input = blank(tmp.path(), None, 0);
+    let zone = area(40.0, 60.0, 120.0, 20.0);
+    let marked = exec(
+        &q,
+        &add(vec![(1, Mark::Redact { rects: vec![zone] })]),
+        &input,
+        None,
+    )
+    .unwrap();
+    assert!(
+        marked
+            .notices
+            .iter()
+            .any(|n| n.contains("todavía no eliminan nada")),
+        "{:?}",
+        marked.notices
+    );
+    let out = output(&marked);
+    let a = &annotations(out)[0];
+    // Con qué se rellenará y un trozo por recuadro.
+    assert_eq!(a.get(b"IC").unwrap().as_array().unwrap().len(), 3);
+    assert_eq!(a.get(b"QuadPoints").unwrap().as_array().unwrap().len(), 8);
+    let list = listed(&q, out);
+    assert_eq!(list.len(), 1);
+    assert_eq!(list[0].kind, "redact");
+    // Se puede quitar como cualquier otra: el documento vuelve a no tener anotaciones.
+    let op = DocOp::Annotate {
+        add: vec![],
+        remove: vec![list[0].id.clone()],
+    };
+    let cleared = exec(&q, &op, out, None).unwrap();
+    assert!(annotations(output(&cleared)).is_empty());
+    // Otra marca cualquiera no lleva el aviso.
+    let other = exec(&q, &add(vec![(1, cases()[0].1.clone())]), &input, None).unwrap();
+    assert!(!other.notices.iter().any(|n| n.contains("redacción")));
 }
 
 #[test]

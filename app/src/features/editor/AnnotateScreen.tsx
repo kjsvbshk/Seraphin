@@ -70,6 +70,8 @@ const EXISTING_NAME: Record<ExistingAnnotation["kind"], string> = {
   highlight: "el resaltado",
   underline: "el subrayado",
   strikeout: "el tachado",
+  squiggly: "el subrayado ondulado",
+  redact: "la marca de redacción",
   square: "el rectángulo",
   circle: "la elipse",
   line: "la línea",

@@ -1,0 +1,16 @@
+
+ RUN  v5.1.2 C:/Users/Kjsvb/OneDrive/Documentos/personal_projects/seraphin/app
+
+Not implemented: HTMLCanvasElement's getContext() method: without installing the @napi-rs/canvas npm package
+Not implemented: HTMLCanvasElement's getContext() method: without installing the @napi-rs/canvas npm package
+Not implemented: HTMLCanvasElement's getContext() method: without installing the @napi-rs/canvas npm package
+
+ Test Files  51 passed (51)
+      Tests  658 passed (658)
+   Start at  21:37:43
+   Duration  18.29s (environment 50%, tests 23%, setup 20%, import 5%, transform 2%, worker 1%)
+
+Environment  jsdom was created 51 times · 97.34s total, 50% of tracked time
+             create it once per worker with pool: 'vmThreads' (keeps per-file isolation) or isolate: false (shares it across files)
+             learn more: https://vitest.dev/guide/improving-performance#test-environments
+

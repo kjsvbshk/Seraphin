@@ -21,8 +21,12 @@ export interface EditorItem {
   resizable?: boolean;
   /** Su recuadro es una estimación que puede salirse de la página: al mover solo cuenta la esquina. */
   anchorOnly?: boolean;
+  /** Se puede elegir, pero no mover, cambiar de tamaño ni borrar desde la página. */
+  locked?: boolean;
   /** El contenido, dentro de su recuadro; `scale` son píxeles por punto. */
   render: (scale: number) => ReactNode;
+  /** Mientras se edita en su sitio: lo que ocupa su lugar (un campo de texto), en vez del botón. */
+  editing?: (scale: number) => ReactNode;
 }
 
 /** Lado mínimo en pantalla, para que una línea recta también se pueda coger. */
@@ -38,7 +42,7 @@ const ARROWS: Record<string, [number, number]> = {
 export const describe = (item: EditorItem) => {
   const box = bounds(item.geometry);
   const n = Math.round;
-  return `${item.label}, en x ${n(box.x)}, y ${n(box.y)}, ${n(box.w)} por ${n(box.h)} puntos`;
+  return `${item.label}${item.locked ? " (bloqueado)" : ""}, en x ${n(box.x)}, y ${n(box.y)}, ${n(box.w)} por ${n(box.h)} puntos`;
 };
 
 export function ElementLayer({
@@ -70,7 +74,10 @@ export function ElementLayer({
 }) {
   const onKey = (e: KeyboardEvent, item: EditorItem) => {
     const arrow = ARROWS[e.key];
-    if (arrow) {
+    if (item.locked && (arrow || e.key === "Delete" || e.key === "Backspace")) {
+      e.preventDefault();
+      e.stopPropagation();
+    } else if (arrow) {
       e.preventDefault();
       e.stopPropagation();
       const step = e.shiftKey ? 10 : 1;
@@ -95,6 +102,13 @@ export function ElementLayer({
       {items.map((item) => {
         const box = bounds(item.geometry);
         const selected = item.id === selectedId;
+        if (item.editing) {
+          return (
+            <div key={item.id} data-editing={item.id} className="absolute" style={{ left: box.x * scale, top: box.y * scale }}>
+              {item.editing(scale)}
+            </div>
+          );
+        }
         return (
           <button
             key={item.id}
@@ -105,10 +119,12 @@ export function ElementLayer({
             aria-describedby={hintId}
             onFocus={() => onSelect(item.id)}
             onClick={() => onSelect(item.id)}
+            onDoubleClick={() => onActivate?.(item.id)}
             onKeyDown={(e) => onKey(e, item)}
             onPointerDown={(e) => onDragStart(e, item, "move")}
             className={
-              "absolute block cursor-move touch-none select-none p-0 outline-offset-1 focus-visible:outline-2 focus-visible:outline-brand-wine-hi " +
+              "absolute block touch-none select-none p-0 outline-offset-1 focus-visible:outline-2 focus-visible:outline-brand-wine-hi " +
+              (item.locked ? "cursor-default " : "cursor-move ") +
               (selected ? "outline-1 outline-dashed outline-brand-wine-hi " : "") +
               (interactive ? "" : "pointer-events-none")
             }
@@ -123,7 +139,7 @@ export function ElementLayer({
             <span className="absolute left-0 top-0 block" style={{ width: box.w * scale, height: box.h * scale }}>
               {item.render(scale)}
             </span>
-            {selected && item.resizable !== false && (
+            {selected && !item.locked && item.resizable !== false && (
               // Solo para el ratón: con teclado, Ctrl y las flechas.
               <span
                 aria-hidden="true"

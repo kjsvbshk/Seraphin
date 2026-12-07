@@ -15,7 +15,7 @@ use serde::Serialize;
 use sp_convert::PdfInspector;
 use sp_core::{ErrorCode, SpError, SpResult};
 use sp_pdf::{PdfDoc, PdfService};
-use sp_reflow::{SelectableText, selectable_text};
+use sp_reflow::{EditableText, SelectableText, editable_text, selectable_text};
 use std::collections::HashMap;
 use std::num::NonZeroUsize;
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -97,6 +97,12 @@ enum Req {
         doc_id: String,
         index: usize,
         reply: Sender<SpResult<SelectableText>>,
+    },
+    /// Los párrafos editables de una página.
+    PageBlocks {
+        doc_id: String,
+        index: usize,
+        reply: Sender<SpResult<EditableText>>,
     },
 }
 
@@ -199,6 +205,23 @@ impl PdfHandle {
         let (reply, rx) = bounded(1);
         self.tx
             .send(Req::PageText {
+                doc_id: doc_id.to_owned(),
+                index,
+                reply,
+            })
+            .map_err(|_| gone())?;
+        rx.recv().map_err(|_| gone())?
+    }
+
+    /// Los párrafos editables de la página `index` (base 0) de un documento abierto, en puntos de
+    /// la página como la enseña el visor.
+    ///
+    /// # Errors
+    /// `Unsupported` si el documento no está abierto o la página no existe; los de PDFium.
+    pub fn page_blocks(&self, doc_id: &str, index: usize) -> SpResult<EditableText> {
+        let (reply, rx) = bounded(1);
+        self.tx
+            .send(Req::PageBlocks {
                 doc_id: doc_id.to_owned(),
                 index,
                 reply,
@@ -385,6 +408,17 @@ impl<'a> Actor<'a> {
                 reply,
             } => {
                 let _ = reply.send(self.page_text(&doc_id, index));
+            }
+            Req::PageBlocks {
+                doc_id,
+                index,
+                reply,
+            } => {
+                let _ = reply.send(
+                    self.doc(&doc_id)
+                        .and_then(|doc| doc.page_glyphs(index))
+                        .map(|glyphs| editable_text(&glyphs)),
+                );
             }
         }
     }
@@ -599,6 +633,25 @@ mod tests {
         assert!(
             y0 > 58.0 && y0 < 70.0 && y1 > 80.0 && y1 < 88.0,
             "{y0} {y1}"
+        );
+    }
+
+    #[test]
+    fn page_blocks_gives_the_paragraph_where_the_viewer_shows_it() {
+        let pdf = PdfHandle::spawn(&repo().join("vendor/pdfium/bin")).unwrap();
+        let (_dir, path) = hola(None, None, HOLA);
+        let info = pdf.open(&path, None).unwrap();
+        let found = pdf.page_blocks(&info.doc_id, 0).unwrap();
+        let (said, [x0, y0, x1, y1]) = extent(&pdf.page_text(&info.doc_id, 0).unwrap());
+        assert_eq!(found.blocks.len(), 1);
+        let block = &found.blocks[0];
+        assert_eq!(block.text, said);
+        assert!(near(block.x, x0, 1.0) && near(block.x + block.w, x1, 1.0));
+        assert!(near(block.y, y0, 1.0) && near(block.y + block.h, y1, 1.0));
+        assert_eq!(block.family, "sans");
+        assert_eq!(
+            pdf.page_blocks("no-existe", 0).unwrap_err().code,
+            ErrorCode::Unsupported
         );
     }
 

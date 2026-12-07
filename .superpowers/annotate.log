@@ -1,0 +1,22 @@
+   Compiling sp-docops v1.0.0 (C:\Users\Kjsvb\OneDrive\Documentos\personal_projects\seraphin\crates\sp-docops)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 4.95s
+     Running tests\annotate.rs (target\debug\build\sp-docops/543aaab427dd24a7\out\annotate-543aaab427dd24a7.exe)
+
+running 13 tests
+test an_annotation_on_several_pages_is_listed_once_and_removed_everywhere ... ok
+test debug_never_prints_what_was_written ... ok
+test a_redaction_mark_says_it_removes_nothing_yet_and_can_be_listed_and_removed ... ok
+test encryption_signature_and_cancel ... ok
+test lists_only_what_can_be_removed_and_never_the_author ... ok
+test refuses_what_it_cannot_do ... ok
+test removes_from_an_encrypted_pdf_and_keeps_its_protection ... ok
+test removes_one_of_ours_and_adds_another_in_the_same_run ... ok
+test removes_only_the_chosen_ones_and_leaves_no_trace ... ok
+test several_marks_at_once_get_distinct_names ... ok
+test tagged_input_says_new_annotations_are_not_tagged ... ok
+test text_lines_follow_what_is_seen_and_highlight_keeps_it_legible ... ok
+test each_mark_shows_where_placed_and_stays_an_annotation has been running for over 60 seconds
+test each_mark_shows_where_placed_and_stays_an_annotation ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 109.05s
+

@@ -9,6 +9,7 @@
 
 mod content;
 mod create;
+mod edit;
 mod extract;
 mod forms;
 mod render;
@@ -19,6 +20,7 @@ mod text_status;
 
 pub use content::{BackgroundRemove, Glyph, ImageObj, PageContent, PathKind, PathObj, Rect, Rgba};
 pub use create::{ImageToPdfOptions, Margin, Orientation, PageSize};
+pub use edit::TextZone;
 pub use extract::ImageFormat;
 pub use forms::{AnnotationText, PageGlyph};
 pub use render::MAX_RENDER_PIXELS;

@@ -747,7 +747,7 @@ fn compounds(pages: &[PageDraft]) -> HashSet<String> {
 
 /// Qué hacer con un corte de línea tras `last` (última palabra de una línea).
 #[derive(Debug, Clone, Copy, PartialEq)]
-enum Hyphen {
+pub(crate) enum Hyphen {
     /// Guion de corte: se quita y las dos mitades se unen.
     Strip,
     /// Guion de la palabra (compuesto, URL…): se conserva y se une sin espacio.
@@ -760,7 +760,7 @@ enum Hyphen {
 /// `next` debe empezar en minúscula y la letra anterior al guion ser una letra. Se conserva el
 /// guion si la palabra cortada tiene `/ : . @ _ =`, cifras u otro guion (URL, rutas,
 /// `end-to-`), o si el compuesto entero aparece en otro sitio del documento.
-fn hyphen_kind(last: &str, next: &str, compounds: &HashSet<String>) -> Option<Hyphen> {
+pub(crate) fn hyphen_kind(last: &str, next: &str, compounds: &HashSet<String>) -> Option<Hyphen> {
     let next_lower = next.chars().next().is_some_and(char::is_lowercase);
     if let Some(stem) = last.strip_suffix('\u{AD}') {
         return (next_lower && stem.chars().last().is_some_and(char::is_alphabetic))

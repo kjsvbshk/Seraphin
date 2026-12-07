@@ -6,12 +6,13 @@
  */
 
 import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
-import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { pageUrl } from "../../ipc/client";
 import type { PageSize } from "../../ipc/types";
 import { Button } from "../../ui/Button";
 import { FOCUS_RING } from "../../ui/focus";
 import { TextLayer } from "../text/TextLayer";
+import { PAPER } from "./signature";
 import { usePageText } from "../text/usePageText";
 import type { Zoom } from "../viewer/store";
 import { Toolbar } from "../viewer/Toolbar";
@@ -51,6 +52,23 @@ export interface PageEditorProps {
   onDelete: (id: string) => void;
   /** Intro sobre un elemento (p. ej. ir a escribir su texto). */
   onActivate?: (id: string) => void;
+  /** Empieza y acaba un arrastre de un elemento (para contarlo como un solo cambio). */
+  onGestureStart?: (id: string) => void;
+  onGestureEnd?: () => void;
+  /** El zoom, si lo lleva quien lo usa (con `onZoom`); si no, el editor lleva el suyo. */
+  zoom?: Zoom;
+  onZoom?: (zoom: Zoom) => void;
+  /** Sin barra propia y ocupando todo el alto del hueco (el espacio de trabajo de Editar). */
+  fill?: boolean;
+  /**
+   * De qué página del documento (desde 0) sale la imagen de cada una; `null` es una página en
+   * blanco. Sin esto, cada página es la suya.
+   */
+  sources?: (number | null)[];
+  /** Algo que se ve sobre la página y bajo los elementos, sin responder al ratón (una marca de agua). */
+  overlay?: (scale: number, size: PageSize) => ReactNode;
+  /** Algo que va encima de todo y sí responde al ratón y al teclado (los párrafos que se editan). */
+  above?: (scale: number, size: PageSize) => ReactNode;
 }
 
 /** Puntos PDF a píxeles CSS al 100 %, como en el visor. */
@@ -59,6 +77,8 @@ const PX_PER_PT = 96 / 72;
 const FALLBACK_WIDTH = 600;
 /** Menos arrastre que esto, en píxeles, es un clic. */
 const CLICK_PX = 4;
+/** Margen alrededor de la página cuando ocupa todo el hueco (el `p-4` del contenedor). */
+const FILL_MARGIN = 16;
 /** Puntos de un trazo (el tope de Rust). */
 export const MAX_STROKE_POINTS = 20_000;
 
@@ -79,10 +99,21 @@ export function PageEditor({
   onChange,
   onDelete,
   onActivate,
+  onGestureStart,
+  onGestureEnd,
+  sources,
+  overlay,
+  above,
+  zoom: givenZoom,
+  onZoom,
+  fill = false,
 }: PageEditorProps) {
   const hintId = useId();
-  const [zoom, setZoom] = useState<Zoom>("fit");
+  const [ownZoom, setOwnZoom] = useState<Zoom>("fit");
+  const zoom = givenZoom ?? ownZoom;
+  const setZoom = onZoom ?? setOwnZoom;
   const [available, setAvailable] = useState(0);
+  const [availableHeight, setAvailableHeight] = useState(0);
   const [draft, setDraft] = useState<Point[] | null>(null);
   const [focusId, setFocusId] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -96,22 +127,30 @@ export function PageEditor({
   const total = pages.length;
   const current = Math.min(Math.max(1, page), Math.max(1, total));
   const size: PageSize = pages[current - 1] ?? [1, 1];
-  const width = zoom === "fit" ? available || FALLBACK_WIDTH : size[0] * PX_PER_PT * zoom;
+  // «Ajustar»: al ancho; a todo el hueco, la página entera (también cabe a lo alto).
+  const fitWidth = fill && availableHeight > 0 ? Math.min(available, (availableHeight * size[0]) / size[1]) : available;
+  const width = zoom === "fit" ? fitWidth || FALLBACK_WIDTH : size[0] * PX_PER_PT * zoom;
   const scale = width / size[0];
   const shown = items.filter((i) => i.page === current);
   const selected = shown.find((i) => i.id === selectedId);
-  const text = usePageText(docId, current - 1, total > 0);
+  const source = sources ? (sources[current - 1] ?? null) : current - 1;
+  const text = usePageText(docId, source ?? 0, total > 0 && source !== null);
 
   useLayoutEffect(() => {
     const el = scroller.current;
     if (!el) return;
-    const measure = () => setAvailable(el.clientWidth);
+    const measure = () => {
+      // A todo el hueco hay un margen alrededor de la página.
+      const margin = fill ? FILL_MARGIN * 2 : 0;
+      setAvailable(Math.max(0, el.clientWidth - margin));
+      setAvailableHeight(Math.max(0, el.clientHeight - margin));
+    };
     measure();
     if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(measure);
     observer.observe(el);
     return () => observer.disconnect();
-  }, []);
+  }, [fill]);
 
   useEffect(() => {
     if (!focusId) return;
@@ -155,6 +194,8 @@ export function PageEditor({
     e.stopPropagation();
     if (e.button !== 0) return;
     onSelect(item.id);
+    if (item.locked) return;
+    onGestureStart?.(item.id);
     drag.current = { mode, start: pointAt(e), item };
     capture(e);
   };
@@ -205,6 +246,7 @@ export function PageEditor({
     if (pressed && !cancelled && Math.hypot(e.clientX - pressed[0], e.clientY - pressed[1]) < CLICK_PX) onSelect(null);
     const d = drag.current;
     drag.current = null;
+    if (d && d.mode !== "draw") onGestureEnd?.();
     setDraft(null);
     setDragging(false);
     if (!d || d.mode !== "draw" || cancelled) return;
@@ -232,19 +274,24 @@ export function PageEditor({
   };
 
   const dpr = window.devicePixelRatio || 1;
-  const src = docId ? pageUrl(docId, current - 1, Math.min(4096, width * dpr)) : null;
+  const src = docId && source !== null ? pageUrl(docId, source, Math.min(4096, width * dpr)) : null;
 
   return (
-    <div className="overflow-hidden rounded-md border border-app-line">
-      <Toolbar label="Página y zoom" zoom={zoom} page={current - 1} pageCount={total} onZoom={setZoom} onGoto={(i) => goTo(i + 1)}>
-        <Button size="sm" aria-label="Página anterior" disabled={current <= 1} onClick={() => goTo(current - 1)}>
-          <ChevronLeft size={14} aria-hidden="true" />
-        </Button>
-        <Button size="sm" aria-label="Página siguiente" disabled={current >= total} onClick={() => goTo(current + 1)}>
-          <ChevronRight size={14} aria-hidden="true" />
-        </Button>
-      </Toolbar>
-      <div ref={scroller} className="scroll-thin max-h-[70vh] overflow-auto bg-app-bg [scrollbar-gutter:stable]">
+    <div className={fill ? "flex h-full min-h-0 flex-col" : "overflow-hidden rounded-md border border-app-line"}>
+      {!fill && (
+        <Toolbar label="Página y zoom" zoom={zoom} page={current - 1} pageCount={total} onZoom={setZoom} onGoto={(i) => goTo(i + 1)}>
+          <Button size="sm" aria-label="Página anterior" disabled={current <= 1} onClick={() => goTo(current - 1)}>
+            <ChevronLeft size={14} aria-hidden="true" />
+          </Button>
+          <Button size="sm" aria-label="Página siguiente" disabled={current >= total} onClick={() => goTo(current + 1)}>
+            <ChevronRight size={14} aria-hidden="true" />
+          </Button>
+        </Toolbar>
+      )}
+      <div
+        ref={scroller}
+        className={`scroll-thin overflow-auto bg-app-bg [scrollbar-gutter:stable] ${fill ? "min-h-0 flex-1 p-4" : "max-h-[70vh]"}`}
+      >
         <div
           ref={surface}
           role="group"
@@ -259,7 +306,8 @@ export function PageEditor({
           className={`relative mx-auto touch-none select-none overflow-clip ${tool === "select" ? "" : "cursor-crosshair"} ${FOCUS_RING}`}
           style={{ width, height: size[1] * scale }}
         >
-          {!src && (
+          {source === null && <div data-blank="" className="absolute inset-0" style={{ background: PAPER }} />}
+          {!src && source !== null && (
             <p role="status" className="p-4 text-sm text-app-muted">
               Cargando la página…
             </p>
@@ -272,8 +320,13 @@ export function PageEditor({
           {src && broken !== src && (
             <img src={src} alt="" draggable={false} onError={() => setBroken(src)} className="pointer-events-none block h-full w-full" />
           )}
-          {text?.status === "ready" && text.text.lines.length > 0 && (
+          {source !== null && text?.status === "ready" && text.text.lines.length > 0 && (
             <TextLayer text={text.text} scale={scale} selectable={tool === "select"} />
+          )}
+          {overlay && (
+            <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+              {overlay(scale, size)}
+            </div>
           )}
           <ElementLayer
             items={shown}
@@ -288,6 +341,7 @@ export function PageEditor({
             onActivate={onActivate}
             onDragStart={startItemDrag}
           />
+          {above?.(scale, size)}
           {draft && draft.length > 0 && (
             <svg
               aria-hidden="true"

@@ -1,0 +1,34 @@
+   Compiling seraphin-pdf-app v1.0.0 (C:\Users\Kjsvb\OneDrive\Documentos\personal_projects\seraphin\app\src-tauri)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 37.28s
+     Running tests\capabilities.rs (target\debug\build\seraphin-pdf-app/dfdc99dac05e220a\out\capabilities-dfdc99dac05e220a.exe)
+
+running 1 test
+test refresh_reprobes_engines_and_recomputes_sources ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\signature_commands.rs (target\debug\build\seraphin-pdf-app/a40a2284858d429c\out\signature_commands-a40a2284858d429c.exe)
+
+running 7 tests
+test a_photo_is_validated_and_never_echoed ... ok
+test a_photo_becomes_a_transparent_png_cut_to_the_stroke ... ok
+test save_signature_rejects_non_png_and_oversize ... ok
+test save_signature_writes_only_in_its_own_new_folder ... ok
+test signature_prefix_is_swept_at_startup ... ok
+test old_signatures_are_dropped ... ok
+test signatures_of_live_jobs_are_not_dropped ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.45s
+
+     Running tests\thumbnail.rs (target\debug\build\seraphin-pdf-app/13b0eef22492a8d6\out\thumbnail-13b0eef22492a8d6.exe)
+
+running 6 tests
+test disallowed_extension_is_unsupported ... ok
+test corrupt_image_is_an_error_not_a_panic ... ok
+test heic_is_unsupported_for_previews ... ok
+test exif_orientation_is_applied ... ok
+test valid_image_gives_png_data_url_within_max_px ... ok
+test max_px_is_clamped ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.64s
+

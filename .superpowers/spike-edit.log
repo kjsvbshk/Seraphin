@@ -1,0 +1,12 @@
+   Compiling sp-pdf v1.0.0 (C:\Users\Kjsvb\OneDrive\Documentos\personal_projects\seraphin\crates\sp-pdf)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.80s
+     Running tests\edit.rs (target\debug\build\sp-pdf/e1f9a83dcafaaddd\out\edit-e1f9a83dcafaaddd.exe)
+
+running 1 test
+edge.pdf: 5 objetos quitados, 0/484704 píxeles distintos, texto que queda: 0 caracteres
+externo-2b.pdf: 2 objetos quitados, 0/500395 píxeles distintos, texto que queda: 0 caracteres
+externo-2u.pdf: 2 objetos quitados, 0/500395 píxeles distintos, texto que queda: 0 caracteres
+test real_documents_look_the_same_without_their_text ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.37s
+

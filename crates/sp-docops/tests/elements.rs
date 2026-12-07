@@ -13,7 +13,7 @@ use image::{Rgb as Pixel, Rgba, RgbaImage};
 use lopdf::{Document, Object, Stream, dictionary};
 use pdfium_render::prelude::Pdfium;
 use sp_core::{CancelToken, ErrorCode, JobCtx, JobOutcome, OutputTarget, SpResult};
-use sp_docops::{Box2, DocOp, Element, Placed, Request, Rgb, run};
+use sp_docops::{Align, Box2, DocOp, Element, Family, Placed, Request, Rgb, TextStyle, run};
 use sp_organize::Qpdf;
 
 const SCALE: f32 = 4.0;
@@ -151,6 +151,7 @@ fn text(area: Box2, text: &str, size: f32) -> Element {
         text: text.to_owned(),
         size,
         color: BLACK,
+        style: TextStyle::default(),
     }
 }
 
@@ -604,6 +605,93 @@ fn multiline_text() {
     assert!((third[3] - (118.6 + 48.0)).abs() <= TOLERANCE, "{third:?}");
     assert!((third[2] - third[0] - 25.9).abs() <= 2.0, "{third:?}");
     assert!(band(3.0).is_some());
+}
+
+/// La letra elegida llega al PDF: cada línea mide lo que mide su fuente, la alineación a la
+/// derecha deja las líneas cortas pegadas al final de la más larga y el subrayado se pinta.
+#[test]
+fn styled_text_lands_with_its_font() {
+    let q = qpdf_or_skip!();
+    let dir = dir();
+    let input = build(dir.path(), &[PLAIN]);
+    let styled = |y: f32, text: &str, style: TextStyle| Element::Text {
+        at: at(100.0, y, 200.0, 60.0),
+        text: text.to_owned(),
+        size: 20.0,
+        color: BLACK,
+        style,
+    };
+    let mono = TextStyle {
+        family: Family::Mono,
+        ..TextStyle::default()
+    };
+    let serif_right = TextStyle {
+        family: Family::Serif,
+        bold: true,
+        italic: true,
+        align: Align::Right,
+        ..TextStyle::default()
+    };
+    let underlined = TextStyle {
+        underline: true,
+        ..TextStyle::default()
+    };
+    let items = vec![
+        on(1, styled(100.0, "HHHH", mono)),
+        on(
+            1,
+            styled(
+                160.0,
+                "HHHHHH
+HH",
+                serif_right,
+            ),
+        ),
+        on(1, styled(260.0, "HH", underlined)),
+    ];
+    let outcome = edit(&q, items, &input, &[]).unwrap();
+
+    let out = output(&outcome);
+    assert!(read(out, None).text[0].contains("HHHHHH"));
+    let (before, after) = (Shot::new(&input, 0), Shot::new(out, 0));
+    let pixels = changed_pixels(&before, &after);
+    let band = |top: f32, bottom: f32| {
+        let inside: Vec<_> = pixels
+            .iter()
+            .copied()
+            .filter(|&(_, y)| y > top && y < bottom)
+            .collect();
+        bounds(&inside).unwrap()
+    };
+    // Courier: cuatro letras de 0,6 · 20 (la última sin su blanco de la derecha).
+    let fixed = band(100.0, 120.0);
+    assert!((fixed[0] - 100.0).abs() <= 2.0, "{fixed:?}");
+    assert!((fixed[2] - fixed[0] - 46.0).abs() <= 4.0, "{fixed:?}");
+    // Times negrita cursiva, a la derecha: la línea corta acaba donde la larga.
+    let (long, short) = (band(160.0, 180.0), band(184.0, 204.0));
+    assert!((long[0] - 100.0).abs() <= 3.0, "{long:?}");
+    assert!((short[2] - long[2]).abs() <= 2.0, "{long:?} {short:?}");
+    assert!(short[0] - long[0] > 40.0, "{long:?} {short:?}");
+    // Subrayado: una raya bajo la línea base (260 + 18,6), del ancho de «HH» en Helvetica.
+    let rule = band(279.5, 282.0);
+    assert!((rule[2] - rule[0] - 28.9).abs() <= 2.0, "{rule:?}");
+
+    let fonts: Vec<String> = Document::load(out)
+        .unwrap()
+        .objects
+        .values()
+        .filter_map(|o| o.as_dict().ok())
+        .filter(|d| {
+            d.get(b"Type")
+                .and_then(Object::as_name)
+                .is_ok_and(|n| n == b"Font")
+        })
+        .filter_map(|d| d.get(b"BaseFont").and_then(Object::as_name).ok())
+        .map(|n| String::from_utf8_lossy(n).into_owned())
+        .collect();
+    for wanted in ["Courier", "Times-BoldItalic", "Helvetica"] {
+        assert!(fonts.iter().any(|f| f == wanted), "{wanted} en {fonts:?}");
+    }
 }
 
 #[test]

@@ -70,7 +70,20 @@ export interface Box2 {
 
 /** Lo que se pone sobre una página (espejo de `sp_docops::Element`). Colores `#rrggbb`. */
 export type PageElement =
-  | { type: "text"; at: Box2; text: string; size: number; color: string }
+  | {
+      type: "text";
+      at: Box2;
+      text: string;
+      size: number;
+      color: string;
+      /** La letra; sin nada, Helvetica normal a la izquierda. */
+      family?: "sans" | "serif" | "mono";
+      bold?: boolean;
+      italic?: boolean;
+      underline?: boolean;
+      /** Respecto a la línea más larga, que empieza en `at.x`. */
+      align?: "left" | "center" | "right";
+    }
   /** `source`: índice entre las imágenes de la tarea (las entradas que siguen al PDF). */
   | { type: "image"; at: Box2; source: number }
   | { type: "rect" | "ellipse"; at: Box2; stroke: string | null; fill: string | null; width: number }
@@ -108,7 +121,9 @@ export interface FormField {
 
 /** Una anotación nueva (espejo de `sp_docops::Mark`), en puntos del visor; colores `#rrggbb`. */
 export type AnnotationMark =
-  | { type: "highlight" | "underline" | "strikeout"; rects: Box2[]; color: string }
+  | { type: "highlight" | "underline" | "strikeout" | "squiggly"; rects: Box2[]; color: string }
+  /** Marca de redacción: tapa, pero no elimina nada hasta que se aplica. */
+  | { type: "redact"; rects: Box2[] }
   | { type: "square" | "circle"; at: Box2; color: string; width: number }
   | { type: "line" | "arrow"; from: [number, number]; to: [number, number]; color: string; width: number }
   | { type: "ink"; points: [number, number][]; color: string; width: number }
@@ -124,7 +139,7 @@ export interface AnnotationRef {
 
 /** Una anotación que se puede quitar (espejo de `sp_docops::Existing`). */
 export interface ExistingAnnotation extends AnnotationRef {
-  kind: "highlight" | "underline" | "strikeout" | "square" | "circle" | "line" | "ink" | "note";
+  kind: "highlight" | "underline" | "strikeout" | "squiggly" | "redact" | "square" | "circle" | "line" | "ink" | "note";
   /** Dónde se ve, en puntos del visor. */
   at: Box2;
   /** El principio de su comentario (nunca el autor). */
@@ -145,6 +160,60 @@ export interface SelectableWord {
   y: number;
   w: number;
   h: number;
+}
+
+/** Un párrafo que se puede editar (espejo de `sp_reflow::EditableBlock`), en puntos del visor. */
+export interface EditableBlock {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  /** Sus líneas, unidas por un espacio. */
+  text: string;
+  size: number;
+  /** La familia estándar más parecida a su fuente. */
+  family: "sans" | "serif" | "mono";
+  bold: boolean;
+  italic: boolean;
+  /** `#rrggbb`. */
+  color: string;
+  align: "left" | "center" | "right" | "justify";
+  /** Paso entre líneas base. */
+  line_height: number;
+  /** De `y` a la primera línea base. */
+  baseline: number;
+  /** Letras (sin espacios) que tiene en la página: Rust comprueba que en su caja siguen esas. */
+  glyphs: number;
+  /** Mezcla tamaños, negrita, cursiva o colores: reescrito, sale con una sola letra. */
+  mixed: boolean;
+}
+
+/** Los párrafos editables de una página (espejo de `sp_reflow::EditableText`). */
+export interface EditableText {
+  blocks: EditableBlock[];
+  truncated: boolean;
+  /** El texto va girado: no se ofrece ninguno. */
+  rotated: boolean;
+}
+
+/** Un párrafo que cambiar (espejo de `sp_docops::TextEdit`): lo que cae en `at` se quita de la copia. */
+export interface TextEditSpec {
+  /** Desde 1. */
+  page: number;
+  at: Box2;
+  /** Vacío: el párrafo solo se quita. */
+  text: string;
+  /** Las letras del párrafo original (`EditableBlock.glyphs`). */
+  glyphs: number;
+  size: number;
+  color: string;
+  family: "sans" | "serif" | "mono";
+  bold: boolean;
+  italic: boolean;
+  align: "left" | "center" | "right";
+  justify: boolean;
+  line_height: number;
+  baseline: number;
 }
 
 /** El texto seleccionable de una página (espejo de `sp_reflow::SelectableText`). */
@@ -171,10 +240,19 @@ export type DocOperation =
     }
   | { op: "compress"; level: CompressLevel }
   | { op: "edit" | "sign"; items: PlacedElement[] }
+  /**
+   * Varias cosas en una copia (espejo de `sp_docops::Compose`): las páginas de la copia y,
+   * después, los pasos. `images` de cada paso son índices entre las imágenes de la tarea.
+   */
+  | { op: "compose"; pages?: ItemSpec[]; steps: ComposeStep[] }
+  /** Editar el texto que ya trae el PDF: cada párrafo se quita de la copia y se escribe el nuevo. */
+  | { op: "edit_text"; edits: TextEditSpec[] }
   /** Zona en puntos del visor de la página `reference` (desde 1); cada página elegida se recorta por la misma fracción. */
   | { op: "crop"; area: Box2; pages?: string | null; reference?: number }
   /** Sin `keep_text`, cada página de la copia es solo su imagen. */
   | { op: "redact"; areas: RedactArea[]; keep_text: boolean }
+  /** Como `redact`, con las marcas de redacción que el PDF ya trae más las de `areas`. */
+  | { op: "apply_redactions"; areas: RedactArea[]; keep_text: boolean }
   /** Solo los campos que cambian, por su id y con la forma de `FormField.value`. */
   | { op: "fill_form"; values: Record<string, string[]>; flatten: boolean }
   | { op: "annotate"; add: { page: number; mark: AnnotationMark }[]; remove: AnnotationRef[] }
@@ -281,3 +359,9 @@ export type JobEvent =
 export type SignatureBox =
   | { type: "image"; at: Box2; source: 0 }
   | { type: "rect"; at: Box2; stroke: string | null; fill: string | null; width: number };
+
+/** Un paso de `compose`: una operación de las que se pueden encadenar, con sus imágenes. */
+export type ComposeStep = (
+  | { op: "edit"; items: PlacedElement[] }
+  | Extract<DocOperation, { op: "edit_text" | "watermark" | "page_numbers" | "annotate" | "apply_redactions" }>
+) & { images?: number[] };

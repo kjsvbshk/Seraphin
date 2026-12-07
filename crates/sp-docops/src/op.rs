@@ -6,6 +6,8 @@ use std::fmt;
 use serde::Deserialize;
 
 use crate::annotate::{Annotation, AnnotationRef};
+use crate::compose::Compose;
+use crate::edittext::TextEdit;
 use crate::elements::{Box2, Placed};
 use crate::redact::RedactArea;
 
@@ -48,6 +50,14 @@ pub enum DocOp {
         #[serde(default)]
         keep_text: bool,
     },
+    /// Aplicar la redacción: como [`Redact`](Self::Redact), con las zonas de las marcas de
+    /// redacción (`/Redact`) que el PDF ya trae más las de `areas`.
+    ApplyRedactions {
+        #[serde(default)]
+        areas: Vec<RedactArea>,
+        #[serde(default)]
+        keep_text: bool,
+    },
     /// Rellenar el formulario: cambia solo los campos de `values` (por su id, ver
     /// [`list_fields`](crate::list_fields)); con `flatten`, además los funde con la página.
     FillForm {
@@ -80,6 +90,12 @@ pub enum DocOp {
         #[serde(default)]
         location: Option<String>,
     },
+    /// Editar el texto que ya trae el PDF: cada párrafo de `edits` se quita de la copia (no queda
+    /// tapado) y en su caja se escribe el nuevo. Ver [`TextEdit`].
+    EditText { edits: Vec<TextEdit> },
+    /// Varias cosas en una sola copia: las páginas y, después, pasos de editar texto, Editar,
+    /// marca de agua, números y anotaciones. Ver [`Compose`].
+    Compose(Compose),
 }
 
 /// A mano: nunca imprime contraseñas.
@@ -95,6 +111,7 @@ impl fmt::Debug for DocOp {
             // Sin el contenido: lo que se escribe y se dibuja es del usuario.
             Self::Edit { items } => write!(f, "Edit {{ items: {} }}", items.len()),
             Self::Sign { items } => write!(f, "Sign {{ items: {} }}", items.len()),
+            Self::EditText { edits } => write!(f, "EditText {{ edits: {} }}", edits.len()),
             Self::Crop {
                 area,
                 pages,
@@ -108,6 +125,11 @@ impl fmt::Debug for DocOp {
             Self::Redact { areas, keep_text } => write!(
                 f,
                 "Redact {{ areas: {}, keep_text: {keep_text} }}",
+                areas.len()
+            ),
+            Self::ApplyRedactions { areas, keep_text } => write!(
+                f,
+                "ApplyRedactions {{ areas: {}, keep_text: {keep_text} }}",
                 areas.len()
             ),
             // Sin nombres ni valores: son contenido del usuario.
@@ -136,6 +158,8 @@ impl fmt::Debug for DocOp {
                 reason.is_some(),
                 location.is_some()
             ),
+            // Cada paso se imprime como él solo.
+            Self::Compose(plan) => f.debug_tuple("Compose").field(plan).finish(),
         }
     }
 }

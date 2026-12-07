@@ -1,0 +1,12 @@
+   Compiling sp-core v1.0.0 (C:\Users\Kjsvb\OneDrive\Documentos\personal_projects\seraphin\crates\sp-core)
+   Compiling sp-pdf v1.0.0 (C:\Users\Kjsvb\OneDrive\Documentos\personal_projects\seraphin\crates\sp-pdf)
+   Compiling sp-reflow v1.0.0 (C:\Users\Kjsvb\OneDrive\Documentos\personal_projects\seraphin\crates\sp-reflow)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 13.39s
+     Running tests\editable.rs (target\debug\build\sp-reflow/ea2e7251a6103464\out\editable-ea2e7251a6103464.exe)
+
+running 2 tests
+test what_cannot_be_read_or_is_turned_is_not_offered ... ok
+test a_paragraph_comes_with_its_text_box_and_letter ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

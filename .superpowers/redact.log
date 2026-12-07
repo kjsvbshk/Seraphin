@@ -1,0 +1,10 @@
+   Compiling sp-docops v1.0.0 (C:\Users\Kjsvb\OneDrive\Documentos\personal_projects\seraphin\crates\sp-docops)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 16.98s
+     Running tests\redact.rs (target\debug\build\sp-docops/d8fcbbdd3ac8e65f\out\redact-d8fcbbdd3ac8e65f.exe)
+
+running 2 tests
+test zones_given_now_are_applied_with_the_marks ... ok
+test applying_the_redaction_removes_what_the_marks_of_the_pdf_cover ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 32 filtered out; finished in 2.89s
+

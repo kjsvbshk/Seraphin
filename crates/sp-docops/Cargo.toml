@@ -34,4 +34,6 @@ sp-examples = { path = "../sp-examples" }
 # Ya en el árbol: carpetas temporales y releer las salidas con PDFium.
 tempfile = "3"
 sp-pdf = { path = "../sp-pdf", features = ["test-util"] }
+# Crate interno: los párrafos que ofrece la interfaz, para editar documentos reales en las pruebas.
+sp-reflow = { path = "../sp-reflow" }
 pdfium-render = { version = "0.9", default-features = false, features = ["pdfium_8125", "image_025", "thread_safe"] }

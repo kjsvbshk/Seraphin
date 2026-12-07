@@ -254,9 +254,12 @@ export function GeometryFields({
   resizable,
   keepRatio,
   anchorOnly = false,
+  columns = 4,
   onChange,
 }: {
   anchorOnly?: boolean;
+  /** Cajas por fila (2 en un panel estrecho). */
+  columns?: 2 | 4;
   geometry: Geometry;
   page: PageSize;
   resizable: boolean;
@@ -266,7 +269,7 @@ export function GeometryFields({
   const box = bounds(geometry);
   const max = Math.ceil(Math.max(...page));
   return (
-    <div className="grid grid-cols-4 gap-2">
+    <div className={`grid gap-2 ${columns === 2 ? "grid-cols-2" : "grid-cols-4"}`}>
       <NumberField label="Posición X" value={box.x} min={0} max={max} onChange={(x) => onChange(moveBy(geometry, x - box.x, 0, page, anchorOnly))} />
       <NumberField label="Posición Y" value={box.y} min={0} max={max} onChange={(y) => onChange(moveBy(geometry, 0, y - box.y, page, anchorOnly))} />
       {resizable && !("from" in geometry) && (

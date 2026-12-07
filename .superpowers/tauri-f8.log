@@ -1,0 +1,59 @@
+   Compiling seraphin-pdf-app v1.0.0 (C:\Users\Kjsvb\OneDrive\Documentos\personal_projects\seraphin\app\src-tauri)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 30.10s
+     Running tests\capabilities.rs (target\debug\build\seraphin-pdf-app/dfdc99dac05e220a\out\capabilities-dfdc99dac05e220a.exe)
+
+running 1 test
+test refresh_reprobes_engines_and_recomputes_sources ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\config.rs (target\debug\build\seraphin-pdf-app/625b34681cb1c8bd\out\config-625b34681cb1c8bd.exe)
+
+running 13 tests
+test bundle_ships_libreoffice_where_locate_soffice_looks ... ok
+test bundle_ships_pdfium_and_licenses_as_resources ... ok
+test bundle_ships_qpdf_and_its_licenses ... ok
+test bundle_ships_tesseract_and_its_licenses ... ok
+test csp_checker_rejects_bare_hosts_and_remote_schemes ... ok
+test capabilities_have_no_global_fs_shell_http_process ... ok
+test csp_has_no_remote_origins ... ok
+test installer_is_nsis_per_user_and_registers_pdf ... ok
+test main_capability_grants_exactly_own_commands_plus_events ... ok
+test main_window_browser_args_keep_the_webview_offline ... ok
+test print_window_browser_args_keep_the_webview_offline ... ok
+test print_windows_are_in_no_capability ... ok
+test macos_config_only_changes_the_bundle ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests\docops_commands.rs (target\debug\build\seraphin-pdf-app/936c75f12629fd09\out\docops_commands-936c75f12629fd09.exe)
+
+running 25 tests
+test a_signature_that_is_gone_says_to_make_it_again ... ok
+test annotation_text_is_never_echoed_nor_shown ... ok
+test accepts_every_operation_with_its_inputs ... ok
+test bad_op_rejected_before_enqueue ... ok
+test certificate_password_is_never_echoed_nor_shown ... ok
+test convert_and_organize_still_route ... ok
+test compose_takes_the_pdf_and_the_images_of_its_steps ... ok
+test digital_sign_takes_the_pdf_the_certificate_and_maybe_its_image ... ok
+test edit_and_sign_accept_the_pdf_and_its_images ... ok
+test edit_text_and_apply_redactions_take_only_the_pdf ... ok
+test form_values_are_never_echoed_nor_shown ... ok
+test job_spec_debug_hides_passwords ... ok
+test listing_annotations_and_text_validates_the_path_without_echoing_it ... ok
+test digital_sign_job_signs_and_says_who_signed ... ok
+test missing_qpdf_engine_unavailable ... ok
+test only_images_are_held_while_the_job_runs ... ok
+test listing_fields_validates_the_path_without_echoing_it ... ok
+test reading_another_pdf_cancels_the_queries_of_the_previous_one ... ok
+test rejects_network_path ... ok
+test rejects_non_image_watermark ... ok
+test rejects_non_pdf_document ... ok
+test rejects_wrong_input_count ... ok
+test routes_docops ... ok
+test wrong_typed_passwords_are_never_echoed ... ok
+test protect_job_ends_with_one_output_and_errors_hide_the_password ... ok
+
+test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.94s
+

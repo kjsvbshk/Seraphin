@@ -240,6 +240,87 @@ fn edit_and_sign_accept_the_pdf_and_its_images() {
 }
 
 #[test]
+fn edit_text_and_apply_redactions_take_only_the_pdf() {
+    let dir = tempfile::tempdir().unwrap();
+    let pdf = dir.path().join("a.pdf");
+    tiny_pdf(&pdf);
+    let edit = json!({"page": 1, "at": {"x": 10, "y": 10, "w": 200, "h": 30},
+        "text": "nuevo", "glyphs": 5, "size": 12, "color": "#000000",
+        "family": "serif", "bold": true, "align": "center", "justify": false,
+        "line_height": 14.4, "baseline": 9.6});
+    for op in [
+        json!({"op": "edit_text", "edits": [edit.clone()]}),
+        json!({"op": "apply_redactions", "areas": [], "keep_text": true}),
+        json!({"op": "compose", "steps": [
+            {"op": "edit_text", "edits": [edit.clone()]},
+            {"op": "apply_redactions", "areas": [{"page": 1, "at": {"x": 1, "y": 1, "w": 5, "h": 5}}], "keep_text": true}
+        ]}),
+    ] {
+        let ok = validate_spec(spec(vec![pdf.clone()], op.clone()), &[]).unwrap();
+        assert_eq!(ok.inputs.len(), 1);
+        // Ninguna lleva imágenes sueltas.
+        if op["op"] != "compose" {
+            assert_eq!(
+                code(validate_spec(spec(vec![pdf.clone(), pdf.clone()], op), &[])),
+                ErrorCode::Unsupported
+            );
+        }
+    }
+    // Un párrafo sin caja no llega a la cola.
+    let bad = json!({"op": "edit_text", "edits": [{"page": 1, "text": "x"}]});
+    assert_eq!(
+        code(validate_spec(spec(vec![pdf], bad), &[])),
+        ErrorCode::Unsupported
+    );
+}
+
+#[test]
+fn compose_takes_the_pdf_and_the_images_of_its_steps() {
+    let dir = tempfile::tempdir().unwrap();
+    let pdf = dir.path().join("a.pdf");
+    tiny_pdf(&pdf);
+    let png = dir.path().join("m.png");
+    fs::write(&png, b"x").unwrap();
+    let compose = || {
+        json!({"op": "compose",
+        "pages": [{"source": 1, "page": 1}, {"blank": [595.0, 842.0]}],
+        "steps": [
+            {"op": "edit", "images": [0], "items": [{"page": 1, "element":
+                {"type": "image", "at": {"x": 10, "y": 10, "w": 50, "h": 20}, "source": 0}}]},
+            {"op": "page_numbers", "position": "bottom_center", "margin": "medium", "format": "of_total"},
+        ]})
+    };
+    for images in [0, 1, 50] {
+        let mut inputs = vec![pdf.clone()];
+        inputs.extend(std::iter::repeat_n(png.clone(), images));
+        let ok = validate_spec(spec(inputs, compose()), &[]).unwrap();
+        assert_eq!(ok.inputs.len(), images + 1);
+    }
+    let mut inputs = vec![pdf.clone()];
+    inputs.extend(std::iter::repeat_n(png.clone(), 51));
+    assert_eq!(
+        code(validate_spec(spec(inputs, compose()), &[])),
+        ErrorCode::Unsupported
+    );
+    // Las imágenes se validan como las de editar.
+    let other = dir.path().join("m.gif");
+    fs::write(&other, b"x").unwrap();
+    assert_eq!(
+        code(validate_spec(
+            spec(vec![pdf.clone(), other], compose()),
+            &[]
+        )),
+        ErrorCode::Unsupported
+    );
+    // Un paso que no existe no llega a la cola.
+    let bad = json!({"op": "compose", "steps": [{"op": "no_existe"}]});
+    assert_eq!(
+        code(validate_spec(spec(vec![pdf], bad), &[])),
+        ErrorCode::Unsupported
+    );
+}
+
+#[test]
 fn a_signature_that_is_gone_says_to_make_it_again() {
     let dir = tempfile::tempdir().unwrap();
     let pdf = dir.path().join("a.pdf");

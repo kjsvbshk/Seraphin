@@ -924,6 +924,93 @@ fn notes_of_other_pages_stay_visible_without_their_text() {
 }
 
 #[test]
+fn applying_the_redaction_removes_what_the_marks_of_the_pdf_cover() {
+    let qpdf = qpdf_or_skip!();
+    let dir = tempfile::tempdir().unwrap();
+    let mut two = Two::new();
+    let first = two.page(SECRET_LINE, &[]);
+    let second = two.page("BT /F1 12 Tf 20 250 Td (segunda) Tj ET", &[]);
+    let input = two.save(dir.path(), &[first, second], Dictionary::new());
+    // Sin marcas no hay nada que aplicar.
+    let apply = DocOp::ApplyRedactions {
+        areas: vec![],
+        keep_text: true,
+    };
+    let refused = exec(&qpdf, &apply, &input, None).unwrap_err();
+    assert_eq!(refused.code, ErrorCode::Unsupported);
+    assert!(
+        format!("{refused:?}").contains("no tiene marcas de redacción"),
+        "{refused:?}"
+    );
+
+    // Se marca (el texto sigue ahí) y se guarda para aplicarla otro día.
+    let mark = DocOp::Annotate {
+        add: vec![sp_docops::Annotation {
+            page: 1,
+            mark: sp_docops::Mark::Redact {
+                rects: vec![line_area().at],
+            },
+        }],
+        remove: vec![],
+    };
+    let marked = exec(&qpdf, &mark, &input, None).unwrap();
+    let marked = output(&marked);
+    assert_eq!(
+        present(&qpdf, marked, None, &["CLAVESECRETA"]),
+        ["CLAVESECRETA"]
+    );
+
+    let done = exec(&qpdf, &apply, marked, None).unwrap();
+
+    let out = output(&done);
+    assert_eq!(
+        present(&qpdf, out, None, &["CLAVESECRETA"]),
+        Vec::<&str>::new()
+    );
+    // La otra página conserva su texto y la zona se ve negra.
+    assert!(read(out, None).text[1].contains("segunda"));
+    assert!(notice(&done, "página 1").is_some(), "{:?}", done.notices);
+}
+
+#[test]
+fn zones_given_now_are_applied_with_the_marks() {
+    let qpdf = qpdf_or_skip!();
+    let dir = tempfile::tempdir().unwrap();
+    let mut two = Two::new();
+    let first = two.page(SECRET_LINE, &[]);
+    let input = two.save(dir.path(), &[first], Dictionary::new());
+    let apply = DocOp::ApplyRedactions {
+        areas: vec![line_area()],
+        keep_text: false,
+    };
+    let done = exec(&qpdf, &apply, &input, None).unwrap();
+    assert_eq!(name(output(&done)), "dos-redactado.pdf");
+    assert_eq!(
+        present(&qpdf, output(&done), None, &["CLAVESECRETA"]),
+        Vec::<&str>::new()
+    );
+}
+
+#[test]
+fn a_hairline_zone_does_not_stop_the_redaction() {
+    let qpdf = qpdf_or_skip!();
+    let dir = tempfile::tempdir().unwrap();
+    let mut two = Two::new();
+    let first = two.page(SECRET_LINE, &[]);
+    let input = two.save(dir.path(), &[first], Dictionary::new());
+    // Un signo suelto en cuerpo pequeño da un recuadro de menos de un punto.
+    let apply = DocOp::ApplyRedactions {
+        areas: vec![line_area(), area(1, 150.0, 150.0, 0.4, 0.4)],
+        keep_text: true,
+    };
+    let done = exec(&qpdf, &apply, &input, None).unwrap();
+    assert_eq!(
+        present(&qpdf, output(&done), None, &["CLAVESECRETA"]),
+        Vec::<&str>::new()
+    );
+}
+
+#[test]
 fn keeps_the_encryption() {
     let qpdf = qpdf_or_skip!();
     let dir = tempfile::tempdir().unwrap();

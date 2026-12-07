@@ -1,0 +1,33 @@
+   Compiling sp-docops v1.0.0 (C:\Users\Kjsvb\OneDrive\Documentos\personal_projects\seraphin\crates\sp-docops)
+   Compiling seraphin-pdf-app v1.0.0 (C:\Users\Kjsvb\OneDrive\Documentos\personal_projects\seraphin\app\src-tauri)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 17.46s
+     Running tests\docops_commands.rs (target\debug\build\seraphin-pdf-app/936c75f12629fd09\out\docops_commands-936c75f12629fd09.exe)
+
+running 24 tests
+test a_signature_that_is_gone_says_to_make_it_again ... ok
+test annotation_text_is_never_echoed_nor_shown ... ok
+test accepts_every_operation_with_its_inputs ... ok
+test bad_op_rejected_before_enqueue ... ok
+test certificate_password_is_never_echoed_nor_shown ... ok
+test convert_and_organize_still_route ... ok
+test compose_takes_the_pdf_and_the_images_of_its_steps ... ok
+test digital_sign_takes_the_pdf_the_certificate_and_maybe_its_image ... ok
+test edit_and_sign_accept_the_pdf_and_its_images ... ok
+test form_values_are_never_echoed_nor_shown ... ok
+test job_spec_debug_hides_passwords ... ok
+test listing_annotations_and_text_validates_the_path_without_echoing_it ... ok
+test digital_sign_job_signs_and_says_who_signed ... ok
+test missing_qpdf_engine_unavailable ... ok
+test only_images_are_held_while_the_job_runs ... ok
+test listing_fields_validates_the_path_without_echoing_it ... ok
+test reading_another_pdf_cancels_the_queries_of_the_previous_one ... ok
+test rejects_network_path ... ok
+test rejects_non_image_watermark ... ok
+test rejects_non_pdf_document ... ok
+test rejects_wrong_input_count ... ok
+test routes_docops ... ok
+test wrong_typed_passwords_are_never_echoed ... ok
+test protect_job_ends_with_one_output_and_errors_hide_the_password ... ok
+
+test result: ok. 24 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.99s
+

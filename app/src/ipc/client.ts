@@ -3,6 +3,7 @@ import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type {
   Capabilities,
   DocInfo,
+  EditableText,
   ErrorCode,
   ExistingAnnotation,
   FormField,
@@ -74,6 +75,11 @@ export function pageText(docId: string, page: number): Promise<SelectableText> {
   return call("page_text", { docId, page });
 }
 
+/** Los párrafos editables de la página `page` (desde 0) de un documento abierto. */
+export function pageBlocks(docId: string, page: number): Promise<EditableText> {
+  return call("page_blocks", { docId, page });
+}
+
 export function submitJob(spec: JobSpec): Promise<string> {
   return call("submit_job", { spec });
 }
@@ -101,6 +107,21 @@ export function imageThumbnail(path: string, maxPx: number): Promise<string> {
  */
 export function saveSignatureImage(pngBase64: string): Promise<string> {
   return call("save_signature_image", { pngBase64 });
+}
+
+/** La firma sacada de una foto: un PNG transparente como `data:` URL y sus medidas. */
+export interface CleanedPhoto {
+  data_url: string;
+  width: number;
+  height: number;
+}
+
+/**
+ * Deja solo el trazo de la foto de una firma (PNG o JPEG del disco). `sensitivity`, de 0 a 100:
+ * cuanto más, más trazos tenues se conservan. La foto no se modifica.
+ */
+export function cleanSignaturePhoto(path: string, sensitivity: number, ink: "original" | "black" | "blue"): Promise<CleanedPhoto> {
+  return call("clean_signature_photo", { path, sensitivity, ink });
 }
 
 /** Los campos del formulario de un PDF, con lo que tienen. Falla con `password` si está protegido. */

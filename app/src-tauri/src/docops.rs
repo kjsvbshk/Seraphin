@@ -115,7 +115,7 @@ fn signs_with_image(op: &DocOp) -> bool {
 pub fn inputs_needed(op: &DocOp) -> RangeInclusive<usize> {
     match op {
         DocOp::Watermark(mark) if matches!(mark.content, Content::Image { .. }) => 2..=2,
-        DocOp::Edit { .. } | DocOp::Sign { .. } => 1..=1 + MAX_IMAGES,
+        DocOp::Edit { .. } | DocOp::Sign { .. } | DocOp::Compose(_) => 1..=1 + MAX_IMAGES,
         DocOp::DigitalSign { .. } if signs_with_image(op) => 3..=3,
         DocOp::DigitalSign { .. } => 2..=2,
         _ => 1..=1,

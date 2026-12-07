@@ -150,3 +150,110 @@ fn signatures_of_live_jobs_are_not_dropped() {
 fn signature_prefix_is_swept_at_startup() {
     assert!(seraphin_pdf_app_lib::DOCUMENT_TEMP_PREFIXES.contains(&PREFIX));
 }
+
+// --- Firma desde una foto ------------------------------------------------------------------------
+
+/// Papel gris claro con un trazo oscuro en medio.
+fn photo(path: &Path, format: ImageFormat) {
+    let img = RgbaImage::from_fn(300, 200, |x, y| {
+        if (60..240).contains(&x) && (90..100).contains(&y) {
+            image::Rgba([20, 20, 60, 255])
+        } else {
+            image::Rgba([235, 232, 225, 255])
+        }
+    });
+    let img = DynamicImage::ImageRgba8(img);
+    if format == ImageFormat::Jpeg {
+        img.to_rgb8().save_with_format(path, format).unwrap();
+    } else {
+        img.save_with_format(path, format).unwrap();
+    }
+}
+
+fn decoded(data_url: &str) -> RgbaImage {
+    let b64 = data_url.strip_prefix("data:image/png;base64,").unwrap();
+    image::load_from_memory_with_format(&STANDARD.decode(b64).unwrap(), ImageFormat::Png)
+        .unwrap()
+        .to_rgba8()
+}
+
+#[test]
+fn a_photo_becomes_a_transparent_png_cut_to_the_stroke() {
+    use seraphin_pdf_app_lib::signature::clean_photo;
+    let dir = tempfile::tempdir().unwrap();
+    for (name, format) in [("f.png", ImageFormat::Png), ("f.jpg", ImageFormat::Jpeg)] {
+        let path = dir.path().join(name);
+        photo(&path, format);
+        let before = fs::read(&path).unwrap();
+
+        let cleaned = clean_photo(&path, 50, "black").unwrap();
+
+        let img = decoded(&cleaned.data_url);
+        assert_eq!((img.width(), img.height()), (cleaned.width, cleaned.height));
+        assert!(
+            (180..=200).contains(&img.width()),
+            "{name}: {}",
+            img.width()
+        );
+        assert!(
+            (10..=30).contains(&img.height()),
+            "{name}: {}",
+            img.height()
+        );
+        assert_eq!(img.get_pixel(0, 0).0[3], 0, "{name}");
+        let middle = img.get_pixel(img.width() / 2, img.height() / 2).0;
+        assert_eq!(middle[..3], [0, 0, 0], "{name}");
+        assert!(middle[3] > 200, "{name}");
+        // La foto no se toca y el resultado cabe como firma.
+        assert_eq!(fs::read(&path).unwrap(), before);
+        let kept = tempfile::tempdir().unwrap();
+        let store = SignatureStore::new(kept.path().to_path_buf());
+        let b64 = cleaned
+            .data_url
+            .strip_prefix("data:image/png;base64,")
+            .unwrap();
+        assert!(store.save(b64).is_ok());
+    }
+}
+
+#[test]
+fn a_photo_is_validated_and_never_echoed() {
+    use seraphin_pdf_app_lib::signature::clean_photo;
+    let dir = tempfile::tempdir().unwrap();
+    let code = |r: SpResult<_>| {
+        r.map(|_: seraphin_pdf_app_lib::signature::CleanedPhoto| ())
+            .unwrap_err()
+    };
+    // Otra cosa con extensión de imagen, otra extensión, una ruta de red y una que no existe.
+    let fake = dir.path().join("secreto.png");
+    fs::write(&fake, b"esto no es una imagen").unwrap();
+    let e = code(clean_photo(&fake, 50, "original"));
+    assert_eq!(e.code, ErrorCode::Unsupported);
+    assert!(!format!("{e:?}").contains("secreto"), "{e:?}");
+    let pdf = dir.path().join("a.pdf");
+    fs::write(&pdf, b"%PDF-1.4").unwrap();
+    assert_eq!(
+        code(clean_photo(&pdf, 50, "original")).code,
+        ErrorCode::Unsupported
+    );
+    assert!(clean_photo(Path::new(r"\servidor\x\f.png"), 50, "original").is_err());
+    assert!(clean_photo(&dir.path().join("no.png"), 50, "original").is_err());
+    // Tinta desconocida.
+    let ok = dir.path().join("f.png");
+    photo(&ok, ImageFormat::Png);
+    assert_eq!(
+        code(clean_photo(&ok, 50, "verde")).code,
+        ErrorCode::Unsupported
+    );
+    // Una foto sin firma lo dice.
+    let blank = dir.path().join("blanco.png");
+    DynamicImage::ImageRgba8(RgbaImage::from_pixel(
+        200,
+        100,
+        image::Rgba([240, 240, 240, 255]),
+    ))
+    .save(&blank)
+    .unwrap();
+    let e = code(clean_photo(&blank, 50, "original"));
+    assert!(format!("{e:?}").contains("No se ve ninguna firma"), "{e:?}");
+}

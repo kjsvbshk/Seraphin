@@ -1,0 +1,58 @@
+
+> seraphin-pdf-app@1.0.0 dev C:\Users\Kjsvb\OneDrive\Documentos\personal_projects\seraphin\app
+> vite
+
+[2m8:18:33 PM[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m Re-optimizing dependencies because vite config has changed
+
+  [32m[1mVITE[22m v8.4.0[39m  [2mready in [0m[1m438[22m[2m[0m ms[22m
+
+  [32m➜[39m  [1mLocal[22m:   [36mhttp://localhost:[1m1420[22m/[39m
+[2m8:18:43 PM[22m [33m[1m[vite][22m[39m [33m[2m(client)[22m[39m [2m[console.warn] [22m[locatorjs]: ok
+[2m8:18:44 PM[22m [31m[1m[vite][22m[39m [31m[2m(client)[22m[39m [31m[Unhandled error] [1mTypeError[22m: Cannot read properties of undefined (reading 'metadata')
+[39m > getCurrentWindow node_modules/.pnpm/@tauri-apps+api@2.12.5/node_modules/@tauri-apps/api/window.js:110:49
+ > getCurrentWebview node_modules/.pnpm/@tauri-apps+api@2.12.5/node_modules/@tauri-apps/api/webview.js:53:23
+ > onFileDrop src/ipc/native.ts:62:9
+    60 |  /** Arrastrar y soltar archivos del sistema sobre la ventana (rutas absolutas). */
+    61 |  export function onFileDrop(h: DragHandlers): Promise<UnlistenFn> {
+    62 |    return getCurrentWebview().onDragDropEvent((event) => {
+       |           ^
+    63 |      const p = event.payload;
+    64 |      if (p.type === "enter") h.onEnter();
+ > src/App.tsx:97:17
+ > Object.react_stack_bottom_frame node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:28656:19
+ > runWithFiberInDEV node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:1045:29
+ > commitHookEffectListMount node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:13748:28
+ > commitHookPassiveMountEffects node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:13835:10
+ > commitPassiveMountOnFiber node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:16906:12
+ > recursivelyTraversePassiveMountEffects node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:16851:12
+
+[2m8:18:44 PM[22m [33m[1m[vite][22m[39m [33m[2m(client)[22m[39m [2m[console.warn] [22mAn error occurred in the <App> component.
+
+Consider adding an error boundary to your tree to customize error handling behavior.
+Visit https://react.dev/link/error-boundaries to learn more about error boundaries.
+
+[2m8:18:44 PM[22m [31m[1m[vite][22m[39m [31m[2m(client)[22m[39m [31m[Unhandled error] [1mTypeError[22m: Cannot read properties of undefined (reading 'metadata')
+[39m > getCurrentWindow node_modules/.pnpm/@tauri-apps+api@2.12.5/node_modules/@tauri-apps/api/window.js:110:49
+ > getCurrentWebview node_modules/.pnpm/@tauri-apps+api@2.12.5/node_modules/@tauri-apps/api/webview.js:53:23
+ > onFileDrop src/ipc/native.ts:62:9
+    60 |  /** Arrastrar y soltar archivos del sistema sobre la ventana (rutas absolutas). */
+    61 |  export function onFileDrop(h: DragHandlers): Promise<UnlistenFn> {
+    62 |    return getCurrentWebview().onDragDropEvent((event) => {
+       |           ^
+    63 |      const p = event.payload;
+    64 |      if (p.type === "enter") h.onEnter();
+ > src/App.tsx:97:17
+ > Object.react_stack_bottom_frame node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:28656:19
+ > runWithFiberInDEV node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:1045:29
+ > commitHookEffectListMount node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:13748:28
+ > commitHookPassiveMountEffects node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:13835:10
+ > reconnectPassiveEffects node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:17297:10
+ > recursivelyTraverseReconnectPassiveEffects node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:17249:8
+
+[2m8:18:44 PM[22m [33m[1m[vite][22m[39m [33m[2m(client)[22m[39m [2m[console.warn] [22mAn error occurred in the <App> component.
+
+Consider adding an error boundary to your tree to customize error handling behavior.
+Visit https://react.dev/link/error-boundaries to learn more about error boundaries.
+
+[2m8:18:58 PM[22m [31m[1m[vite][22m[39m [31m[2m(client)[22m[39m [2m[console.error] [22mYou are calling ReactDOMClient.createRoot() on a container that has already been passed to createRoot() before. Instead, call root.render() on the existing root instead if you want to update it.
+ ELIFECYCLE  Command failed with exit code 1.

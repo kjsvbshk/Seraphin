@@ -115,3 +115,33 @@ describe("PageEditor: texto seleccionable", () => {
     expect(onSelect).toHaveBeenCalledWith(null);
   });
 });
+
+describe("PageEditor: a todo el hueco y elementos bloqueados", () => {
+  it("con `fill` no trae barra propia y el zoom lo manda quien lo usa", async () => {
+    const { surface, container } = mount("select", { fill: true, zoom: 2, onZoom: vi.fn() });
+    await word(container);
+    expect(screen.queryByRole("toolbar", { name: "Página y zoom" })).toBeNull();
+    // 300 pt al 200 %: 300 × 96/72 × 2.
+    expect(surface.style.width).toBe("800px");
+  });
+
+  it("sin `fill` sigue con su barra", () => {
+    mount("select");
+    expect(screen.getByRole("toolbar", { name: "Página y zoom" })).toBeInTheDocument();
+  });
+
+  it("un elemento bloqueado se elige, pero ni el ratón ni el teclado lo mueven o borran", async () => {
+    const { container, surface, onChange, onDelete, onSelect } = mount("select", { items: [{ ...ITEM, locked: true }], selectedId: null });
+    const item = container.querySelector<HTMLElement>('[data-item="el-1"]')!;
+    expect(item).toHaveAccessibleName(/^Rectángulo \(bloqueado\)/);
+    fireEvent.pointerDown(item, at(110, 110));
+    fireEvent.pointerMove(surface, at(150, 150));
+    fireEvent.pointerUp(surface, at(150, 150));
+    expect(onSelect).toHaveBeenCalledWith("el-1");
+    fireEvent.keyDown(item, { key: "ArrowRight" });
+    fireEvent.keyDown(item, { key: "Delete" });
+    expect(onChange).not.toHaveBeenCalled();
+    expect(onDelete).not.toHaveBeenCalled();
+    expect(item.querySelector("[data-handle]")).toBeNull();
+  });
+});

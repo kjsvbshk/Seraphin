@@ -44,7 +44,7 @@ function useImagePreview(path: string | null): string | null {
   return loaded && loaded.path === path ? loaded.url : null;
 }
 
-function Range({ label, value, min, max, onChange }: { label: string; value: number; min: number; max: number; onChange: (v: number) => void }) {
+export function Range({ label, value, min, max, onChange }: { label: string; value: number; min: number; max: number; onChange: (v: number) => void }) {
   const id = useId();
   return (
     <Labelled label={label} htmlFor={id}>

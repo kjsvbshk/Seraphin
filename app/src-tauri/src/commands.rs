@@ -6,7 +6,7 @@ use crate::pdf_actor::{DocInfo, PdfHandle};
 use serde_json::Value;
 use sp_convert::{Capabilities, EngineStatus, Format, Registry};
 use sp_core::{ErrorCode, JobId, JobQueue, JobSpec, OutputTarget, SpError, SpResult};
-use sp_reflow::SelectableText;
+use sp_reflow::{EditableText, SelectableText};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError, RwLock};
@@ -298,6 +298,20 @@ pub async fn page_text(
 ) -> Result<SelectableText, SpError> {
     let pdf = state.pdf.clone();
     tauri::async_runtime::spawn_blocking(move || pdf.page_text(&doc_id, page as usize))
+        .await
+        .map_err(join_err)?
+}
+
+/// Los párrafos editables de la página `page` (base 0) de un documento abierto: su caja, su texto
+/// y la letra con la que están escritos. No se registra: es contenido del documento.
+#[tauri::command]
+pub async fn page_blocks(
+    state: State<'_, AppState>,
+    doc_id: String,
+    page: u32,
+) -> Result<EditableText, SpError> {
+    let pdf = state.pdf.clone();
+    tauri::async_runtime::spawn_blocking(move || pdf.page_blocks(&doc_id, page as usize))
         .await
         .map_err(join_err)?
 }

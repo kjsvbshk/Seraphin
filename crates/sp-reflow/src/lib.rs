@@ -4,6 +4,7 @@
 //! entre palabras salen solo de la geometría de los glifos, nunca del flujo de texto del PDF.
 
 mod blocks;
+mod editable;
 mod geom;
 mod lines;
 mod order;
@@ -14,6 +15,7 @@ mod values;
 mod words;
 
 pub use blocks::{Align, Block, blocks};
+pub use editable::{EditableBlock, EditableText, MAX_EDITABLE_BLOCKS, editable_text};
 pub use lines::{Line, lines};
 pub use order::{ColumnLayout, reading_order};
 pub use selection::{MAX_SELECTABLE_WORDS, SelectableText, SelectableWord, selectable_text};

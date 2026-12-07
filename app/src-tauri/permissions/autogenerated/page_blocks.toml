@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-page-blocks"
+description = "Enables the page_blocks command without any pre-configured scope."
+commands.allow = ["page_blocks"]
+
+[[permission]]
+identifier = "deny-page-blocks"
+description = "Denies the page_blocks command without any pre-configured scope."
+commands.deny = ["page_blocks"]

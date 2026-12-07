@@ -12,7 +12,7 @@ import { DocActions, DocScreen, Labelled, PagesField, Preview, useDocTask, usePa
 const MAX_START = 999_999_999;
 
 /** Dónde queda el número sobre la vista, a escala. */
-function placement(position: NumberPosition, margin: NumberMargin, scale: number, [width]: PageSize): CSSProperties {
+export function placement(position: NumberPosition, margin: NumberMargin, scale: number, [width]: PageSize): CSSProperties {
   const gap = MARGIN_PT[margin] * scale;
   const [vertical, horizontal] = position.split("_");
   return {

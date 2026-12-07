@@ -78,7 +78,8 @@ export const TextLayer = memo(function TextLayer({ text, scale, selectable }: Te
               <span key={i}>
                 {i > 0 && " "}
                 <span
-                  data-word=""
+                  // Línea y puesto: para saber qué palabras quedan seleccionadas.
+                  data-word={`${n}:${i}`}
                   className="absolute origin-top-left"
                   style={{
                     left: word.x * scale,

@@ -20,10 +20,12 @@ import {
   importOcrLanguage,
   listAnnotations,
   ocrLanguages,
+  pageBlocks,
   pageText,
   pageTextRects,
   removeOcrLanguage,
   revealInFolder,
+  cleanSignaturePhoto,
   saveSignatureImage,
   setUnsavedChanges,
   closeDiscardingChanges,
@@ -140,6 +142,15 @@ describe("saveSignatureImage", () => {
   });
 });
 
+describe("cleanSignaturePhoto", () => {
+  it("manda la ruta y los ajustes, y devuelve la firma limpia", async () => {
+    const cleaned = { data_url: "data:image/png;base64,AAA", width: 10, height: 5 };
+    invoke.mockResolvedValue(cleaned);
+    await expect(cleanSignaturePhoto("C:/foto.jpg", 70, "blue")).resolves.toEqual(cleaned);
+    expect(invoke).toHaveBeenCalledWith("clean_signature_photo", { path: "C:/foto.jpg", sensitivity: 70, ink: "blue" });
+  });
+});
+
 describe("cerrar con cambios", () => {
   it("avisa a Rust, cierra descartando y escucha app://close-requested", async () => {
     invoke.mockResolvedValue(undefined);
@@ -251,6 +262,14 @@ describe("listAnnotations / pageTextRects", () => {
     expect(invoke).toHaveBeenCalledWith("list_annotations", { path: "C:/a.pdf", password: null });
     await pageTextRects("C:/a.pdf", 3, "clave");
     expect(invoke).toHaveBeenCalledWith("page_text_rects", { path: "C:/a.pdf", password: "clave", page: 3 });
+  });
+});
+
+describe("pageBlocks", () => {
+  it("invoca page_blocks con el documento y la página (base 0)", async () => {
+    invoke.mockResolvedValueOnce({ blocks: [], truncated: false, rotated: false });
+    await expect(pageBlocks("doc-1", 4)).resolves.toEqual({ blocks: [], truncated: false, rotated: false });
+    expect(invoke).toHaveBeenCalledWith("page_blocks", { docId: "doc-1", page: 4 });
   });
 });
 

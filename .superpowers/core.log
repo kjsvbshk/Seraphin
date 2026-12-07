@@ -1,0 +1,105 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.43s
+     Running unittests src\lib.rs (target\debug\build\sp-core/a1557201c7724923\out\sp_core-a1557201c7724923.exe)
+
+running 1 test
+test jobs::tests::slice_maps_progress_and_shares_cancellation ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\error_engine.rs (target\debug\build\sp-core/32f76deae23ab02f\out\error_engine-32f76deae23ab02f.exe)
+
+running 4 tests
+test messages_are_generic_about_the_file_kind ... ok
+test engine_is_omitted_when_none_and_serialized_when_set ... ok
+test no_text_found_has_its_own_code_and_message ... ok
+test user_detail_is_flagged_only_when_marked ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\jobs.rs (target\debug\build\sp-core/838d33848599be4c\out\jobs-838d33848599be4c.exe)
+
+running 23 tests
+test cancel_after_runner_returned_ok_reports_done_with_outputs ... ok
+test cancel_queued_job_never_runs ... ok
+test child_ctx_has_its_own_deadline_and_shares_cancellation ... ok
+test ctx_check_reports_cancel_before_timeout ... ok
+test debug_hides_passwords_and_typed_content ... ok
+test events_serialize_with_kind_tag_and_string_id ... ok
+test for_test_ctx_works_without_a_queue ... ok
+test cancel_running_job_emits_cancelled_not_failed ... ok
+test invalid_timeout_option_means_no_deadline_without_queue_default ... ok
+test job_timeout_option_overrides_the_queue_default ... ok
+test job_timeout_option_sets_the_per_job_deadline ... ok
+test job_timeout_fails_with_timeout_code_via_ctx_check ... ok
+test outcome_without_engines_deserializes_with_empty_list ... ok
+test panicking_runner_fails_with_engine_failed_and_queue_survives ... ok
+test progress_arrives_in_order_and_is_clamped ... ok
+test never_more_than_workers_run_at_once ... ok
+test runner_error_becomes_failed_with_same_code ... ok
+test submit_emits_queued_then_done_with_outputs ... ok
+test timeout_sec_option_is_clamped_to_30_1800 ... ok
+test queue_wait_does_not_consume_the_job_timeout ... ok
+test wait_child_returns_the_exit_status_when_it_finishes ... ok
+test waiting_for_one_job_keeps_the_events_of_another ... ok
+test wait_child_kills_the_process_on_timeout_and_on_cancel ... ok
+
+test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.25s
+
+     Running tests\paths.rs (target\debug\build\sp-core/e1410c88faa6b721\out\paths-e1410c88faa6b721.exe)
+
+running 12 tests
+test cancel_token_flips_and_is_shared ... ok
+test create_output_fails_with_io_when_the_folder_does_not_exist ... ok
+test create_output_numbers_names_and_never_touches_existing_files ... ok
+test create_output_skips_a_directory_with_the_candidate_name ... ok
+test error_code_serializes_snake_case ... ok
+test every_error_code_has_spanish_message ... ok
+test create_output_is_atomic_under_concurrency ... ok
+test folder_target_uses_that_folder ... ok
+test next_to_input_keeps_stem_and_adds_suffix ... ok
+test temp_workspace_prefix_cannot_escape_temp_dir ... ok
+test existing_file_gets_numbered_suffix ... ok
+test temp_workspace_removed_on_drop ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+
+     Running tests\process.rs (target\debug\build\sp-core/9c335856434c2b8d\out\process-9c335856434c2b8d.exe)
+
+running 2 tests
+test memory_limit_applies_only_when_exceeded ... ok
+test kill_tree_kills_grandchildren ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.57s
+
+     Running tests\process_unix.rs (target\debug\build\sp-core/ec60189a683449c4\out\process_unix-ec60189a683449c4.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\spec_serde.rs (target\debug\build\sp-core/6ae158d7ba065f34\out\spec_serde-6ae158d7ba065f34.exe)
+
+running 3 tests
+test output_target_next_to_input_and_default_options ... ok
+test job_spec_deserializes_from_frontend_json ... ok
+test unknown_output_target_is_rejected ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\sweep.rs (target\debug\build\sp-core/f09ee3d63e16c78e\out\sweep-f09ee3d63e16c78e.exe)
+
+running 5 tests
+test a_missing_root_is_not_an_error ... ok
+test process_alive_tells_running_from_finished ... ok
+test removes_only_the_folders_of_dead_processes_with_those_prefixes ... ok
+test the_names_of_temp_workspaces_are_recognised ... ok
+test junctions_are_never_followed ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.18s
+
+   Doc-tests sp_core
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

@@ -6,14 +6,39 @@ import { bounds, round } from "./geometry";
 import type { EditorElement } from "./store";
 
 const LINE_HEIGHT = 1.2;
-/** Ancho medio de una letra de Helvetica respecto al tamaño: solo para el recuadro. */
+/** Ancho medio de una letra respecto al tamaño (el de Courier es exacto): solo para el recuadro. */
 const CHAR_WIDTH = 0.55;
+const MONO_WIDTH = 0.6;
+
+type TextElement = Extract<EditorElement, { type: "text" }>;
 
 /** El recuadro de un texto con su esquina en `x`, `y` (el PDF no lo recorta). */
-export function textBox(x: number, y: number, text: string, size: number): Box2 {
+export function textBox(x: number, y: number, text: string, size: number, family?: TextElement["family"]): Box2 {
   const lines = text.split("\n");
   const longest = lines.reduce((n, line) => Math.max(n, line.length), 1);
-  return { x, y, w: round(longest * size * CHAR_WIDTH), h: round(lines.length * size * LINE_HEIGHT) };
+  const wide = family === "mono" ? MONO_WIDTH : CHAR_WIDTH;
+  return { x, y, w: round(longest * size * wide), h: round(lines.length * size * LINE_HEIGHT) };
+}
+
+/** Las fuentes del equipo que más se parecen a las que escribe el PDF. */
+const FAMILY_CSS = {
+  sans: "Helvetica, Arial, sans-serif",
+  serif: '"Times New Roman", Times, serif',
+  mono: '"Courier New", Courier, monospace',
+};
+
+/** Cómo se ve la letra de un texto a `scale` píxeles por punto. */
+export function textStyle(element: TextElement, scale: number): CSSProperties {
+  return {
+    fontFamily: FAMILY_CSS[element.family ?? "sans"],
+    fontSize: element.size * scale,
+    lineHeight: LINE_HEIGHT,
+    fontWeight: element.bold ? 700 : 400,
+    fontStyle: element.italic ? "italic" : "normal",
+    textDecoration: element.underline ? "underline" : "none",
+    textAlign: element.align ?? "left",
+    color: element.color,
+  };
 }
 
 const FILL = "block h-full w-full";
@@ -22,10 +47,8 @@ export function ElementVisual({ element, scale }: { element: EditorElement; scal
   switch (element.type) {
     case "text":
       return (
-        <span
-          className="block whitespace-pre text-left font-[Helvetica,Arial,sans-serif]"
-          style={{ fontSize: element.size * scale, lineHeight: LINE_HEIGHT, color: element.color }}
-        >
+        // Tan ancho como su línea más larga: las demás se alinean con ella, como en el PDF.
+        <span data-text="" className="block w-max whitespace-pre" style={textStyle(element, scale)}>
           {element.text}
         </span>
       );

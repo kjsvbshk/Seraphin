@@ -1,0 +1,245 @@
+   Compiling sp-reflow v1.0.0 (C:\Users\Kjsvb\OneDrive\Documentos\personal_projects\seraphin\crates\sp-reflow)
+   Compiling sp-ooxml v1.0.0 (C:\Users\Kjsvb\OneDrive\Documentos\personal_projects\seraphin\crates\sp-ooxml)
+   Compiling sp-convert v1.0.0 (C:\Users\Kjsvb\OneDrive\Documentos\personal_projects\seraphin\crates\sp-convert)
+   Compiling sp-office v1.0.0 (C:\Users\Kjsvb\OneDrive\Documentos\personal_projects\seraphin\crates\sp-office)
+   Compiling seraphin-pdf-app v1.0.0 (C:\Users\Kjsvb\OneDrive\Documentos\personal_projects\seraphin\app\src-tauri)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 09s
+     Running unittests src\lib.rs (target\debug\build\seraphin-pdf-app/e7d283536df44783\out\seraphin_pdf_app_lib-e7d283536df44783.exe)
+
+running 20 tests
+test closing::tests::a_page_that_never_answers_cannot_keep_the_window_open ... ok
+test closing::tests::a_page_that_answers_keeps_asking ... ok
+test closing::tests::only_the_main_window_with_changes_waits ... ok
+test pdf_actor::tests::cancelling_mid_document_stops_asking_for_pages ... ok
+test pdf_actor::tests::page_text_cropped_page ... ok
+test pdf_actor::tests::page_blocks_gives_the_paragraph_where_the_viewer_shows_it ... ok
+test pdf_actor::tests::page_text_returns_words_in_viewer_space ... ok
+test pdf_actor::tests::page_text_page_without_text_is_empty ... ok
+test pdf_actor::tests::page_text_rotated_page ... ok
+test pdf_actor::tests::page_text_unknown_doc_or_page ... ok
+test print_to_pdf::tests::only_virtual_host_and_local_schemes_pass ... ok
+test print_to_pdf::tests::page_navigation_compares_host_not_the_exact_string ... ok
+test print_to_pdf::tests::page_url_encodes_the_name ... ok
+test protocol::tests::clamps_width ... ok
+test protocol::tests::malformed_is_none ... ok
+test protocol::tests::only_the_main_window_gets_pages ... ok
+test protocol::tests::page_responses_are_never_cached_to_disk ... ok
+test protocol::tests::parses_page_url ... ok
+test tests::startup_error_is_spanish_and_has_no_technical_detail ... ok
+test pdf_actor::tests::page_text_rotated_page_keeps_lines_and_words ... ok
+
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+
+     Running unittests src\main.rs (target\debug\build\seraphin-pdf-app/f30baaaa342ca1c5\out\seraphin_pdf_app-f30baaaa342ca1c5.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\actor.rs (target\debug\build\seraphin-pdf-app/8d106774248b1ea7\out\actor-8d106774248b1ea7.exe)
+
+running 11 tests
+test actor_is_a_pdf_inspector ... ok
+test concurrent_open_and_render_from_8_threads_do_not_panic ... ok
+test open_errors_keep_their_code ... ok
+test protocol_serves_png_and_404_for_unknown_doc ... ok
+test render_is_cached_and_out_of_range_is_not_found ... ok
+test spawn_fails_cleanly_without_dll ... ok
+test text_status_goes_page_by_page_so_renders_interleave ... ok
+test a_newer_text_status_or_an_explicit_cancel_ends_the_older_ones ... ok
+test text_status_of_protected_pdf_asks_for_password ... ok
+test text_status_lists_pages_without_text ... ok
+test text_status_says_whether_the_pdf_is_protected ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+
+     Running tests\args.rs (target\debug\build\seraphin-pdf-app/27b4aa5ae2fa85c3\out\args-27b4aa5ae2fa85c3.exe)
+
+running 10 tests
+test absolute_paths_still_work_with_an_empty_cwd_and_relative_ones_are_dropped_quietly ... ok
+test absolute_path_with_spaces_is_kept_and_exe_is_skipped ... ok
+test flags_are_ignored_even_if_a_file_has_that_name ... ok
+test missing_paths_and_directories_are_dropped_and_order_is_kept ... ok
+test notices_are_queued_until_ready_deduplicated_and_then_direct ... ok
+test network_paths_are_rejected_by_shape_before_touching_the_disk ... ok
+test pending_files_are_queued_until_the_frontend_is_ready ... ok
+test relative_paths_resolve_against_cwd ... ok
+test only_valid_pdfs_reach_the_viewer ... ok
+test the_first_element_is_the_executable_even_if_it_exists ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests\capabilities.rs (target\debug\build\seraphin-pdf-app/dfdc99dac05e220a\out\capabilities-dfdc99dac05e220a.exe)
+
+running 1 test
+test refresh_reprobes_engines_and_recomputes_sources ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\config.rs (target\debug\build\seraphin-pdf-app/625b34681cb1c8bd\out\config-625b34681cb1c8bd.exe)
+
+running 13 tests
+test bundle_ships_libreoffice_where_locate_soffice_looks ... ok
+test bundle_ships_pdfium_and_licenses_as_resources ... ok
+test bundle_ships_tesseract_and_its_licenses ... ok
+test bundle_ships_qpdf_and_its_licenses ... ok
+test csp_checker_rejects_bare_hosts_and_remote_schemes ... ok
+test capabilities_have_no_global_fs_shell_http_process ... ok
+test csp_has_no_remote_origins ... ok
+test installer_is_nsis_per_user_and_registers_pdf ... ok
+test macos_config_only_changes_the_bundle ... ok
+test main_capability_grants_exactly_own_commands_plus_events ... ok
+test print_window_browser_args_keep_the_webview_offline ... ok
+test main_window_browser_args_keep_the_webview_offline ... ok
+test print_windows_are_in_no_capability ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\docops_commands.rs (target\debug\build\seraphin-pdf-app/936c75f12629fd09\out\docops_commands-936c75f12629fd09.exe)
+
+running 25 tests
+test a_signature_that_is_gone_says_to_make_it_again ... ok
+test annotation_text_is_never_echoed_nor_shown ... ok
+test accepts_every_operation_with_its_inputs ... ok
+test bad_op_rejected_before_enqueue ... ok
+test certificate_password_is_never_echoed_nor_shown ... ok
+test convert_and_organize_still_route ... ok
+test compose_takes_the_pdf_and_the_images_of_its_steps ... ok
+test digital_sign_takes_the_pdf_the_certificate_and_maybe_its_image ... ok
+test edit_and_sign_accept_the_pdf_and_its_images ... ok
+test edit_text_and_apply_redactions_take_only_the_pdf ... ok
+test form_values_are_never_echoed_nor_shown ... ok
+test job_spec_debug_hides_passwords ... ok
+test listing_annotations_and_text_validates_the_path_without_echoing_it ... ok
+test digital_sign_job_signs_and_says_who_signed ... ok
+test missing_qpdf_engine_unavailable ... ok
+test only_images_are_held_while_the_job_runs ... ok
+test listing_fields_validates_the_path_without_echoing_it ... ok
+test reading_another_pdf_cancels_the_queries_of_the_previous_one ... ok
+test rejects_network_path ... ok
+test rejects_non_image_watermark ... ok
+test rejects_non_pdf_document ... ok
+test rejects_wrong_input_count ... ok
+test routes_docops ... ok
+test wrong_typed_passwords_are_never_echoed ... ok
+test protect_job_ends_with_one_output_and_errors_hide_the_password ... ok
+
+test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.09s
+
+     Running tests\events.rs (target\debug\build\seraphin-pdf-app/822ad77313fbdfec\out\events-822ad77313fbdfec.exe)
+
+running 3 tests
+test failed_jobs_are_logged_with_code_and_engine_only ... ok
+test pump_forwards_events_in_order_and_ends_on_close ... ok
+test pump_survives_lagged_receiver ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\large_doc.rs (target\debug\build\seraphin-pdf-app/8faf2c37478fbdd0\out\large_doc-8faf2c37478fbdd0.exe)
+
+running 2 tests
+test ppt_export_pages_are_landscape ... ok
+test thesis_first_page_renders_fast ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\ocr_commands.rs (target\debug\build\seraphin-pdf-app/2461d46f25dd8476\out\ocr_commands-2461d46f25dd8476.exe)
+
+running 9 tests
+test import_rejects_unc_relative_missing_and_wrong_extension ... ok
+test import_with_a_wrong_extension_reaches_the_user_with_the_name_hint ... ok
+test import_with_a_wrong_name_is_rejected_with_a_user_message ... ok
+test language_list_reports_bundled_user_and_missing ... ok
+test registry_routes_pdf_pairs_to_tesseract_and_reflow ... ok
+test remove_rejects_unknown_codes_and_bundled_languages ... ok
+test startup_sweep_covers_the_document_temporaries_and_the_stale_imports ... ok
+test tesseract_dir_resolves_to_vendor_in_debug_builds ... ok
+test import_then_remove_updates_the_language_list ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.48s
+
+     Running tests\organize_commands.rs (target\debug\build\seraphin-pdf-app/99d2f12a28047ba3\out\organize_commands-99d2f12a28047ba3.exe)
+
+running 14 tests
+test a_bad_input_is_named_by_its_position_and_never_by_its_path ... ok
+test accepts_pdf_even_without_conversion_sources ... ok
+test capabilities_report_digital_sign_only_where_it_works ... ok
+test capabilities_report_the_qpdf_engine ... ok
+test conversions_are_not_capped_by_the_organize_limit ... ok
+test a_run_error_uses_the_list_position_sent_by_the_interface ... ok
+test missing_qpdf_fails_the_job_with_engine_unavailable ... ok
+test parse_options_splits_passwords_and_never_echoes_them ... ok
+test rejects_non_pdf_inputs_even_if_conversion_could_read_them ... ok
+test rejects_unc_inputs_and_outputs ... ok
+test routing_picks_the_runner_by_tool ... ok
+test too_many_inputs_are_rejected ... ok
+test unknown_op_and_bad_passwords_are_unsupported ... ok
+test merge_job_ends_with_one_output ... ok
+
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.61s
+
+     Running tests\paths.rs (target\debug\build\seraphin-pdf-app/b069f3cef6254e2a\out\paths-b069f3cef6254e2a.exe)
+
+running 11 tests
+test accepts_existing_pdf_and_returns_canonical_path ... ok
+test canonical_shape_accepts_verbatim_disk_only ... ok
+test rejects_missing_directory_wrong_extension_and_traversal ... ok
+test rejects_unc_paths ... ok
+test shape::allowlist_check_rejects_network_shapes_before_touching_disk ... ok
+test shape::closing_a_document_revokes_its_path_unless_also_an_output ... ok
+test shape::only_absolute_local_disk_paths_pass ... ok
+test accepts_paths_longer_than_260_chars ... ok
+test spec::allowlist_only_admits_registered_canonical_paths ... ok
+test spec::submit_validates_every_input_and_strips_reserved_options ... ok
+test vendor_dir_prefers_packaged_resources ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests\print_html.rs (target\debug\build\seraphin-pdf-app/e802786627b86a26\out\print_html-e802786627b86a26.exe)
+
+running 11 tests
+test app_assets_are_not_readable_by_scripts_in_print_windows ... ok
+test app_custom_schemes_do_not_answer_inside_print_windows ... ok
+test bait_page_makes_zero_connections_and_keeps_its_text ... ok
+test cancelling_closes_the_hidden_window ... ok
+test deadline_gives_timeout_and_closes_the_window ... ok
+test network_filter_blocks_even_scripts_when_javascript_is_on ... ok
+test odd_file_names_and_meta_refresh_still_print ... ok
+test page_is_a4_with_one_centimetre_margins ... ok
+test relative_resources_work_but_file_urls_and_parents_do_not ... ok
+test sibling_files_cannot_be_embedded_as_frames ... ok
+test the_main_window_webview_loads_page_images ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.40s
+
+     Running tests\signature_commands.rs (target\debug\build\seraphin-pdf-app/a40a2284858d429c\out\signature_commands-a40a2284858d429c.exe)
+
+running 7 tests
+test a_photo_is_validated_and_never_echoed ... ok
+test a_photo_becomes_a_transparent_png_cut_to_the_stroke ... ok
+test save_signature_rejects_non_png_and_oversize ... ok
+test save_signature_writes_only_in_its_own_new_folder ... ok
+test signature_prefix_is_swept_at_startup ... ok
+test old_signatures_are_dropped ... ok
+test signatures_of_live_jobs_are_not_dropped ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.29s
+
+     Running tests\thumbnail.rs (target\debug\build\seraphin-pdf-app/13b0eef22492a8d6\out\thumbnail-13b0eef22492a8d6.exe)
+
+running 6 tests
+test disallowed_extension_is_unsupported ... ok
+test corrupt_image_is_an_error_not_a_panic ... ok
+test heic_is_unsupported_for_previews ... ok
+test exif_orientation_is_applied ... ok
+test valid_image_gives_png_data_url_within_max_px ... ok
+test max_px_is_clamped ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.37s
+
+   Doc-tests seraphin_pdf_app_lib
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

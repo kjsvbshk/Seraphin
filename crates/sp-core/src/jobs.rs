@@ -161,6 +161,22 @@ impl JobCtx {
         }
     }
 
+    /// Contexto hijo para una parte del trabajo: misma cancelación y mismo plazo, y su progreso
+    /// (de 0 a 1) se reporta dentro del tramo `from..to` del de este. Sirve para encadenar pasos
+    /// que reportan cada uno su progreso entero.
+    #[must_use]
+    pub fn slice(&self, from: f32, to: f32) -> Self {
+        let parent = Arc::clone(&self.progress);
+        Self {
+            cancel: self.cancel.clone(),
+            deadline: self.deadline,
+            timeout: self.timeout,
+            progress: Arc::new(move |fraction, stage| {
+                parent(from + fraction * (to - from), stage);
+            }),
+        }
+    }
+
     /// Espera a un proceso hijo (LibreOffice, Tesseract…) sin dejarlo huérfano: sondea
     /// [`check`](Self::check) cada `poll` y, si la tarea se cancela o vence, mata el proceso, lo
     /// recoge y devuelve el error. Es el patrón obligatorio para todo motor que lance procesos:
@@ -479,5 +495,43 @@ fn panic_message(payload: &(dyn std::any::Any + Send)) -> String {
         s.clone()
     } else {
         "panic sin mensaje".to_owned()
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use std::sync::Mutex;
+
+    use super::*;
+
+    #[test]
+    fn slice_maps_progress_and_shares_cancellation() {
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        let log = Arc::clone(&seen);
+        let parent = JobCtx {
+            progress: Arc::new(move |f, stage: &str| {
+                log.lock().unwrap().push((f, stage.to_owned()))
+            }),
+            ..JobCtx::for_test(CancelToken::new())
+        };
+
+        let child = parent.slice(0.5, 1.0);
+        child.progress(0.5, "mitad");
+        child.progress(2.0, "fin");
+        // Un trozo de un trozo sigue dentro del suyo.
+        child.slice(0.0, 0.5).progress(1.0, "nieto");
+
+        assert_eq!(
+            *seen.lock().unwrap(),
+            [
+                (0.75, "mitad".to_owned()),
+                (1.0, "fin".to_owned()),
+                (0.75, "nieto".to_owned())
+            ]
+        );
+        assert!(child.check().is_ok());
+        parent.cancel.cancel();
+        assert_eq!(child.check().unwrap_err().code, ErrorCode::Cancelled);
     }
 }

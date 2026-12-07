@@ -54,7 +54,7 @@ describe("App", () => {
     ["compress", "Comprimir PDF"],
     ["page-numbers", "Numerar páginas"],
     ["watermark", "Añadir marca de agua"],
-    ["edit", "Aplicar cambios"],
+    ["edit", "Guardar copia"],
     ["sign", "Firmar PDF"],
     ["crop", "Recortar PDF"],
     ["forms", "Rellenar formulario"],

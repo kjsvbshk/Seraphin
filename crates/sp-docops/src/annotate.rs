@@ -38,6 +38,7 @@ use crate::inspect::{self, Facts};
 use crate::job::Job;
 use crate::objects::{Objects, rewrite, unreviewable};
 use crate::overlay::{self, Rect, View};
+use crate::redact::RedactArea;
 
 /// Anotaciones nuevas de una vez, y las que se quitan.
 const MAX_ADD: usize = 500;
@@ -67,6 +68,10 @@ const UNTAGGED: &str =
     "El PDF tenía etiquetas de accesibilidad: las anotaciones nuevas no quedan etiquetadas.";
 /// Cada cuántos objetos se mira si se ha cancelado.
 const CHECK_EVERY: usize = 1024;
+const UNAPPLIED: &str = "Las marcas de redacción todavía no eliminan nada: lo que tapan sigue en el archivo (se puede copiar y buscar) hasta que apliques la redacción.";
+/// El relleno de una marca de redacción y el color de su contorno.
+const REDACT_FILL: Rgb = Rgb(0, 0, 0);
+const REDACT_EDGE: Rgb = Rgb(204, 26, 26);
 const STALE: &str = "No se encuentra una de las anotaciones que querías quitar: puede que el PDF haya cambiado. Vuelve a abrirlo.";
 
 /// Lo que se crea. En JSON: `{ "type": "highlight", "rects": [...], "color": "#rrggbb" }`.
@@ -85,6 +90,16 @@ pub enum Mark {
     Strikeout {
         rects: Vec<Box2>,
         color: Rgb,
+    },
+    /// Subrayado ondulado.
+    Squiggly {
+        rects: Vec<Box2>,
+        color: Rgb,
+    },
+    /// Marca de redacción (`/Redact`): tapa cada recuadro en negro, pero no elimina nada hasta
+    /// que se aplique ([`DocOp::ApplyRedactions`](crate::DocOp::ApplyRedactions)).
+    Redact {
+        rects: Vec<Box2>,
     },
     /// El borde va centrado en el contorno de `at`.
     Square {
@@ -154,7 +169,7 @@ pub struct AnnotationRef {
 pub struct Existing {
     #[serde(flatten)]
     pub id: AnnotationRef,
-    /// `highlight`, `underline`, `strikeout`, `square`, `circle`, `line`, `ink` o `note`.
+    /// `highlight`, `underline`, `strikeout`, `squiggly`, `square`, `circle`, `line`, `ink` o `note`.
     pub kind: &'static str,
     /// Dónde se ve.
     pub at: Box2,
@@ -237,7 +252,9 @@ fn markup_rects(mark: &Mark) -> Option<(&[Box2], Rgb)> {
     match mark {
         Mark::Highlight { rects, color }
         | Mark::Underline { rects, color }
-        | Mark::Strikeout { rects, color } => Some((rects, *color)),
+        | Mark::Strikeout { rects, color }
+        | Mark::Squiggly { rects, color } => Some((rects, *color)),
+        Mark::Redact { rects } => Some((rects, REDACT_FILL)),
         _ => None,
     }
 }
@@ -382,6 +399,8 @@ fn removable(subtype: &str) -> Option<&'static str> {
         "/Highlight" => "highlight",
         "/Underline" => "underline",
         "/StrikeOut" => "strikeout",
+        "/Squiggly" => "squiggly",
+        "/Redact" => "redact",
         "/Square" => "square",
         "/Circle" => "circle",
         "/Line" => "line",
@@ -452,6 +471,104 @@ fn open<'a>(
         source,
         password: facts.opening_password(given).map(str::to_owned),
     })
+}
+
+/// Las zonas de las marcas de redacción (`/Redact`) que `path` ya trae y están a la vista: un
+/// recuadro por cada trozo de sus `/QuadPoints` (o su `/Rect`), como lo enseña el visor.
+///
+/// # Errors
+/// Los de [`list_annotations`].
+pub(crate) fn redact_zones(
+    qpdf: &Qpdf,
+    path: &Path,
+    password: Option<&str>,
+    ctx: &JobCtx,
+) -> SpResult<Vec<RedactArea>> {
+    let mut opened = open(qpdf, path, password, ctx)?;
+    let source = path_text(&opened.source)?.to_owned();
+    let (objects, refs) = overlay::read(&mut opened.job, &source, opened.password.as_deref())?;
+    let mut zones = Vec::new();
+    for page_number in 1..=u32::try_from(refs.len()).unwrap_or(u32::MAX) {
+        ctx.check()?;
+        let (_, page) = overlay::page(&objects, &refs, page_number)?;
+        let Ok(view) = overlay::view(&objects, page_number, page) else {
+            continue;
+        };
+        for entry in annots(&objects, page) {
+            let Some(map) = objects.resolve(entry).as_object() else {
+                continue;
+            };
+            let subtype = map
+                .get("/Subtype")
+                .and_then(|v| objects.resolve(v).as_str());
+            if subtype != Some("/Redact") || objects.is_hidden(map) {
+                continue;
+            }
+            let quads: Vec<f64> = map
+                .get("/QuadPoints")
+                .and_then(|v| objects.resolve(v).as_array())
+                .and_then(|list| {
+                    list.iter()
+                        .map(|v| objects.resolve(v).as_f64())
+                        .collect::<Option<_>>()
+                })
+                .unwrap_or_default();
+            let outer = map
+                .get("/Rect")
+                .and_then(|r| overlay::rectangle(&objects, r));
+            for rect in zone_rects(&quads, outer) {
+                let at = seen(&view, rect);
+                // Una marca sin tamaño no tapa nada, pero no deja de ser una zona.
+                zones.push(RedactArea {
+                    page: page_number,
+                    at: Box2 {
+                        w: at.w.max(1.0),
+                        h: at.h.max(1.0),
+                        ..at
+                    },
+                });
+            }
+        }
+    }
+    Ok(zones)
+}
+
+/// Holgura (puntos) con la que un cuadrilátero cuenta como dentro del `/Rect` de su marca.
+const QUAD_SLACK: f64 = 1.0;
+
+/// Las zonas de una marca de redacción: sus cuadriláteros (`/QuadPoints`, ocho números cada uno)
+/// y, si no los hay, sobran números o alguno se sale del `/Rect` (la norma manda entonces no
+/// hacerles caso), también el `/Rect`: ante la duda se tacha de más, nunca de menos.
+fn zone_rects(quads: &[f64], outer: Option<Rect>) -> Vec<Rect> {
+    let (whole, rest) = quads.as_chunks::<8>();
+    let mut rects: Vec<Rect> = whole
+        .iter()
+        .map(|q| {
+            let xs = [q[0], q[2], q[4], q[6]];
+            let ys = [q[1], q[3], q[5], q[7]];
+            [
+                xs.iter().copied().fold(f64::INFINITY, f64::min),
+                ys.iter().copied().fold(f64::INFINITY, f64::min),
+                xs.iter().copied().fold(f64::NEG_INFINITY, f64::max),
+                ys.iter().copied().fold(f64::NEG_INFINITY, f64::max),
+            ]
+        })
+        .collect();
+    let Some(outer) = outer else {
+        return rects;
+    };
+    let (x0, x1) = (outer[0].min(outer[2]), outer[0].max(outer[2]));
+    let (y0, y1) = (outer[1].min(outer[3]), outer[1].max(outer[3]));
+    let inside = |r: &Rect| {
+        r[0] >= x0 - QUAD_SLACK
+            && r[1] >= y0 - QUAD_SLACK
+            && r[2] <= x1 + QUAD_SLACK
+            && r[3] <= y1 + QUAD_SLACK
+    };
+    if rects.is_empty() || !rest.is_empty() || !rects.iter().all(inside) {
+        rects.push(outer);
+    }
+    rects
 }
 
 /// Las anotaciones de `path` que [`DocOp::Annotate`](crate::DocOp::Annotate) puede quitar: las de
@@ -955,12 +1072,16 @@ fn markup(view: &View, mark: &Mark, rects: &[Box2], color: Rgb, out: &mut Built)
     for &at in rects {
         let Box2 { x, y, w, h } = at;
         let thick = (h * 0.08).max(0.5).min(h);
-        let (top, tall) = match mark {
-            Mark::Underline { .. } => (y + h - thick, thick),
-            Mark::Strikeout { .. } => (y + (h - thick) / 2.0, thick),
-            _ => (y, h),
-        };
-        let _ = write!(out.content, "{x:.4} {top:.4} {w:.4} {tall:.4} re f ");
+        if matches!(mark, Mark::Squiggly { .. }) {
+            squiggle(&mut out.content, at, [r, g, b]);
+        } else {
+            let (top, tall) = match mark {
+                Mark::Underline { .. } => (y + h - thick, thick),
+                Mark::Strikeout { .. } => (y + (h - thick) / 2.0, thick),
+                _ => (y, h),
+            };
+            let _ = write!(out.content, "{x:.4} {top:.4} {w:.4} {tall:.4} re f ");
+        }
         // Arriba izquierda, arriba derecha, abajo izquierda, abajo derecha, como se ve.
         for (px, py) in [(x, y), (x + w, y), (x, y + h), (x + w, y + h)] {
             quads.extend(point(view, px, py));
@@ -974,8 +1095,44 @@ fn markup(view: &View, mark: &Mark, rects: &[Box2], color: Rgb, out: &mut Built)
     match mark {
         Mark::Underline { .. } => "/Underline",
         Mark::Strikeout { .. } => "/StrikeOut",
+        Mark::Squiggly { .. } => "/Squiggly",
+        Mark::Redact { .. } => "/Redact",
         _ => "/Highlight",
     }
+}
+
+/// Tramos de una onda, como mucho.
+const MAX_WAVES: usize = 2000;
+
+/// Una línea en zigzag al pie de `at`, por dentro, en coordenadas del visor (`y` hacia abajo).
+fn squiggle(content: &mut String, at: Box2, [r, g, b]: [f64; 3]) {
+    let Box2 { x, y, w, h } = at;
+    // Grosor del trazo y alto de la onda: los dos caben en el recuadro.
+    let pen = (h * 0.05).max(0.4).min(h);
+    let wave = (h * 0.12).max(1.0).min(h - pen).max(0.0);
+    // Un tramo por cada alto de onda, sin pasar del tope: si no caben, se ensanchan.
+    let wanted = if wave > 0.0 { (w / wave).ceil() } else { 1.0 };
+    // El `as` satura: un cociente enorme o no finito queda en el tope.
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    let count = (wanted as usize).clamp(1, MAX_WAVES);
+    #[allow(clippy::cast_precision_loss)]
+    let step = w / count as f32;
+    let low = y + h - pen / 2.0;
+    let _ = write!(
+        content,
+        "{r:.4} {g:.4} {b:.4} RG {pen:.4} w 0 J 1 j {x:.4} {low:.4} m "
+    );
+    for i in 1..=count {
+        #[allow(clippy::cast_precision_loss)]
+        let at_x = if i == count {
+            x + w
+        } else {
+            x + step * i as f32
+        };
+        let level = if i % 2 == 1 { low - wave } else { low };
+        let _ = write!(content, "{at_x:.4} {level:.4} l ");
+    }
+    content.push_str("S ");
 }
 
 fn build(view: &View, mark: &Mark) -> Built {
@@ -992,7 +1149,17 @@ fn build(view: &View, mark: &Mark) -> Built {
     let (subtype, color) = match mark {
         Mark::Highlight { rects, color }
         | Mark::Underline { rects, color }
-        | Mark::Strikeout { rects, color } => (markup(view, mark, rects, *color, &mut out), *color),
+        | Mark::Strikeout { rects, color }
+        | Mark::Squiggly { rects, color } => (markup(view, mark, rects, *color, &mut out), *color),
+        Mark::Redact { rects } => {
+            // Con qué se rellena al aplicarla.
+            out.dict
+                .insert("/IC".to_owned(), numbers(components(REDACT_FILL)));
+            (
+                markup(view, mark, rects, REDACT_FILL, &mut out),
+                REDACT_EDGE,
+            )
+        }
         Mark::Note { at, text, color } => {
             let [x, y] = point(view, at[0], at[1]);
             let side = f64::from(NOTE_SIDE);
@@ -1224,6 +1391,9 @@ pub(crate) fn annotate(
         ));
     }
 
+    if add.iter().any(|a| matches!(a.mark, Mark::Redact { .. })) {
+        notices.push(UNAPPLIED.to_owned());
+    }
     if replies {
         notices.push(REPLIES.to_owned());
     }
@@ -1236,4 +1406,57 @@ pub(crate) fn annotate(
         needs_password: !facts.opens_without_password,
         same_as: Some(facts.protection.clone()),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn malformed_quads_never_leave_part_of_the_mark_out() {
+        let rect = [10.0, 10.0, 200.0, 40.0];
+        let quad = [10.0, 10.0, 100.0, 10.0, 10.0, 25.0, 100.0, 25.0];
+        // Bien formados y dentro del /Rect: solo ellos.
+        assert_eq!(
+            zone_rects(&quad, Some(rect)),
+            vec![[10.0, 10.0, 100.0, 25.0]]
+        );
+        // Sobran números: lo que falta lo cubre el /Rect.
+        let mut odd = quad.to_vec();
+        odd.extend([1.0, 2.0, 3.0, 4.0]);
+        assert_eq!(
+            zone_rects(&odd, Some(rect)),
+            vec![[10.0, 10.0, 100.0, 25.0], rect]
+        );
+        // Un cuadrilátero fuera del /Rect no es lo que se ve: también el /Rect.
+        let away = [500.0, 500.0, 600.0, 500.0, 500.0, 520.0, 600.0, 520.0];
+        assert_eq!(zone_rects(&away, Some(rect)).last(), Some(&rect));
+        // Sin cuadriláteros, el /Rect.
+        assert_eq!(zone_rects(&[], Some(rect)), vec![rect]);
+        assert!(zone_rects(&[], None).is_empty());
+    }
+
+    #[test]
+    fn a_squiggle_has_a_bounded_number_of_waves_and_stays_inside_its_box() {
+        // Un recuadro casi sin alto y muy ancho: ni cuelga ni escribe medio millón de tramos.
+        for h in [1e-6_f32, 0.001, 12.0] {
+            let mut content = String::new();
+            let at = Box2 {
+                x: 600.0,
+                y: 100.0,
+                w: 600.0,
+                h,
+            };
+            squiggle(&mut content, at, [0.0; 3]);
+            let segments = content.matches(" l ").count();
+            assert!((1..=MAX_WAVES).contains(&segments), "{h}: {segments}");
+            // Termina en el borde derecho y el trazo no baja del pie del recuadro.
+            assert!(content.contains("1200.0000"), "{content}");
+            let lowest = content
+                .split(" l ")
+                .filter_map(|part| part.split_whitespace().last()?.parse::<f32>().ok())
+                .fold(f32::MIN, f32::max);
+            assert!(lowest <= at.y + h, "{h}: {lowest}");
+        }
+    }
 }

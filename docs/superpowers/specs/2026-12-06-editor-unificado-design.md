@@ -266,3 +266,11 @@ Tras aprobar este documento, cada fase tendrá su plan detallado en `docs/superp
 3. **Editar texto:** recoloca el párrafo (§5.6). Límite aceptado por diseño y pendiente de que el
    usuario lo confirme: no se recoloca el resto de la página.
 4. Se trabajan todos los puntos, en el orden de §6.
+5. **Redactar conserva el texto** (2026-12-06, tras ver la fase 7): al aplicar la redacción, lo
+   normal es que lo que no se redacta siga siendo texto; la copia solo de imágenes pasa a ser una
+   casilla del diálogo («más seguro»). Hoy las páginas que llevan algo redactado siguen pasando a
+   imagen; que conserven también su texto fuera de las zonas queda pendiente y se apoyará en el
+   mismo motor que la fase 8 (quitar objetos de texto de la página).
+6. **Editar texto es edición directa** (2026-12-06): se localiza el texto en los objetos del PDF,
+   se leen su posición, fuente y tamaño, se cambia el contenido y se ajusta al espacio del
+   párrafo manteniendo la composición; el texto viejo no queda en la copia. Es el enfoque A de §4.1.

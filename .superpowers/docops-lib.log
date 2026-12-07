@@ -1,0 +1,85 @@
+   Compiling sp-docops v1.0.0 (C:\Users\Kjsvb\OneDrive\Documentos\personal_projects\seraphin\crates\sp-docops)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 13.59s
+     Running unittests src\lib.rs (target\debug\build\sp-docops/874874e6a3970eef\out\sp_docops-874874e6a3970eef.exe)
+
+running 77 tests
+test annotate::tests::malformed_quads_never_leave_part_of_the_mark_out ... ok
+test annotate::tests::a_squiggle_has_a_bounded_number_of_waves_and_stays_inside_its_box ... ok
+test compose::tests::applying_the_redaction_can_only_close_the_chain ... ok
+test compose::tests::notices_are_not_repeated ... ok
+test compose::tests::picks_each_step_its_images_in_order ... ok
+test compose::tests::reads_steps_with_their_images ... ok
+test compress::tests::a_different_looking_copy_without_new_images_is_invalid_output ... ok
+test compress::tests::dropping_the_new_images_may_leave_nothing_to_gain ... ok
+test compress::tests::noise_is_accepted_and_a_missing_or_recoloured_detail_is_not ... ok
+test compress::tests::sizes_are_written_in_spanish ... ok
+test compress::tests::new_images_that_look_different_are_dropped ... ok
+test deliver::tests::only_a_wrong_copy_is_an_invalid_output ... ok
+test elements::tests::a_paragraph_aligns_and_justifies_inside_its_box ... ok
+test elements::tests::a_paragraph_breaks_its_lines_at_the_width_of_the_box ... ok
+test elements::tests::a_word_wider_than_the_box_goes_alone_and_what_cannot_be_written_is_named ... ok
+test elements::tests::deserializes_every_element ... ok
+test elements::tests::limits_all_images_together ... ok
+test elements::tests::mono_is_fixed_width_and_faces_do_not_collide ... ok
+test elements::tests::plain_text_is_written_as_before ... ok
+test elements::tests::prepare_declares_only_the_faces_used ... ok
+test elements::tests::rejects_bad_colors ... ok
+test elements::tests::stops_collecting_unwritable_characters ... ok
+test elements::tests::styled_text_uses_its_face_and_aligns_to_the_widest_line ... ok
+test elements::tests::text_style_is_optional_and_complete ... ok
+test elements::tests::underline_draws_a_rule_under_each_line ... ok
+test flatten::tests::layers_follow_the_default_configuration ... ok
+test flatten::tests::shelving_and_restoring_are_inverse ... ok
+test forms::tests::finds_the_font_of_an_appearance ... ok
+test forms::tests::reads_every_way_of_writing_a_text ... ok
+test images::tests::cancelling_stops_the_image_pass ... ok
+test images::tests::only_jpegs_read_the_same_way_are_touched ... ok
+test images::tests::unsupported_predictors_are_left_alone ... ok
+test inkphoto::tests::a_faint_stroke_needs_more_sensitivity ... ok
+test inkphoto::tests::a_photo_with_no_signature_is_an_error ... ok
+test inkphoto::tests::ink_is_the_original_or_the_one_chosen ... ok
+test inkphoto::tests::keeps_the_stroke_and_drops_shadow_ruled_line_and_specks ... ok
+test inkphoto::tests::works_on_paper_that_is_not_white ... ok
+test inspect::tests::same_protection_compares_permissions_too ... ok
+test op::tests::deserializes_every_operation ... ok
+test pdfa::analyze::tests::annotation_rules ... ok
+test pdfa::analyze::tests::blocks_what_exceeds_the_limits ... ok
+test pdfa::analyze::tests::collects_codes_and_blocks_cmyk_and_unknown_operators ... ok
+test pdfa::encodings::tests::tables_agree ... ok
+test pdfa::fonts::tests::keys_match_pdf_names ... ok
+test pdfa::fonts::tests::reads_and_subsets_arial ... ok
+test pdfa::fonts::tests::restricted_licence_is_not_embeddable ... ok
+test pdfa::fonts::tests::restricted_system_font_is_refused ... ok
+test pdfa::fonts::tests::verifies_embedded_true_type ... ok
+test pdfa::icc::tests::profile_is_well_formed ... ok
+test pdfa::tests::checks_the_file_structure ... ok
+test pdfa::xmp::tests::drops_what_xml_cannot_hold ... ok
+test pdfa::xmp::tests::packet_matches_info ... ok
+test pdfa::xmp::tests::parses_and_writes_dates ... ok
+test pdfa::xmp::tests::reads_claims_and_extras ... ok
+test picture::tests::adapt_flattens_on_white_and_converts ... ok
+test picture::tests::colors_convert_without_profiles ... ok
+test redact::scan::tests::reads_names_strings_comments_and_inline_images ... ok
+test redact::tests::notices_agree_in_number ... ok
+test redact::words::tests::reads_bytes_in_every_form ... ok
+test redact::words::tests::short_pieces_are_searched_as_a_whole ... ok
+test redact::words::tests::splits_folds_and_says_when_something_is_too_short ... ok
+test sign::incremental::tests::finds_the_last_section ... ok
+test sign::incremental::tests::groups_consecutive_numbers ... ok
+test sign::incremental::tests::writes_qpdf_json_back_as_pdf ... ok
+test sign::tests::a_repeated_warning_is_new ... ok
+test sign::tests::only_the_object_offset_is_ignored ... ok
+test sign::tests::the_original_is_read_with_room_for_the_update ... ok
+test sign::tests::warnings_do_not_depend_on_the_object_offset ... ok
+test usage::tests::cancelling_stops_the_walk_inside_a_page ... ok
+test usage::tests::doubts_are_reported ... ok
+test usage::tests::only_complete_and_bounded_streams_are_decoded ... ok
+test usage::tests::page_operators_do_not_add_up_but_kept_ones_do ... ok
+test usage::tests::reads_only_what_moves_or_draws ... ok
+test usage::tests::stops_at_the_operator_limit ... ok
+test winansi::tests::encodes_accents_and_names_what_it_cannot ... ok
+test winansi::tests::widths_match_pdfium ... ok
+test compress::tests::still_different_without_new_images_is_invalid_output ... ok
+
+test result: ok. 77 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.24s
+

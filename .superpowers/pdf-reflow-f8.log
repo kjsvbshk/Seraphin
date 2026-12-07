@@ -1,0 +1,356 @@
+   Compiling sp-reflow v1.0.0 (C:\Users\Kjsvb\OneDrive\Documentos\personal_projects\seraphin\crates\sp-reflow)
+   Compiling sp-pdf v1.0.0 (C:\Users\Kjsvb\OneDrive\Documentos\personal_projects\seraphin\crates\sp-pdf)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 38.65s
+     Running unittests src\lib.rs (target\debug\build\sp-pdf/f997ba8372f45f72\out\sp_pdf-f997ba8372f45f72.exe)
+
+running 13 tests
+test content::tests::effective_size_is_the_em_height_across_the_baseline ... ok
+test content::tests::axis_rect_detection ... ok
+test content::tests::image_budget_counts_the_larger_of_source_and_placed_pixels ... ok
+test content::tests::extraction_without_images_keeps_text_and_paths ... ok
+test content::tests::line_box_forces_default_metrics_without_loose_bounds ... ok
+test content::tests::noncharacters_are_unreadable ... ok
+test content::tests::page_geometry_applies_crop_origin_and_rotation ... ok
+test content::tests::solid_unless_opaque_pixels_of_another_colour ... ok
+test content::tests::subset_prefix_is_stripped_only_when_well_formed ... ok
+test content::tests::unreadable_codes ... ok
+test content::tests::unreadable_ratio_counts_non_blank_characters ... ok
+test content::tests::images_beyond_the_pixel_budget_are_not_decoded ... ok
+test text_layer::tests::loading_stops_at_the_object_and_stream_limits ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+
+     Running tests\content.rs (target\debug\build\sp-pdf/ce0fb864cbef027b\out\content-ce0fb864cbef027b.exe)
+
+running 21 tests
+test glyph_boxes_have_line_box_height_not_bogus_font_metrics ... ok
+test glyph_boxes_use_top_left_origin ... ok
+test line_end_hyphen_is_a_readable_dash ... ok
+test manual_has_courier_glyphs ... ok
+test out_of_range_page_is_an_error ... ok
+test page_content_is_send ... ok
+test paint_order_is_shared_by_images_and_paths ... ok
+test pattern_images_have_no_washed_out_edge_and_match_their_box ... ok
+test ppt_page0_is_landscape_with_an_image ... ok
+test ppt_pattern_fill_becomes_a_page_sized_image ... ok
+test rect_geometry_helpers ... ok
+test render_background_can_drop_filled_rects ... ok
+test render_background_can_drop_pattern_images ... ok
+test render_background_without_text_keeps_fills ... ok
+test transparent_background_can_keep_chosen_filled_rects ... ok
+test transparent_background_leaves_removed_areas_see_through ... ok
+test white_logo_pattern_is_an_image_not_a_grey_box ... ok
+test whole_corpus_extracts_without_errors ... ok
+test xls_has_no_unreadable_text ... ok
+test xls_page0_filled_rects_and_severity_colour ... ok
+test xls_page0_text_fonts_and_styles ... ok
+
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\content_synthetic.rs (target\debug\build\sp-pdf/d8d12db03ae6541a\out\content_synthetic-d8d12db03ae6541a.exe)
+
+running 12 tests
+test background_keeps_patterns_unless_images_are_removed ... ok
+test bfbfbf_fill_touching_a_pattern_stays_solid ... ok
+test form_xobject_children_are_placed_with_composed_matrices ... ok
+test inherited_mediabox_with_rotate_270_matches_the_render ... ok
+test candidates_beyond_the_per_page_cap_are_solid ... ok
+test offset_cropbox_coordinates_match_the_render ... ok
+test rotate_90_with_counter_rotated_text_reads_upright ... ok
+test rotated_and_mirrored_text_keeps_its_font_size ... ok
+test rotated_page_coordinates_match_the_render ... ok
+test sheared_italic_text_keeps_its_font_size ... ok
+test tiling_pattern_fill_is_an_image ... ok
+test small_and_thin_bfbfbf_fills_stay_paths ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.19s
+
+     Running tests\create_options.rs (target\debug\build\sp-pdf/857105da814f2213\out\create_options-857105da814f2213.exe)
+
+running 4 tests
+test images_to_pdf_failure_removes_only_its_own_file ... ok
+test images_to_pdf_never_overwrites_and_keeps_foreign_files ... ok
+test options_use_snake_case_json ... ok
+test images_to_pdf_with_writes_into_the_given_writer ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+     Running tests\edit.rs (target\debug\build\sp-pdf/e1f9a83dcafaaddd\out\edit-e1f9a83dcafaaddd.exe)
+
+running 4 tests
+test an_object_half_inside_the_zone_is_refused ... ok
+test text_inside_a_form_is_left_alone_and_counted_as_zero ... ok
+test the_text_of_the_zone_is_gone_from_the_copy_and_the_rest_stays ... ok
+test real_documents_look_the_same_without_their_text ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.50s
+
+     Running tests\extract_images.rs (target\debug\build\sp-pdf/d2105be7e6df11ba\out\extract_images-d2105be7e6df11ba.exe)
+
+running 2 tests
+test only_images_referenced_by_page_resources_are_extracted ... ok
+test jpeg_passthrough_never_overwrites_an_existing_file ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+     Running tests\open_render.rs (target\debug\build\sp-pdf/3f0ac39f6c373f64\out\open_render-3f0ac39f6c373f64.exe)
+
+running 9 tests
+test counts_pages_of_real_documents ... ok
+test missing_file_is_io ... ok
+test missing_library_dir_is_engine_unavailable ... ok
+test non_pdf_is_corrupt ... ok
+test out_of_range_page_errors_without_panic ... ok
+test presentation_first_page_is_landscape ... ok
+test render_refuses_pages_over_the_pixel_cap_without_allocating ... ok
+test renders_requested_width_and_not_blank ... ok
+test encrypted_requires_correct_password ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+
+     Running tests\text_layer.rs (target\debug\build\sp-pdf/d9325f830f078b7d\out\text_layer-d9325f830f078b7d.exe)
+
+running 19 tests
+test a_compressed_text_heavy_pdf_does_not_grow ... ok
+test a_metadata_or_embedded_file_stream_read_as_a_bare_dictionary_is_rejected ... ok
+test a_page_count_unlike_pdfiums_is_rejected_on_load ... ok
+test a_page_object_used_twice_gets_the_layer_once ... ok
+test a_reconstructed_cross_reference_table_is_rejected ... ok
+test a_layer_of_another_size_is_stretched_to_the_visible_page ... ok
+test encrypted_pdfs_are_rejected ... ok
+test a_stream_whose_data_lopdf_cannot_delimit_is_rejected ... ok
+test form_info_and_metadata_survive ... ok
+test inputs_over_512_mib_are_too_large ... ok
+test layer_matrix_turns_and_shifts ... ok
+test object_streams_and_a_cross_reference_stream_survive_the_rewrite ... ok
+test signatures_are_detected ... ok
+test the_layer_debug_output_never_shows_its_content ... ok
+test the_original_is_kept_and_only_the_chosen_page_gets_the_layer ... ok
+test inherited_rotate_and_crop_box_are_honoured ... ok
+test what_cannot_be_rewritten_faithfully_is_rejected ... ok
+test whatever_state_the_original_content_leaves_does_not_move_the_layer ... ok
+test the_word_lands_where_it_was_seen_for_every_rotation ... ok
+
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.48s
+
+     Running tests\text_status.rs (target\debug\build\sp-pdf/cf104e743e14c454\out\text_status-cf104e743e14c454.exe)
+
+running 9 tests
+test a_digital_page_does_not_need_ocr ... ok
+test a_scanned_page_has_no_text_and_needs_ocr ... ok
+test coverage_is_the_union_clipped_to_the_page ... ok
+test chars_ignore_blanks ... ok
+test encrypted_documents_are_told_apart ... ok
+test covering_images_can_be_left_undecoded ... ok
+test needs_ocr_follows_the_table ... ok
+test images_inside_forms_count ... ok
+test pattern_fills_count_as_images ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+
+     Running unittests src\lib.rs (target\debug\build\sp-reflow/9df738c89f62c5b4\out\sp_reflow-9df738c89f62c5b4.exe)
+
+running 1 test
+test tables::tests::merges_considers_a_bounded_number_of_rects ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests\editable.rs (target\debug\build\sp-reflow/85ace9e7aa36e6af\out\editable-85ace9e7aa36e6af.exe)
+
+running 2 tests
+test what_cannot_be_read_or_is_turned_is_not_offered ... ok
+test a_paragraph_comes_with_its_text_box_and_letter ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\order.rs (target\debug\build\sp-reflow/1b8475e9ad5d0696\out\order-1b8475e9ad5d0696.exe)
+
+running 6 tests
+test empty_input_is_single_column ... ok
+test label_value_rows_read_row_by_row_not_as_columns ... ok
+test single_column_reads_top_to_bottom ... ok
+test side_by_side_band_with_headings_reads_column_by_column ... ok
+test wide_label_value_rows_still_read_row_by_row ... ok
+test two_columns_read_left_column_then_right_with_full_width_title_first ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests\selection.rs (target\debug\build\sp-reflow/e3e31d6cae661ac8\out\selection-e3e31d6cae661ac8.exe)
+
+running 10 tests
+test empty_page ... ok
+test debug_never_prints_text ... ok
+test rotated_text_keeps_its_box ... ok
+test line_of_only_unreadable_words_is_dropped ... ok
+test turned_pages_keep_each_word_over_its_glyphs ... ok
+test turned_pages_keep_words_lines_and_order ... ok
+test two_lines_top_to_bottom ... ok
+test unreadable_words_dropped ... ok
+test words_keep_text_and_box ... ok
+test truncates_at_limit ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+
+     Running tests\semantics.rs (target\debug\build\sp-reflow/d55ae9117200b879\out\semantics-d55ae9117200b879.exe)
+
+running 43 tests
+test bold_body_size_heading_is_split_from_double_spaced_paragraph ... ok
+test analyzer_page_by_page_matches_slice_api ... ok
+test bold_body_size_numbered_own_line_is_a_heading ... ok
+test bold_heading_in_the_middle_of_a_block_is_split_off ... ok
+test bullet_list_items_have_no_marker_text ... ok
+test code_keeps_blank_lines_and_indentation ... ok
+test centred_line_inside_block_is_split_off ... ok
+test cvs_have_symbol_bullet_list_items ... ok
+test compound_with_another_hyphen_is_kept ... ok
+test cvs_side_by_side_band_is_one_columns_item ... ok
+test document_without_text_is_no_text ... ok
+test dash_at_start_of_wrapped_line_is_not_a_bullet ... ok
+test headings_by_size_rank_into_levels ... ok
+test finish_checked_stops_between_pages_when_the_check_fails ... ok
+test hyphen_across_pages_is_removed ... ok
+test hyphen_kept_when_compound_occurs_elsewhere_in_document ... ok
+test line_break_hyphen_is_removed ... ok
+test indented_first_line_starts_a_new_paragraph ... ok
+test manual_has_code_with_line_breaks_and_no_repeated_header ... ok
+test manual_section_headings_are_level_two ... ok
+test monospace_block_is_code_with_its_line_breaks ... ok
+test numbered_heading_keeps_its_number ... ok
+test numbered_items_are_ordered_list_items ... ok
+test ordered_list_items_keep_their_original_marker ... ok
+test paragraph_continuing_on_next_page_is_joined ... ok
+test repeated_header_and_page_numbers_are_removed ... ok
+test roman_page_numbers_are_removed ... ok
+test same_size_regular_heading_ranks_below_bold_one ... ok
+test short_page_ends_with_page_break ... ok
+test single_page_keeps_its_top_line ... ok
+test side_by_side_sections_become_a_columns_item_with_their_own_lists ... ok
+test structural_heading_size_is_level_one_and_rare_bigger_size_does_not_push_it_down ... ok
+test tesis_and_manual_have_no_side_by_side_columns ... ok
+test symbol_bullets_far_from_their_text_make_list_items ... ok
+test tesis_and_manual_keep_compound_and_url_hyphens ... ok
+test tesis_bold_and_regular_headings_of_the_same_size_get_different_levels ... ok
+test tesis_has_no_page_numbers_headings_and_images ... ok
+test tesis_most_frequent_bold_heading_style_is_level_one ... ok
+test tesis_numbered_steps_keep_markers_across_pages ... ok
+test tesis_paragraphs_are_well_joined ... ok
+test unicode_hyphen_u2010_is_never_stripped ... ok
+test url_hyphen_at_line_end_is_kept ... ok
+test year_at_start_of_wrapped_line_is_not_a_numbered_item ... ok
+
+test result: ok. 43 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests\tables.rs (target\debug\build\sp-reflow/6ef2d02fa532e9af\out\tables-6ef2d02fa532e9af.exe)
+
+running 32 tests
+test aligned_label_value_rows_without_borders_are_a_table ... ok
+test a_rejected_monospace_run_is_skipped_whole ... ok
+test aligned_table_joins_continuation_line_into_the_previous_row ... ok
+test band_over_separate_header_texts_is_not_a_merged_cell ... ok
+test cv_bullet_columns_are_not_a_table ... ok
+test empty_page_has_no_tables ... ok
+test extension_stops_at_paragraph_and_centred_heading ... ok
+test filled_rect_spanning_two_columns_is_a_merged_cell ... ok
+test glyph_goes_to_the_column_under_its_centre_splitting_overflowing_words ... ok
+test grid_of_stroked_lines_is_a_ruled_table ... ok
+test huge_rule_grid_is_bounded_and_rejected ... ok
+test lone_filled_rect_with_text_is_not_a_table ... ok
+test monospace_detection_uses_family_tokens ... ok
+test monospace_listings_are_not_tables ... ok
+test ppt_title_band_is_not_a_table ... ok
+test ruled_table_joins_multiline_cell_text_with_newline ... ok
+test same_colour_cells_over_a_band_keep_their_column_edges ... ok
+test tesis_borderless_notation_table_is_not_fragmented ... ok
+test tesis_ruled_table_beats_baseline_rows_of_the_alignment_strategy ... ok
+test tesis_word_table_ignores_padding_rects_and_split_borders ... ok
+test too_many_rules_skip_the_ruled_strategy ... ok
+test two_column_prose_is_not_a_table ... ok
+test white_cell_fills_define_rows ... ok
+test xls_page0_key_metrics_is_a_6_by_2_table_by_alignment ... ok
+test xls_page0_severity_table_is_7_by_3_with_fills ... ok
+test xls_page0_title_and_tool_lines_stay_outside_tables ... ok
+test xls_page1_findings_table_is_19_by_12 ... ok
+test xls_page1_fsb05_line_number_is_its_own_cell ... ok
+test xls_page1_multiline_description_is_one_cell ... ok
+test xls_page1_severity_column_carries_row_fill ... ok
+test xls_page2_owasp_table_is_11_by_3 ... ok
+test dense_large_ruled_table_is_kept ... ok
+
+test result: ok. 32 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+
+     Running tests\values.rs (target\debug\build\sp-reflow/fc2337dbc5045260\out\values-fc2337dbc5045260.exe)
+
+running 15 tests
+test codes_dates_and_mixed_text_stay_text ... ok
+test bare_years_are_numbers ... ok
+test currency_keeps_symbol_in_format ... ok
+test digit_limits_and_ipv4_shape ... ok
+test empty_and_blank_are_empty ... ok
+test integers_and_plain_decimals ... ok
+test ipv4_shape_with_zero_group_is_thousands ... ok
+test malformed_numbers_stay_text ... ok
+test negative_percent_and_leading_plus ... ok
+test percentages ... ok
+test repeated_separator_is_thousands_only ... ok
+test single_separator_with_three_digits_is_decimal ... ok
+test space_and_nbsp_thousands ... ok
+test surrounding_whitespace_is_ignored ... ok
+test thousands_and_decimals_in_both_conventions ... ok
+
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\words.rs (target\debug\build\sp-reflow/19a85d295b802b01\out\words-19a85d295b802b01.exe)
+
+running 37 tests
+test a_real_space_in_the_stream_keeps_tracked_letters_apart ... ok
+test absurd_font_sizes_never_panic_the_fragment_limit ... ok
+test baselines_within_three_tenths_of_size_share_a_line ... ok
+test alignment_is_detected_from_line_edges ... ok
+test cover_like_lines_at_a_five_em_step_stay_separate ... ok
+test detached_superscript_word_also_stays_in_the_line ... ok
+test double_spaced_paragraph_is_one_block_but_a_double_gap_splits ... ok
+test equal_width_column_ties_to_left ... ok
+test every_visible_glyph_ends_up_in_exactly_one_word ... ok
+test far_apart_columns_on_one_line_become_separate_blocks ... ok
+test font_size_change_over_fifteen_percent_starts_a_new_block ... ok
+test gap_above_quarter_of_size_splits_words ... ok
+test gap_below_twelve_percent_of_size_keeps_one_word ... ok
+test gap_in_between_thresholds_is_decided_by_line_median ... ok
+test italic_overhang_over_a_real_space_still_splits_words ... ok
+test large_vertical_gap_starts_a_new_block ... ok
+test line_tracking_is_the_median_gap_inside_words ... ok
+test line_tracking_is_zero_without_extra_gaps_or_pairs ... ok
+test lines_come_top_to_bottom_and_words_left_to_right ... ok
+test raised_glyph_of_almost_full_size_is_its_own_line ... ok
+test ppt_tracked_titles_and_labels_are_whole_words ... ok
+test rotated_text_has_no_tracking ... ok
+test script_sized_glyph_overlapping_the_host_is_its_own_line ... ok
+test single_letter_words_stay_split ... ok
+test spaces_come_from_geometry_not_from_the_text_stream ... ok
+test style_changes_inside_a_word_make_separate_spans ... ok
+test superscript_stays_in_the_line_as_its_own_span ... ok
+test thesis_double_spaced_body_forms_few_blocks ... ok
+test three_cell_row_with_moderate_gaps_is_three_fragments ... ok
+test tracked_letters_join_but_word_gaps_still_split ... ok
+test two_word_line_with_a_two_em_gap_is_two_fragments ... ok
+test wide_justified_spaces_do_not_fragment_a_line ... ok
+test widely_tracked_label_joins ... ok
+test xls_page0_blocks_detect_right_aligned_number_column ... ok
+test xls_page0_line_boxes_do_not_overlap_vertically ... ok
+test xls_page0_metric_label_and_value_share_a_line_far_apart ... ok
+test xls_page1_words_split_where_glyphs_are_far_apart ... ok
+
+test result: ok. 37 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests sp_pdf
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests sp_reflow
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

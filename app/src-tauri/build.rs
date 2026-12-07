@@ -16,10 +16,12 @@ const COMMANDS: &[&str] = &[
     "import_ocr_language",
     "remove_ocr_language",
     "save_signature_image",
+    "clean_signature_photo",
     "list_form_fields",
     "list_annotations",
     "page_text_rects",
     "page_text",
+    "page_blocks",
     "set_unsaved_changes",
     "close_discarding_changes",
 ];
