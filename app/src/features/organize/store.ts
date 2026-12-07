@@ -4,6 +4,7 @@
  * desaparecen al quitar el archivo.
  */
 
+import { forgetPageText } from "../text/usePageText";
 import { create } from "zustand";
 import { SpError, closeDocument, openDocument } from "../../ipc/client";
 import type { PageSize } from "../../ipc/types";
@@ -123,6 +124,7 @@ const empty = (): Lists => ({
 });
 
 function close(docId: string): void {
+  forgetPageText(docId);
   void closeDocument(docId).catch((e: unknown) => console.warn("No se pudo cerrar el documento en el backend", e));
 }
 

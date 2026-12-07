@@ -76,5 +76,17 @@
     background: var(--color-app-line);
     border-radius: 9999px;
   }
+  /* Texto seleccionable sobre la imagen de la página: solo se ve la selección. */
+  .text-layer .end-of-content {
+    position: absolute;
+    inset: 100% 0 0;
+    z-index: -1;
+    user-select: none;
+  }
+  .text-layer[data-selecting] .end-of-content { top: 0; }
+  .text-layer ::selection {
+    color: transparent;
+    background: color-mix(in srgb, var(--color-brand-wine-hi) 45%, transparent);
+  }
 }
 

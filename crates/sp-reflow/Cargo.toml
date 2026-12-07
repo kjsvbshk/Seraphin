@@ -15,6 +15,8 @@ sp-core = { path = "../sp-core" }
 # Aviso de depuración cuando una página supera el tope de trazos de la estrategia reglada
 # (ya en el lockfile y en THIRD_PARTY_LICENSES.md por sp-pdf; MIT).
 tracing = "0.1"
+# El texto seleccionable viaja por IPC; ya en el árbol (MIT/Apache-2.0).
+serde = { version = "1", features = ["derive"] }
 
 [dev-dependencies]
 # PDF de ejemplo locales por papel (crate interno, sin dependencias).

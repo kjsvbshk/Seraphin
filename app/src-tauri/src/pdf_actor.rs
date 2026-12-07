@@ -15,6 +15,7 @@ use serde::Serialize;
 use sp_convert::PdfInspector;
 use sp_core::{ErrorCode, SpError, SpResult};
 use sp_pdf::{PdfDoc, PdfService};
+use sp_reflow::{SelectableText, selectable_text};
 use std::collections::HashMap;
 use std::num::NonZeroUsize;
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -90,6 +91,12 @@ enum Req {
     IsEncrypted {
         doc_id: String,
         reply: Sender<SpResult<bool>>,
+    },
+    /// El texto seleccionable de una página. Una petición por página, como `PageNeedsOcr`.
+    PageText {
+        doc_id: String,
+        index: usize,
+        reply: Sender<SpResult<SelectableText>>,
     },
 }
 
@@ -175,6 +182,23 @@ impl PdfHandle {
         let (reply, rx) = bounded(1);
         self.tx
             .send(Req::PageNeedsOcr {
+                doc_id: doc_id.to_owned(),
+                index,
+                reply,
+            })
+            .map_err(|_| gone())?;
+        rx.recv().map_err(|_| gone())?
+    }
+
+    /// El texto seleccionable de la página `index` (base 0) de un documento abierto: líneas de
+    /// palabras con su caja, en puntos de la página como la enseña el visor.
+    ///
+    /// # Errors
+    /// `Unsupported` si el documento no está abierto o la página no existe; los de PDFium.
+    pub fn page_text(&self, doc_id: &str, index: usize) -> SpResult<SelectableText> {
+        let (reply, rx) = bounded(1);
+        self.tx
+            .send(Req::PageText {
                 doc_id: doc_id.to_owned(),
                 index,
                 reply,
@@ -355,6 +379,13 @@ impl<'a> Actor<'a> {
             Req::IsEncrypted { doc_id, reply } => {
                 let _ = reply.send(self.doc(&doc_id).map(PdfDoc::is_encrypted));
             }
+            Req::PageText {
+                doc_id,
+                index,
+                reply,
+            } => {
+                let _ = reply.send(self.page_text(&doc_id, index));
+            }
         }
     }
 
@@ -362,6 +393,11 @@ impl<'a> Actor<'a> {
         self.docs
             .get(doc_id)
             .ok_or_else(|| SpError::with_detail(ErrorCode::Unsupported, "documento cerrado"))
+    }
+
+    fn page_text(&self, doc_id: &str, index: usize) -> SpResult<SelectableText> {
+        // Solo los caracteres: este hilo también sirve los renders.
+        Ok(selectable_text(&self.doc(doc_id)?.page_glyphs(index)?))
     }
 
     fn page_needs_ocr(&self, doc_id: &str, index: usize) -> SpResult<bool> {
@@ -441,5 +477,150 @@ mod tests {
             .unwrap_err();
         assert_eq!(err.code, ErrorCode::Cancelled);
         assert_eq!(seen, [0], "tras cancelar no se pide ninguna página más");
+    }
+
+    /// Una página de 300 × 200 con «Hola» en Helvetica 20 con la base en (50, 100) del PDF.
+    fn hola(
+        crop: Option<[i64; 4]>,
+        rotate: Option<i64>,
+        content: &str,
+    ) -> (tempfile::TempDir, PathBuf) {
+        use lopdf::{Dictionary, Document, Object, Stream, dictionary};
+        let mut doc = Document::with_version("1.5");
+        let pages_id = doc.new_object_id();
+        let font = doc.add_object(dictionary! {
+            "Type" => "Font", "Subtype" => "Type1", "BaseFont" => "Helvetica",
+        });
+        let stream = doc.add_object(Stream::new(Dictionary::new(), content.as_bytes().to_vec()));
+        let ints = |v: [i64; 4]| Object::Array(v.iter().map(|n| Object::Integer(*n)).collect());
+        let mut page = dictionary! {
+            "Type" => "Page", "Parent" => pages_id,
+            "MediaBox" => ints([0, 0, 300, 200]),
+            "Contents" => stream,
+            "Resources" => dictionary! { "Font" => dictionary! { "F1" => font } },
+        };
+        if let Some(crop) = crop {
+            page.set("CropBox", ints(crop));
+        }
+        if let Some(rotate) = rotate {
+            page.set("Rotate", rotate);
+        }
+        let page_id = doc.add_object(page);
+        doc.objects.insert(
+            pages_id,
+            Object::Dictionary(dictionary! {
+                "Type" => "Pages", "Kids" => vec![page_id.into()], "Count" => 1,
+            }),
+        );
+        let catalog = doc.add_object(dictionary! { "Type" => "Catalog", "Pages" => pages_id });
+        doc.trailer.set("Root", catalog);
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("hola.pdf");
+        doc.save(&path).unwrap();
+        (dir, path)
+    }
+
+    const HOLA: &str = "BT /F1 20 Tf 50 100 Td (Hola) Tj ET";
+
+    /// La caja que ocupa todo el texto y el texto seguido.
+    fn extent(text: &sp_reflow::SelectableText) -> (String, [f32; 4]) {
+        let words: Vec<_> = text.lines.iter().flatten().collect();
+        let said = words.iter().map(|w| w.text.as_str()).collect();
+        let x0 = words.iter().map(|w| w.x).fold(f32::MAX, f32::min);
+        let y0 = words.iter().map(|w| w.y).fold(f32::MAX, f32::min);
+        let x1 = words.iter().map(|w| w.x + w.w).fold(f32::MIN, f32::max);
+        let y1 = words.iter().map(|w| w.y + w.h).fold(f32::MIN, f32::max);
+        (said, [x0, y0, x1, y1])
+    }
+
+    fn page_text_of(
+        crop: Option<[i64; 4]>,
+        rotate: Option<i64>,
+        content: &str,
+    ) -> sp_reflow::SelectableText {
+        let pdf = PdfHandle::spawn(&repo().join("vendor/pdfium/bin")).unwrap();
+        let (_dir, path) = hola(crop, rotate, content);
+        let info = pdf.open(&path, None).unwrap();
+        pdf.page_text(&info.doc_id, 0).unwrap()
+    }
+
+    fn near(a: f32, b: f32, tolerance: f32) -> bool {
+        (a - b).abs() <= tolerance
+    }
+
+    #[test]
+    fn page_text_returns_words_in_viewer_space() {
+        let (said, [x0, y0, x1, y1]) = extent(&page_text_of(None, None, HOLA));
+        assert_eq!(said, "Hola");
+        // «Hola» en Helvetica 20 mide 41,1 de ancho; su base está a 200 − 100 de arriba.
+        assert!(near(x0, 50.0, 2.0) && near(x1, 91.1, 2.0), "{x0} {x1}");
+        assert!(
+            y0 > 78.0 && y0 < 90.0 && y1 > 100.0 && y1 < 108.0,
+            "{y0} {y1}"
+        );
+    }
+
+    #[test]
+    fn page_text_rotated_page() {
+        // Girada 90°: la página se ve de 200 × 300 y el texto baja desde (100, 50).
+        let (said, [x0, y0, x1, y1]) = extent(&page_text_of(None, Some(90), HOLA));
+        assert_eq!(said, "Hola");
+        assert!(near(y0, 50.0, 2.0) && near(y1, 91.1, 2.0), "{y0} {y1}");
+        assert!(
+            x0 > 90.0 && x1 < 125.0 && x0 < 100.5 && x1 > 99.5,
+            "{x0} {x1}"
+        );
+    }
+
+    #[test]
+    fn page_text_rotated_page_keeps_lines_and_words() {
+        let two = "BT /F1 20 Tf 50 150 Td (Uno dos) Tj 0 -30 Td (Tres cuatro) Tj ET";
+        for rotate in [90, 180, 270] {
+            let found = page_text_of(None, Some(rotate), two);
+            let said: Vec<Vec<&str>> = found
+                .lines
+                .iter()
+                .map(|l| l.iter().map(|w| w.text.as_str()).collect())
+                .collect();
+            assert_eq!(
+                said,
+                [vec!["Uno", "dos"], vec!["Tres", "cuatro"]],
+                "giro {rotate}"
+            );
+        }
+    }
+
+    #[test]
+    fn page_text_cropped_page() {
+        // Recorte desplazado 20 a la derecha y 20 desde arriba (200 − 180).
+        let (said, [x0, y0, _, y1]) = extent(&page_text_of(Some([20, 30, 280, 180]), None, HOLA));
+        assert_eq!(said, "Hola");
+        assert!(near(x0, 30.0, 2.0), "{x0}");
+        assert!(
+            y0 > 58.0 && y0 < 70.0 && y1 > 80.0 && y1 < 88.0,
+            "{y0} {y1}"
+        );
+    }
+
+    #[test]
+    fn page_text_page_without_text_is_empty() {
+        let found = page_text_of(None, None, "0 0 300 200 re f");
+        assert!(found.lines.is_empty());
+        assert!(!found.truncated);
+    }
+
+    #[test]
+    fn page_text_unknown_doc_or_page() {
+        let pdf = PdfHandle::spawn(&repo().join("vendor/pdfium/bin")).unwrap();
+        assert_eq!(
+            pdf.page_text("no-existe", 0).unwrap_err().code,
+            ErrorCode::Unsupported
+        );
+        let (_dir, path) = hola(None, None, HOLA);
+        let info = pdf.open(&path, None).unwrap();
+        assert_eq!(
+            pdf.page_text(&info.doc_id, 1).unwrap_err().code,
+            ErrorCode::Unsupported
+        );
     }
 }

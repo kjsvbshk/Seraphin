@@ -1,3 +1,4 @@
+import { forgetPageText } from "../text/usePageText";
 import { create } from "zustand";
 import { SpError, closeDocument, openDocument } from "../../ipc/client";
 import type { DocInfo } from "../../ipc/types";
@@ -102,7 +103,10 @@ export const useViewer = create<ViewerState>((set, get) => {
       const idx = tabs.findIndex((t) => t.id === id);
       if (idx < 0) return;
       const doc = tabs[idx].doc;
-      if (doc) void closeDocument(doc.doc_id).catch(warnClose);
+      if (doc) {
+        forgetPageText(doc.doc_id);
+        void closeDocument(doc.doc_id).catch(warnClose);
+      }
       const rest = tabs.filter((t) => t.id !== id);
       let next = activeId;
       if (activeId === id) next = (rest[idx] ?? rest[idx - 1])?.id ?? null;

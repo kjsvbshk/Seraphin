@@ -20,6 +20,7 @@ export function Toolbar({
   onZoom,
   onGoto,
   label = "Visor",
+  notice,
   children,
 }: {
   zoom: Zoom;
@@ -28,6 +29,8 @@ export function Toolbar({
   onZoom: (z: Zoom) => void;
   onGoto: (index: number) => void;
   label?: string;
+  /** Algo que decir de la página a la vista (p. ej. que no tiene texto). */
+  notice?: string;
   /** Controles propios de quien la usa, al final. */
   children?: ReactNode;
 }) {
@@ -79,6 +82,11 @@ export function Toolbar({
         <span className="sr-only">{`Página ${page + 1} de ${pageCount}`}</span>
       </form>
       {children}
+      {notice && (
+        <p role="status" title={notice} className="ml-auto min-w-0 truncate text-xs text-app-muted">
+          {notice}
+        </p>
+      )}
     </div>
   );
 }

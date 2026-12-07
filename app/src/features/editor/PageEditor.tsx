@@ -11,6 +11,8 @@ import { pageUrl } from "../../ipc/client";
 import type { PageSize } from "../../ipc/types";
 import { Button } from "../../ui/Button";
 import { FOCUS_RING } from "../../ui/focus";
+import { TextLayer } from "../text/TextLayer";
+import { usePageText } from "../text/usePageText";
 import type { Zoom } from "../viewer/store";
 import { Toolbar } from "../viewer/Toolbar";
 import { describe, ElementLayer, type EditorItem } from "./ElementLayer";
@@ -88,6 +90,8 @@ export function PageEditor({
   const scroller = useRef<HTMLDivElement>(null);
   const surface = useRef<HTMLDivElement>(null);
   const drag = useRef<Drag | null>(null);
+  /** Dónde se pulsó sobre una palabra: si no hay arrastre, fue un clic y deselecciona. */
+  const textPress = useRef<Point | null>(null);
 
   const total = pages.length;
   const current = Math.min(Math.max(1, page), Math.max(1, total));
@@ -96,6 +100,7 @@ export function PageEditor({
   const scale = width / size[0];
   const shown = items.filter((i) => i.page === current);
   const selected = shown.find((i) => i.id === selectedId);
+  const text = usePageText(docId, current - 1, total > 0);
 
   useLayoutEffect(() => {
     const el = scroller.current;
@@ -157,7 +162,13 @@ export function PageEditor({
   const onPointerDown = (e: PointerEvent) => {
     if (e.button !== 0) return;
     if (tool === "select") {
-      onSelect(null);
+      // Sobre una palabra puede empezar una selección de texto: el elemento elegido se queda
+      // hasta saber si fue solo un clic. Sin capturar el puntero: la selección es del navegador.
+      if (e.target instanceof Element && e.target.closest("[data-word]")) textPress.current = [e.clientX, e.clientY];
+      else {
+        textPress.current = null;
+        onSelect(null);
+      }
       return;
     }
     // Sin seleccionar la imagen ni robar el foco al elemento que se va a crear.
@@ -189,6 +200,9 @@ export function PageEditor({
   };
 
   const endDrag = (e: PointerEvent, cancelled: boolean) => {
+    const pressed = textPress.current;
+    textPress.current = null;
+    if (pressed && !cancelled && Math.hypot(e.clientX - pressed[0], e.clientY - pressed[1]) < CLICK_PX) onSelect(null);
     const d = drag.current;
     drag.current = null;
     setDraft(null);
@@ -257,6 +271,9 @@ export function PageEditor({
           )}
           {src && broken !== src && (
             <img src={src} alt="" draggable={false} onError={() => setBroken(src)} className="pointer-events-none block h-full w-full" />
+          )}
+          {text?.status === "ready" && text.text.lines.length > 0 && (
+            <TextLayer text={text.text} scale={scale} selectable={tool === "select"} />
           )}
           <ElementLayer
             items={shown}

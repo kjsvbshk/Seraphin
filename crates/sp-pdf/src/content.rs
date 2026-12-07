@@ -261,6 +261,17 @@ impl PdfDoc<'_> {
         self.extract(index, None, None)
     }
 
+    /// Solo los caracteres de la página `index`, como en [`PageContent::glyphs`]: no recorre
+    /// imágenes ni caminos (para quien solo necesita el texto y su sitio).
+    ///
+    /// # Errors
+    /// Los mismos que [`PdfDoc::extract_page`].
+    pub fn page_glyphs(&self, index: usize) -> SpResult<Vec<Glyph>> {
+        let page = self.page(index)?;
+        let geom = PageGeom::of(&page);
+        Ok(read_glyphs(&page, &geom)?.0)
+    }
+
     /// `budget`: tope de píxeles de las imágenes que se decodifican; `None`, sin imágenes.
     /// `covering`: ver [`PdfDoc::extract_page_skipping_covering`].
     fn extract(

@@ -3706,6 +3706,7 @@ dependencies = [
  "crossbeam-channel",
  "dunce",
  "image",
+ "lopdf",
  "lru",
  "seraphin-pdf-app",
  "serde",
@@ -3718,6 +3719,7 @@ dependencies = [
  "sp-office",
  "sp-organize",
  "sp-pdf",
+ "sp-reflow",
  "sp-sign",
  "tauri",
  "tauri-build",
@@ -4198,6 +4200,7 @@ dependencies = [
 name = "sp-reflow"
 version = "1.0.0"
 dependencies = [
+ "serde",
  "sp-core",
  "sp-examples",
  "sp-pdf",

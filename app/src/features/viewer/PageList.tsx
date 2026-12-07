@@ -1,5 +1,7 @@
 import { useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type Ref } from "react";
 import { pageUrl } from "../../ipc/client";
+import { TextLayer } from "../text/TextLayer";
+import { usePageText, type PageTextState } from "../text/usePageText";
 import type { Tab } from "./store";
 import { visiblePages } from "./visible";
 
@@ -11,6 +13,58 @@ const OVERSCAN = 2;
 
 export interface PageListHandle {
   scrollToPage: (index: number) => void;
+  /** Selecciona todo el texto de la página `index`, si está a la vista y tiene. */
+  selectPageText: (index: number) => void;
+}
+
+const NO_TEXT = "Esta página es una imagen: no tiene texto que seleccionar. Puedes dárselo con PDF con OCR.";
+const TRUNCATED = "Esta página tiene muchísimo texto: solo se puede seleccionar una parte.";
+
+/** Qué decir del texto de la página a la vista, si hay algo que decir. */
+export function pageNotice(state: PageTextState | undefined): string | undefined {
+  if (state?.status !== "ready") return undefined;
+  if (state.text.truncated) return TRUNCATED;
+  return state.text.lines.length === 0 ? NO_TEXT : undefined;
+}
+
+/** Una página montada: su imagen y, encima, su texto seleccionable. */
+function Page({
+  docId,
+  index,
+  top,
+  left,
+  width,
+  height,
+  scale,
+  dpr,
+}: {
+  docId: string;
+  index: number;
+  top: number;
+  left: number;
+  width: number;
+  height: number;
+  /** Píxeles CSS por punto. */
+  scale: number;
+  dpr: number;
+}) {
+  const text = usePageText(docId, index);
+  return (
+    <div
+      data-page={index}
+      className="absolute overflow-hidden rounded-sm border border-app-line bg-app-card"
+      style={{ top, left, width, height }}
+    >
+      <img
+        src={pageUrl(docId, index, width * dpr)}
+        alt={`Página ${index + 1}`}
+        decoding="async"
+        draggable={false}
+        className="pointer-events-none block h-full w-full select-none"
+      />
+      {text?.status === "ready" && text.text.lines.length > 0 && <TextLayer text={text.text} scale={scale} selectable />}
+    </div>
+  );
 }
 
 interface Props {
@@ -77,6 +131,15 @@ export function PageList({ tab, onPageChange, ref }: Props) {
         pinnedTop.current = el.scrollTop;
       }
     },
+    selectPageText(index: number) {
+      const layer = scroller.current?.querySelector(`[data-page="${index}"] [data-text-layer]`);
+      const selection = window.getSelection();
+      if (!layer || !selection) return;
+      const range = document.createRange();
+      range.selectNodeContents(layer);
+      selection.removeAllRanges();
+      selection.addRange(range);
+    },
   }));
 
   // Al cambiar el zoom o el ancho, mantener la página actual en pantalla.
@@ -125,22 +188,20 @@ export function PageList({ tab, onPageChange, ref }: Props) {
       className="scroll-thin h-full overflow-auto bg-app-bg outline-none focus-visible:shadow-[inset_0_0_0_1px_var(--color-brand-wine-hi)]"
     >
       <div className="relative" style={{ height: layout.total, width: layout.innerW }}>
-        {visible.map((i) => (
-          <img
-            key={i}
-            src={pageUrl(doc?.doc_id ?? "", i, layout.widths[i] * dpr)}
-            alt={`Página ${i + 1}`}
-            decoding="async"
-            draggable={false}
-            className="absolute rounded-sm border border-app-line bg-app-card"
-            style={{
-              top: layout.offsets[i],
-              left: (layout.innerW - layout.widths[i]) / 2,
-              width: layout.widths[i],
-              height: layout.heights[i],
-            }}
-          />
-        ))}
+        {doc &&
+          visible.map((i) => (
+            <Page
+              key={i}
+              docId={doc.doc_id}
+              index={i}
+              top={layout.offsets[i]}
+              left={(layout.innerW - layout.widths[i]) / 2}
+              width={layout.widths[i]}
+              height={layout.heights[i]}
+              scale={layout.widths[i] / doc.pages[i][0]}
+              dpr={dpr}
+            />
+          ))}
       </div>
     </div>
   );

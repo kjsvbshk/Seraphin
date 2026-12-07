@@ -10,6 +10,7 @@ import type {
   JobSpec,
   OcrLanguage,
   PendingOpen,
+  SelectableText,
   SpErrorPayload,
   TextLines,
   TextStatus,
@@ -66,6 +67,11 @@ export function openDocument(path: string, password?: string): Promise<DocInfo> 
 
 export function closeDocument(docId: string): Promise<void> {
   return call("close_document", { docId });
+}
+
+/** El texto seleccionable de la página `page` (desde 0) de un documento abierto. */
+export function pageText(docId: string, page: number): Promise<SelectableText> {
+  return call("page_text", { docId, page });
 }
 
 export function submitJob(spec: JobSpec): Promise<string> {

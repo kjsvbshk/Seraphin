@@ -19,6 +19,7 @@ const COMMANDS: &[&str] = &[
     "list_form_fields",
     "list_annotations",
     "page_text_rects",
+    "page_text",
     "set_unsaved_changes",
     "close_discarding_changes",
 ];

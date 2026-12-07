@@ -138,6 +138,23 @@ export interface ExistingAnnotation extends AnnotationRef {
 /** Las líneas de texto de una página, cada una con el recuadro de cada palabra (sin el texto). */
 export type TextLines = Box2[][];
 
+/** Una palabra del documento y dónde está, en puntos de la página como la enseña el visor. */
+export interface SelectableWord {
+  text: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** El texto seleccionable de una página (espejo de `sp_reflow::SelectableText`). */
+export interface SelectableText {
+  /** De arriba abajo; en cada línea, de izquierda a derecha. */
+  lines: SelectableWord[][];
+  /** La página tenía más palabras de las que se devuelven. */
+  truncated: boolean;
+}
+
 /** Operación de «docops» (espejo de `sp_docops::DocOp`, con `op` como etiqueta). */
 export type DocOperation =
   | { op: "protect"; new_password: string }

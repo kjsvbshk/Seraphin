@@ -20,6 +20,7 @@ import {
   importOcrLanguage,
   listAnnotations,
   ocrLanguages,
+  pageText,
   pageTextRects,
   removeOcrLanguage,
   revealInFolder,
@@ -250,5 +251,13 @@ describe("listAnnotations / pageTextRects", () => {
     expect(invoke).toHaveBeenCalledWith("list_annotations", { path: "C:/a.pdf", password: null });
     await pageTextRects("C:/a.pdf", 3, "clave");
     expect(invoke).toHaveBeenCalledWith("page_text_rects", { path: "C:/a.pdf", password: "clave", page: 3 });
+  });
+});
+
+describe("pageText", () => {
+  it("invoca page_text con el documento y la página (base 0)", async () => {
+    invoke.mockResolvedValue({ lines: [], truncated: false });
+    await expect(pageText("doc-1", 4)).resolves.toEqual({ lines: [], truncated: false });
+    expect(invoke).toHaveBeenCalledWith("page_text", { docId: "doc-1", page: 4 });
   });
 });

@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, type RefObject } from "react";
 import { Button } from "../../ui/Button";
 import { Card } from "../../ui/Card";
 import { Tabs } from "../../ui/Tabs";
-import { PageList, type PageListHandle } from "./PageList";
+import { usePageText } from "../text/usePageText";
+import { PageList, pageNotice, type PageListHandle } from "./PageList";
 import { PasswordPrompt } from "./PasswordPrompt";
 import { gotoIndex, viewerKeyAction } from "./keys";
 import { useViewer, type Tab } from "./store";
@@ -53,6 +54,9 @@ export function Viewer() {
   const setPage = useViewer((s) => s.setPage);
   const listRef = useRef<PageListHandle>(null);
   const active = tabs.find((t) => t.id === activeId);
+  const ready = active?.status === "ready" ? active.doc : undefined;
+  // La misma lectura que hace la página a la vista: no se pide dos veces.
+  const notice = pageNotice(usePageText(ready?.doc_id, active?.page ?? 0));
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -87,6 +91,12 @@ export function Viewer() {
             setZoom(cur.id, stepZoom(cur.zoom, action.dir));
           }
           break;
+        case "selectPage":
+          if (cur?.status === "ready") {
+            e.preventDefault();
+            listRef.current?.selectPageText(cur.page);
+          }
+          break;
         case "goto":
           if (cur?.status === "ready" && cur.doc) {
             e.preventDefault();
@@ -117,6 +127,7 @@ export function Viewer() {
           zoom={active.zoom}
           page={active.page}
           pageCount={active.doc.page_count}
+          notice={notice}
           onZoom={(z) => setZoom(active.id, z)}
           onGoto={(i) => {
             setPage(active.id, i);

@@ -6,7 +6,7 @@ use std::fs;
 use std::path::Path;
 
 const FORBIDDEN_PREFIXES: [&str; 5] = ["fs:", "shell:", "http:", "process:", "opener:"];
-const OWN_COMMANDS: [&str; 20] = [
+const OWN_COMMANDS: [&str; 21] = [
     "open_document",
     "close_document",
     "submit_job",
@@ -25,6 +25,7 @@ const OWN_COMMANDS: [&str; 20] = [
     "list_form_fields",
     "list_annotations",
     "page_text_rects",
+    "page_text",
     "set_unsaved_changes",
     "close_discarding_changes",
 ];

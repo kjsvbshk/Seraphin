@@ -6,6 +6,7 @@ use crate::pdf_actor::{DocInfo, PdfHandle};
 use serde_json::Value;
 use sp_convert::{Capabilities, EngineStatus, Format, Registry};
 use sp_core::{ErrorCode, JobId, JobQueue, JobSpec, OutputTarget, SpError, SpResult};
+use sp_reflow::SelectableText;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError, RwLock};
@@ -285,6 +286,20 @@ pub async fn open_document(
         .map_err(join_err)??;
     state.allowed.allow_doc(&info.doc_id, canon);
     Ok(info)
+}
+
+/// El texto seleccionable de la página `page` (base 0) de un documento abierto, para pintarlo
+/// encima de su imagen. No se registra: es contenido del documento.
+#[tauri::command]
+pub async fn page_text(
+    state: State<'_, AppState>,
+    doc_id: String,
+    page: u32,
+) -> Result<SelectableText, SpError> {
+    let pdf = state.pdf.clone();
+    tauri::async_runtime::spawn_blocking(move || pdf.page_text(&doc_id, page as usize))
+        .await
+        .map_err(join_err)?
 }
 
 #[tauri::command]

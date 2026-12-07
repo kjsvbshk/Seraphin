@@ -312,6 +312,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::open_document,
             commands::close_document,
+            commands::page_text,
             commands::submit_job,
             commands::cancel_job,
             commands::reveal_in_folder,

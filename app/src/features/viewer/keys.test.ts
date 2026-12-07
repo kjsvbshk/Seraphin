@@ -23,8 +23,14 @@ describe("viewerKeyAction", () => {
     expect(viewerKeyAction(k("Tab", { ctrlKey: true, shiftKey: true }))).toEqual({ type: "cycleTab", dir: -1 });
     expect(viewerKeyAction(k("=", { ctrlKey: true }))).toEqual({ type: "zoom", dir: 1 });
     expect(viewerKeyAction(k("-", { ctrlKey: true }))).toEqual({ type: "zoom", dir: -1 });
-    expect(viewerKeyAction(k("a", { ctrlKey: true }))).toBeNull();
     expect(viewerKeyAction(k("a"))).toBeNull();
+  });
+
+  it("Ctrl+A selecciona el texto de la página, salvo dentro de un campo", () => {
+    expect(viewerKeyAction(k("a", { ctrlKey: true }))).toEqual({ type: "selectPage" });
+    expect(viewerKeyAction(k("A", { ctrlKey: true }))).toEqual({ type: "selectPage" });
+    expect(viewerKeyAction(k("a", { ctrlKey: true, targetTag: "INPUT" }))).toBeNull();
+    expect(viewerKeyAction(k("a", { ctrlKey: true, editable: true }))).toBeNull();
   });
 });
 

@@ -12,4 +12,11 @@ describe("Toolbar", () => {
     expect(input.className).toContain("w-14");
     expect(input.className).not.toContain("w-full");
   });
+
+  it("enseña el aviso que le pasan como estado", () => {
+    const { rerender } = render(<Toolbar zoom="fit" page={0} pageCount={3} onZoom={() => {}} onGoto={() => {}} />);
+    expect(screen.queryByRole("status")).toBeNull();
+    rerender(<Toolbar zoom="fit" page={0} pageCount={3} onZoom={() => {}} onGoto={() => {}} notice="Esta página es una imagen" />);
+    expect(screen.getByRole("status").textContent).toBe("Esta página es una imagen");
+  });
 });
