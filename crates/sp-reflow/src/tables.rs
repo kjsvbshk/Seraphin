@@ -107,6 +107,18 @@ pub enum TableKind {
     Aligned,
 }
 
+/// Borde de un lado de una celda: grosor (pt) y color.
+pub type Border = Option<(f32, Rgba)>;
+
+/// Bordes de una celda tal como están trazados en el PDF (solo tablas de rejilla real).
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct CellBorders {
+    pub top: Border,
+    pub right: Border,
+    pub bottom: Border,
+    pub left: Border,
+}
+
 /// Tabla detectada en una página.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Table {
@@ -118,6 +130,11 @@ pub struct Table {
     pub row_edges: Vec<f32>,
     /// Por filas; una por posición salvo las cubiertas por una celda combinada.
     pub cells: Vec<Cell>,
+    /// Bordes de cada celda de `cells` (mismo orden) en las tablas de rejilla real de la ruta de
+    /// Word (`grid_tables`); vacío en el resto (los escritores ponen sus bordes de siempre).
+    pub borders: Vec<CellBorders>,
+    /// Las alturas de fila son las del PDF y no deben crecer (formularios).
+    pub exact_rows: bool,
     /// Índice en `cells` de la celda que cubre cada posición (`r * cols + c`). Si alguien edita
     /// `cells` a mano y deja de cuadrar, [`Table::cell`] busca linealmente.
     slots: Vec<Option<usize>>,
@@ -153,6 +170,8 @@ impl Table {
             col_edges,
             row_edges,
             cells,
+            borders: Vec::new(),
+            exact_rows: false,
             slots,
         }
     }
@@ -367,7 +386,7 @@ fn nearest(edges: &[f32], v: f32) -> usize {
 
 // ---------- estrategia reglada ----------
 
-fn is_white(c: Rgba) -> bool {
+pub(crate) fn is_white(c: Rgba) -> bool {
     c.0 >= WHITE && c.1 >= WHITE && c.2 >= WHITE
 }
 
@@ -468,7 +487,7 @@ fn ruled_specs(lines: &[Line], paths: &[PathObj], page: Rect) -> Vec<Spec> {
             let visible = match p.kind {
                 PathKind::FilledRect => p.fill.is_some(),
                 PathKind::Line => p.fill.or(p.stroke).is_some_and(|c| !is_white(c)),
-                PathKind::Other => false,
+                PathKind::RoundedRect | PathKind::Polyline | PathKind::Other => false,
             };
             visible && p.bbox.width() * p.bbox.height() <= BACKGROUND_AREA * page_area
         })
@@ -1158,7 +1177,7 @@ fn split_by_column(word: &Word, edges: &[f32]) -> Vec<(Option<usize>, Word)> {
     out
 }
 
-fn make_cell(
+pub(crate) fn make_cell(
     row: usize,
     col: usize,
     rowspan: usize,
@@ -1239,6 +1258,7 @@ mod tests {
                 fill: Some(Rgba(200, 200, 200, 255)),
                 stroke: None,
                 stroke_width: 0.0,
+                segments: Vec::new(),
             })
             .collect();
         let group: Vec<&PathObj> = rects.iter().collect();

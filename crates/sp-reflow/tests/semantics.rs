@@ -6,7 +6,7 @@ use std::path::PathBuf;
 
 use sp_core::ErrorCode;
 use sp_pdf::{Glyph, PageContent, Rect, Rgba, test_service};
-use sp_reflow::{DocItem, DocumentAnalyzer, analyze_document};
+use sp_reflow::{DocItem, DocumentAnalyzer, PageMode, ShapeKind, analyze_document};
 
 // ---------- utilidades sintéticas ----------
 
@@ -953,4 +953,365 @@ fn finish_checked_stops_between_pages_when_the_check_fails() {
         texts(&checked.items),
         texts(&analyzer().finish().unwrap().items)
     );
+}
+
+// ---------- líneas «izquierda … derecha» (spec 2026-12-08 §6.7) ----------
+
+/// Ancho de `text` con [`text_at`].
+fn width(text: &str, st: Style) -> f32 {
+    text.chars()
+        .map(|c| if c == ' ' { 0.3 } else { 0.5 } * st.size)
+        .sum()
+}
+
+/// `text` acabando en `x1`.
+fn right_at(text: &str, x1: f32, baseline: f32, st: Style) -> Vec<Glyph> {
+    text_at(text, x1 - width(text, st), baseline, st)
+}
+
+#[test]
+fn left_and_right_parts_of_a_row_become_one_tabbed_item_in_reading_order() {
+    let right = 72.0 + width(FULL, BODY);
+    let mut g = text_at(FULL, 72.0, 150.0, BODY);
+    g.extend(text_at("Cargo Senior", 72.0, 200.0, BOLD));
+    g.extend(right_at("Nov 2025 – Sep 2026", right, 200.0, BODY));
+    g.extend(text_at("Empresa SAS", 72.0, 214.0, BODY));
+    g.extend(right_at("Bogota, Colombia", right, 214.0, BODY));
+    g.extend(text_at(FULL, 72.0, 300.0, BODY));
+    let items = analyze_document(&[page(g)]).unwrap();
+    let tabbed: Vec<&DocItem> = items
+        .iter()
+        .filter(|i| matches!(i, DocItem::Tabbed { .. }))
+        .collect();
+    assert_eq!(tabbed.len(), 1, "{:?}", texts(&items));
+    assert_eq!(
+        tabbed[0].text(),
+        "Cargo Senior Nov 2025 – Sep 2026\nEmpresa SAS Bogota, Colombia"
+    );
+    let DocItem::Tabbed { rows, right_edge } = tabbed[0] else {
+        unreachable!()
+    };
+    assert_eq!(rows.len(), 2);
+    assert!((right_edge - right).abs() < 1.0);
+    // En su sitio: entre las dos líneas de prosa.
+    let at = items
+        .iter()
+        .position(|i| matches!(i, DocItem::Tabbed { .. }))
+        .unwrap();
+    assert!(at > 0 && at < items.len() - 1, "{:?}", texts(&items));
+}
+
+#[test]
+fn two_columns_of_prose_are_not_tabbed_rows() {
+    let left = "alfa beta gama delta";
+    let right_text = "uno dos tres cuatro cinco";
+    let right = 72.0 + width(FULL, BODY);
+    let mut g = text_at(FULL, 72.0, 120.0, BODY);
+    for k in 0..5 {
+        let y = 200.0 + 14.0 * k as f32;
+        g.extend(text_at(left, 72.0, y, BODY));
+        g.extend(right_at(right_text, right, y, BODY));
+    }
+    let items = analyze_document(&[page(g)]).unwrap();
+    assert!(
+        !items.iter().any(|i| matches!(i, DocItem::Tabbed { .. })),
+        "{:?}",
+        texts(&items)
+    );
+}
+
+// ---------- filetes (spec 2026-12-08 §6.7) ----------
+
+fn hline(x0: f32, x1: f32, y: f32) -> sp_pdf::PathObj {
+    sp_pdf::PathObj {
+        z: 0,
+        bbox: Rect {
+            x0,
+            y0: y - 0.4,
+            x1,
+            y1: y + 0.4,
+        },
+        kind: sp_pdf::PathKind::Line,
+        fill: None,
+        stroke: Some(Rgba(0, 0, 0, 255)),
+        stroke_width: 0.4,
+        segments: Vec::new(),
+    }
+}
+
+fn with_paths(glyphs: Vec<Glyph>, paths: Vec<sp_pdf::PathObj>) -> PageContent {
+    PageContent {
+        paths,
+        ..page(glyphs)
+    }
+}
+
+#[test]
+fn a_full_width_rule_under_a_heading_follows_it() {
+    let big = Style { size: 16.0, ..BOLD };
+    let mut g = text_at("Resumen", 72.0, 100.0, big);
+    g.extend(text_at(FULL, 72.0, 140.0, BODY));
+    g.extend(text_at(FULL, 72.0, 154.0, BODY));
+    let paths = vec![hline(72.0, 540.0, 108.0), hline(72.0, 540.0, 108.2)];
+    let items = analyze_document(&[with_paths(g, paths)]).unwrap();
+    let kinds: Vec<&str> = items
+        .iter()
+        .map(|i| match i {
+            DocItem::Heading { .. } => "H",
+            DocItem::Rule { .. } => "R",
+            DocItem::Paragraph(_) => "P",
+            _ => "?",
+        })
+        .collect();
+    // Los dos trazos casi iguales (trazo + relleno fino) son un solo filete.
+    assert_eq!(kinds, vec!["H", "R", "P"], "{:?}", texts(&items));
+    let DocItem::Rule { x0, x1, y, .. } = items[1] else {
+        unreachable!()
+    };
+    assert!((x0 - 72.0).abs() < 0.5 && (x1 - 540.0).abs() < 0.5 && (y - 108.0).abs() < 1.0);
+}
+
+#[test]
+fn short_rules_and_table_borders_are_not_rules() {
+    let mut g = Vec::new();
+    for (r, y) in [211.0, 226.0, 241.0].into_iter().enumerate() {
+        g.extend(text_at(&format!("f{r}"), 76.0, y, BODY));
+        g.extend(text_at(&format!("{}", r * 10), 276.0, y, BODY));
+        g.extend(text_at("x", 476.0, y, BODY));
+    }
+    let mut paths = Vec::new();
+    for y in [200.0, 215.0, 230.0, 245.0] {
+        paths.push(hline(72.0, 540.0, y));
+    }
+    for x in [72.0, 272.0, 472.0, 540.0] {
+        paths.push(sp_pdf::PathObj {
+            bbox: Rect {
+                x0: x - 0.25,
+                y0: 200.0,
+                x1: x + 0.25,
+                y1: 245.0,
+            },
+            ..hline(0.0, 0.0, 0.0)
+        });
+    }
+    // Firma: raya corta (< 30 % del ancho de la página).
+    paths.push(hline(72.0, 200.0, 400.0));
+    // Prosa de sobra para que la página fluya (con la tabla dominando sería un formulario, que
+    // conserva sus rayas de escritura).
+    for i in 0..12 {
+        g.extend(text_at(FULL, 72.0, 380.0 + 14.0 * i as f32, BODY));
+    }
+    let items = analyze_document(&[with_paths(g, paths)]).unwrap();
+    assert!(
+        items.iter().any(|i| matches!(i, DocItem::Table(_))),
+        "{:?}",
+        texts(&items)
+    );
+    assert!(
+        !items.iter().any(|i| matches!(i, DocItem::Rule { .. })),
+        "{:?}",
+        texts(&items)
+    );
+}
+
+// ---------- saltos de página (spec 2026-12-08 §6.7) ----------
+
+#[test]
+fn a_full_page_is_also_followed_by_a_page_break() {
+    let mut a = text_at("Inicio.", 72.0, 100.0, BODY);
+    a.extend(text_at("Final de la página completa.", 72.0, 700.0, BODY));
+    let b = text_at("Otro tema en la segunda.", 72.0, 100.0, BODY);
+    let items = analyze_document(&[page(a), page(b)]).unwrap();
+    let at = items
+        .iter()
+        .position(|i| matches!(i, DocItem::PageBreak))
+        .unwrap_or_else(|| panic!("{:?}", texts(&items)));
+    assert_eq!(items[at + 1].text(), "Otro tema en la segunda.");
+}
+
+// ---------- modo de página (spec 2026-12-08 §6.6) ----------
+
+fn vline(x: f32, y0: f32, y1: f32) -> sp_pdf::PathObj {
+    sp_pdf::PathObj {
+        bbox: Rect {
+            x0: x - 0.4,
+            y0,
+            x1: x + 0.4,
+            y1,
+        },
+        ..hline(0.0, 1.0, 0.0)
+    }
+}
+
+/// Rejilla de `rows` filas de 20 pt y columnas en `xs`, desde `y0`, con «fXcY» en cada celda.
+fn grid_page_parts(xs: &[f32], y0: f32, rows: usize) -> (Vec<Glyph>, Vec<sp_pdf::PathObj>) {
+    let ys: Vec<f32> = (0..=rows).map(|r| y0 + 20.0 * r as f32).collect();
+    let (x0, x1) = (xs[0], xs[xs.len() - 1]);
+    let mut paths: Vec<sp_pdf::PathObj> = ys.iter().map(|&y| hline(x0, x1, y)).collect();
+    paths.extend(xs.iter().map(|&x| vline(x, ys[0], ys[rows])));
+    let mut g = Vec::new();
+    for (r, y) in ys[..rows].iter().enumerate() {
+        for (c, x) in xs[..xs.len() - 1].iter().enumerate() {
+            g.extend(text_at(&format!("f{r}c{c}"), x + 4.0, y + 15.0, BODY));
+        }
+    }
+    (g, paths)
+}
+
+fn modes(p: PageContent) -> (Vec<PageMode>, Vec<DocItem>) {
+    let mut an = DocumentAnalyzer::new();
+    an.push_page(p);
+    let a = an.finish().unwrap();
+    (a.page_modes, a.items)
+}
+
+#[test]
+fn a_form_page_covered_by_a_grid_is_fixed_and_read_row_by_row() {
+    // Cabecera: recuadro «Fecha» a la izquierda y el título a su derecha, en la misma fila.
+    let (mut g, mut paths) = grid_page_parts(&[72.0, 200.0], 40.0, 1);
+    g.extend(text_at("Formulario", 300.0, 55.0, BOLD));
+    // Cuerpo: rejilla de 28 filas × 3 columnas (≈ 75 % del alto).
+    let (bg, bp) = grid_page_parts(&[72.0, 250.0, 400.0, 540.0], 100.0, 28);
+    g.extend(bg);
+    paths.extend(bp);
+    let (m, items) = modes(with_paths(g, paths));
+    assert_eq!(m, vec![PageMode::Fixed]);
+    assert!(
+        matches!(&items[0], DocItem::Table(t) if t.cells[0].text == "f0c0"),
+        "{:?}",
+        texts(&items)
+    );
+    assert_eq!(items[1].text(), "Formulario", "{:?}", texts(&items));
+    assert!(matches!(&items[2], DocItem::Table(t) if t.rows() == 28));
+}
+
+#[test]
+fn prose_with_a_small_table_is_flow() {
+    let mut g = Vec::new();
+    for i in 0..18 {
+        g.extend(text_at(FULL, 72.0, 100.0 + 14.0 * i as f32, BODY));
+    }
+    let (tg, tp) = grid_page_parts(&[72.0, 250.0, 400.0], 360.0, 2);
+    g.extend(tg);
+    for i in 0..18 {
+        g.extend(text_at(FULL, 72.0, 430.0 + 14.0 * i as f32, BODY));
+    }
+    let (m, items) = modes(with_paths(g, tp));
+    assert_eq!(m, vec![PageMode::Flow]);
+    assert!(items.iter().any(|i| matches!(i, DocItem::Table(_))));
+}
+
+#[test]
+fn side_by_side_text_without_a_grid_is_flow() {
+    let mut g = Vec::new();
+    for i in 0..30 {
+        let y = 100.0 + 20.0 * i as f32;
+        g.extend(text_at("Nombre:", 72.0, y, BODY));
+        g.extend(text_at("Documento:", 300.0, y, BODY));
+    }
+    let (m, _) = modes(page(g));
+    assert_eq!(m, vec![PageMode::Flow]);
+}
+
+#[test]
+fn on_a_fixed_page_a_block_beside_fields_is_read_line_by_line() {
+    let (mut g, paths) = grid_page_parts(&[72.0, 250.0, 400.0, 540.0], 250.0, 25);
+    // Dos líneas a la izquierda, cada una con su campo a la derecha en la misma línea.
+    g.extend(text_at("Declaro que el señor", 72.0, 100.0, BODY));
+    g.extend(text_at("identificado con", 400.0, 100.0, BODY));
+    g.extend(text_at("documento numero", 72.0, 114.0, BODY));
+    g.extend(text_at("es mi pariente", 400.0, 114.0, BODY));
+    let (m, items) = modes(with_paths(g, paths));
+    assert_eq!(m, vec![PageMode::Fixed]);
+    let t = texts(&items);
+    assert_eq!(
+        t[..4],
+        [
+            "Declaro que el señor",
+            "identificado con",
+            "documento numero",
+            "es mi pariente"
+        ],
+        "{t:?}"
+    );
+}
+
+#[test]
+fn a_fixed_page_keeps_its_checkboxes_and_writing_lines() {
+    let (mut g, mut paths) = grid_page_parts(&[72.0, 250.0, 400.0, 540.0], 250.0, 25);
+    g.extend(text_at("Nombre:", 72.0, 100.0, BODY));
+    // Raya de escritura corta a la derecha de «Nombre:» (no llega al 30 % del ancho).
+    paths.push(hline(130.0, 250.0, 102.0));
+    // Casilla: relleno blanco y trazo, dos caminos con la misma caja.
+    let bx = Rect {
+        x0: 300.0,
+        y0: 90.0,
+        x1: 312.0,
+        y1: 102.0,
+    };
+    let round = |fill: Option<Rgba>, stroke: Option<Rgba>| sp_pdf::PathObj {
+        bbox: bx,
+        kind: sp_pdf::PathKind::RoundedRect,
+        fill,
+        stroke,
+        ..hline(0.0, 1.0, 0.0)
+    };
+    paths.push(round(Some(Rgba(255, 255, 255, 255)), None));
+    paths.push(round(None, Some(Rgba(0, 0, 0, 255))));
+    let (m, items) = modes(with_paths(g, paths));
+    assert_eq!(m, vec![PageMode::Fixed]);
+    let shapes: Vec<&sp_reflow::Shape> = items
+        .iter()
+        .filter_map(|i| match i {
+            DocItem::Shape(s) => Some(s),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(shapes.len(), 1, "{shapes:?}");
+    assert_eq!(shapes[0].kind, ShapeKind::RoundRect);
+    assert!(shapes[0].fill.is_none(), "el blanco no se pinta");
+    assert!(shapes[0].stroke.is_some());
+    let rules: Vec<f32> = items
+        .iter()
+        .filter_map(|i| match i {
+            DocItem::Rule { x0, .. } => Some(*x0),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(rules.len(), 1, "{:?}", texts(&items));
+    assert!((rules[0] - 130.0).abs() < 1.0);
+}
+
+#[test]
+fn a_rule_under_a_right_column_heading_follows_that_heading() {
+    // Dos columnas: prosa a la izquierda; a la derecha un título con su filete debajo.
+    let big = Style { size: 14.0, ..BOLD };
+    let mut g = Vec::new();
+    for i in 0..14 {
+        g.extend(text_at(
+            "alfa beta gama delta",
+            72.0,
+            100.0 + 14.0 * i as f32,
+            BODY,
+        ));
+    }
+    g.extend(text_at("Aptitudes", 340.0, 100.0, big));
+    for i in 0..12 {
+        g.extend(text_at(
+            "zeta eta theta iota",
+            340.0,
+            128.0 + 14.0 * i as f32,
+            BODY,
+        ));
+    }
+    let items = analyze_document(&[with_paths(g, vec![hline(340.0, 540.0, 106.0)])]).unwrap();
+    // Dentro de una región lado a lado, en su columna; si no, en el nivel de arriba.
+    fn after_heading(list: &[DocItem]) -> bool {
+        list.iter().enumerate().any(|(k, it)| match it {
+            DocItem::Rule { .. } => k > 0 && all_text(&list[k - 1..k]).ends_with("Aptitudes"),
+            DocItem::Columns { cols, .. } => cols.iter().any(|c| after_heading(c)),
+            _ => false,
+        })
+    }
+    assert!(after_heading(&items), "{:?}", texts(&items));
 }

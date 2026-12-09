@@ -999,6 +999,7 @@ mod tests {
             fill: Some(Rgba(200, 0, 0, 255)),
             stroke: None,
             stroke_width: 0.0,
+            segments: Vec::new(),
         }
     }
 

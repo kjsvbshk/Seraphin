@@ -7,7 +7,8 @@
 //! - **Estilos**: `Normal` con la fuente y el tamaño del cuerpo; `Heading1..3` con los de los
 //!   títulos de cada nivel (lo más frecuente por caracteres). Cada tramo lleva además su fuente,
 //!   tamaño, negrita, cursiva y color explícitos (`w:rFonts`, `w:sz`, `w:b`, `w:i`, `w:color`).
-//! - **Párrafos**: alineación del bloque; interlineado `w:lineRule="atLeast"` con `w:line` =
+//! - **Párrafos**: alineación del bloque; interlineado `w:lineRule="exact"` (o `atLeast` si el
+//!   paso deja menos de 1,15 em a la letra más grande del párrafo) con `w:line` =
 //!   paso de línea base mediano del bloque (en bloques de una línea, la mediana del documento
 //!   para ese tamaño de letra); sangría de primera línea si la primera línea empieza más a la
 //!   derecha que la segunda; espacio antes = hueco vertical del PDF respecto al elemento anterior
@@ -36,13 +37,16 @@ use std::path::Path;
 use sp_core::SpResult;
 use sp_pdf::{ImageObj, PageContent, Rect, Rgba};
 use sp_reflow::{
-    Align, Block, Cell, ColumnLayout, DocItem, DocumentAnalysis, Line, Span, Table, TableKind,
+    Align, Block, Border, Cell, CellBorders, ColumnLayout, DocItem, DocumentAnalysis, Line,
+    PageMode, Span, Table, TableKind,
 };
 use zip::ZipWriter;
 use zip::write::SimpleFileOptions;
 
 use crate::pptx::{xml_escape, zip_err};
-use crate::units::font_family;
+use crate::units::{FontChoice, office_font};
+
+mod fixed;
 
 /// Twips (1/20 pt) por punto.
 const TWIPS_PER_PT: f32 = 20.0;
@@ -61,7 +65,9 @@ const MARGIN_PERCENTILE: f32 = 0.15;
 /// Hueco que Word deja sobre la primera línea de una página además de la caja del glifo del PDF
 /// (em del glifo más alto); se descuenta del margen superior.
 const TOP_LEADING_EM: f32 = 0.2;
-/// Holgura inferior en documentos de una página, en líneas del glifo más bajo.
+/// Holgura inferior, en líneas del glifo más bajo: un desfase vertical de pocos puntos respecto
+/// al PDF (fuente sustituta, primera línea más alta que su hueco) no manda la última línea de la
+/// página a la siguiente.
 const BOTTOM_SLACK_LINES: f32 = 0.5;
 /// Tablas e imágenes más anchas que esta fracción de la página (fondos) no cuentan para los
 /// márgenes.
@@ -227,22 +233,46 @@ impl PageStats {
     /// Página de la sección.
     ///
     /// - Tamaño: el de la primera página.
-    /// - Márgenes, medidos en cada página sobre el texto (y, en horizontal, también sobre las
-    ///   tablas e imágenes del análisis que no ocupan casi toda la página): en documentos de
-    ///   varias páginas, el percentil 15 de cada lado (lo que más se acerca al borde sin que
-    ///   mande una sola página rara), y los verticales sin las bandas de cabecera y pie (que el
-    ///   análisis quita si se repiten); en una sola página, la medida tal cual, con media línea
-    ///   de holgura abajo. Siempre entre 18 pt y el 30 % de la dimensión; si el inferior llega al
-    ///   30 % (todas las páginas acaban pronto), se usa el superior.
+    /// - Márgenes, medidos en cada página (y, en horizontal, también sobre las tablas e imágenes
+    ///   del análisis que no ocupan casi toda la página), con media línea de holgura abajo. En una
+    ///   sola página, sobre todo el texto. En varias, el percentil 15 de cada lado (lo que más se
+    ///   acerca al borde sin que mande una sola página rara); en horizontal sobre el texto y en
+    ///   vertical sobre los elementos que se escriben en cada página (sin las cabeceras y pies
+    ///   que el análisis quitó, con lo que conservó aunque caiga en sus bandas). Siempre entre
+    ///   18 pt y el 30 % de la dimensión; si el inferior llega al 30 % (todas las páginas acaban
+    ///   pronto), se usa el superior.
     /// - Dos columnas si en más de la mitad de las páginas hay exactamente dos que cubren > 60 %
     ///   del alto.
     #[must_use]
     pub fn setup(&self, analysis: &DocumentAnalysis) -> PageSetup {
+        self.setup_flow(analysis)
+    }
+
+    /// Tamaño (ancho, alto en pt) de cada página fija del análisis; `None` en las que fluyen.
+    /// Para [`write_docx_fixed`].
+    #[must_use]
+    pub fn fixed_pages(&self, analysis: &DocumentAnalysis) -> Vec<Option<(f32, f32)>> {
+        self.pages
+            .iter()
+            .zip(&analysis.page_modes)
+            .map(|(p, m)| (*m == PageMode::Fixed).then_some((p.width, p.height)))
+            .collect()
+    }
+
+    fn setup_flow(&self, analysis: &DocumentAnalysis) -> PageSetup {
         let (width, height) = self
             .pages
             .first()
             .map_or((612.0, 792.0), |p| (p.width, p.height));
         let mut extents: Vec<Option<(f32, f32)>> = self.pages.iter().map(|p| p.text_x).collect();
+        // Extensión vertical de lo que se escribe en cada página (sin cabeceras ni pies que el
+        // análisis quitó, pero con lo que conservó aunque caiga en sus bandas).
+        let mut kept_y: Vec<Option<(f32, f32)>> = vec![None; self.pages.len()];
+        for (it, &page) in analysis.items.iter().zip(&analysis.item_pages) {
+            if let (Some(b), Some(slot)) = (item_bbox(it), kept_y.get_mut(page)) {
+                *slot = extend(*slot, b.y0, b.y1);
+            }
+        }
         for (it, &page) in analysis.items.iter().zip(&analysis.item_pages) {
             let (Some(p), Some(slot)) = (self.pages.get(page), extents.get_mut(page)) else {
                 continue;
@@ -258,26 +288,28 @@ impl PageStats {
         }
         let mut sides: [Vec<f32>; 4] = Default::default();
         let multi = self.pages.len() > 1;
-        for (p, ext) in self.pages.iter().zip(&extents) {
+        for ((p, ext), kept) in self.pages.iter().zip(&extents).zip(&kept_y) {
             if let Some((x0, x1)) = ext {
                 sides[0].push(*x0);
                 sides[2].push(p.width - x1);
             }
-            let (vertical, top_size) = if multi {
-                (p.body_y, p.body_top_size)
-            } else {
-                (p.text_y, p.top_size)
+            let (vertical, top_size) = match (multi, kept) {
+                (false, _) => (p.text_y, p.top_size),
+                (true, Some((y0, y1))) => {
+                    let size = if *y0 < RUNNING_BAND * p.height {
+                        p.top_size
+                    } else {
+                        p.body_top_size
+                    };
+                    (Some((*y0, *y1)), size)
+                }
+                (true, None) => (p.body_y, p.body_top_size),
             };
             if let Some((y0, y1)) = vertical {
                 // Word deja sobre la primera línea más hueco que la caja del glifo del PDF
                 // (~0,2 em): sin descontarlo, todo el texto baja y la última línea no cabe.
                 sides[1].push(y0 - TOP_LEADING_EM * top_size);
-                let slack = if multi {
-                    0.0
-                } else {
-                    BOTTOM_SLACK_LINES * p.bottom_size
-                };
-                sides[3].push(p.height - y1 - slack);
+                sides[3].push(p.height - y1 - BOTTOM_SLACK_LINES * p.bottom_size);
             }
         }
         let pick = |v: &mut Vec<f32>, dim: f32| {
@@ -290,7 +322,10 @@ impl PageStats {
         // Si todas las páginas acaban pronto, el margen inferior medido llega al tope del 30 %:
         // no es un margen sino espacio vacío; se usa el superior (o el de por defecto).
         let max_margin = (MAX_MARGIN_SHARE * height).max(MIN_MARGIN);
-        let bottom = match low_percentile(&mut b, MARGIN_PERCENTILE) {
+        // Cada página del PDF empieza una página de Word: el margen inferior deja sitio a la
+        // página que más baja (con un percentil, las páginas por debajo se desbordarían a una
+        // página casi vacía).
+        let bottom = match low_percentile(&mut b, 0.0) {
             Some(v) if v >= max_margin => {
                 if top < max_margin {
                     top
@@ -298,7 +333,8 @@ impl PageStats {
                     DEFAULT_MARGIN
                 }
             }
-            _ => pick(&mut b, height),
+            Some(v) => v.clamp(MIN_MARGIN, max_margin),
+            None => DEFAULT_MARGIN,
         };
         let margins = Rect {
             x0: pick(&mut l, width),
@@ -369,11 +405,12 @@ struct RunStyle {
 impl RunStyle {
     fn of(s: &Span) -> Self {
         let Rgba(r, g, b, _) = s.color;
+        let f = office_font(&s.font);
         Self {
-            font: font_family(&s.font),
+            font: f.family,
             half_pts: half_points(s.size),
-            bold: s.bold,
-            italic: s.italic,
+            bold: s.bold || f.bold,
+            italic: s.italic || f.italic,
             color: (r, g, b),
         }
     }
@@ -440,6 +477,15 @@ impl Runs {
         }
     }
 
+    /// Salto de línea (`w:br`) entre dos líneas de un párrafo que no refluye.
+    fn br(&mut self) {
+        if let Some((_, t)) = self.0.last_mut() {
+            let trimmed = t.trim_end_matches(' ').len();
+            t.truncate(trimmed);
+            t.push('\n');
+        }
+    }
+
     fn write(&self, out: &mut String) {
         for (style, text) in &self.0 {
             if text.is_empty() {
@@ -447,16 +493,40 @@ impl Runs {
             }
             out.push_str("<w:r>");
             style.rpr(out);
-            let _ = write!(
-                out,
-                r#"<w:t xml:space="preserve">{}</w:t></w:r>"#,
-                xml_escape(text)
-            );
+            for (k, part) in text.split('\n').enumerate() {
+                if k > 0 {
+                    out.push_str("<w:br/>");
+                }
+                if !part.is_empty() {
+                    let _ = write!(
+                        out,
+                        r#"<w:t xml:space="preserve">{}</w:t>"#,
+                        xml_escape(part)
+                    );
+                }
+            }
+            out.push_str("</w:r>");
         }
     }
 
     fn is_empty(&self) -> bool {
         self.0.iter().all(|(_, t)| t.trim().is_empty())
+    }
+
+    /// Los trozos de cada línea (separadas por `'\n'`).
+    fn split_lines(&self) -> Vec<Runs> {
+        let mut out = vec![Runs::default()];
+        for (style, text) in &self.0 {
+            for (k, part) in text.split('\n').enumerate() {
+                if k > 0 {
+                    out.push(Runs::default());
+                }
+                if let Some(r) = out.last_mut() {
+                    r.push(style, part);
+                }
+            }
+        }
+        out
     }
 }
 
@@ -759,7 +829,8 @@ struct StyleVotes(HashMap<(String, u32, bool), usize>);
 impl StyleVotes {
     fn add_block(&mut self, b: &Block) {
         for s in b.lines.iter().flat_map(|l| &l.words).flat_map(|w| &w.spans) {
-            let key = (font_family(&s.font), half_points(s.size), s.bold);
+            let f = office_font(&s.font);
+            let key = (f.family, half_points(s.size), s.bold || f.bold);
             *self.0.entry(key).or_insert(0) += s.text.chars().count();
         }
     }
@@ -845,6 +916,64 @@ fn styles_xml(items: &[DocItem]) -> String {
     out
 }
 
+// ---------- fuentes ----------
+
+/// Familias que el documento escribe (una vez cada una, por orden alfabético), con su
+/// [`FontChoice::substituted`]: para avisar si alguna no está instalada o se sustituyó.
+#[must_use]
+pub fn fonts_used(items: &[DocItem]) -> Vec<FontChoice> {
+    fn spans<'a>(items: &'a [DocItem], out: &mut Vec<&'a Span>) {
+        for it in items {
+            match it {
+                DocItem::Heading { block, .. }
+                | DocItem::Paragraph(block)
+                | DocItem::ListItem { block, .. } => {
+                    out.extend(
+                        block
+                            .lines
+                            .iter()
+                            .flat_map(|l| &l.words)
+                            .flat_map(|w| &w.spans),
+                    );
+                }
+                DocItem::Table(t) => out.extend(t.cells.iter().flat_map(|c| &c.spans)),
+                DocItem::Tabbed { rows, .. } => out.extend(
+                    rows.iter()
+                        .flat_map(|(l, r)| [l, r])
+                        .flat_map(|l| &l.words)
+                        .flat_map(|w| &w.spans),
+                ),
+                DocItem::Columns { cols, .. } => {
+                    for c in cols {
+                        spans(c, out);
+                    }
+                }
+                // El código se escribe siempre en Courier New.
+                DocItem::Code(_)
+                | DocItem::Image(_)
+                | DocItem::Rule { .. }
+                | DocItem::Shape(_)
+                | DocItem::PageBreak => {}
+            }
+        }
+    }
+    let mut all = Vec::new();
+    spans(items, &mut all);
+    let mut seen: std::collections::BTreeMap<String, bool> = std::collections::BTreeMap::new();
+    for s in all {
+        let f = office_font(&s.font);
+        *seen.entry(f.family).or_insert(false) |= f.substituted;
+    }
+    seen.into_iter()
+        .map(|(family, substituted)| FontChoice {
+            family,
+            bold: false,
+            italic: false,
+            substituted,
+        })
+        .collect()
+}
+
 // ---------- documento ----------
 
 /// Escribe el documento en `out` (ruta de trabajo; quien llama la copia al destino con
@@ -860,17 +989,51 @@ pub fn write_docx(
     page: &PageSetup,
     out: &Path,
 ) -> SpResult<()> {
+    write_docx_fixed(items, pages, page, &[], out)
+}
+
+/// Como [`write_docx`], con páginas fijas: `fixed[p]` es el tamaño (ancho, alto en pt) de la
+/// página `p` si es fija (formulario) o `None` si su texto fluye. Cada página fija es su propia
+/// sección con todo en su posición (ver el módulo `fixed`); las de texto que fluye usan `page`.
+///
+/// # Errors
+/// Los de [`write_docx`].
+pub fn write_docx_fixed(
+    items: &[DocItem],
+    pages: &[usize],
+    page: &PageSetup,
+    fixed: &[Option<(f32, f32)>],
+    out: &Path,
+) -> SpResult<()> {
     let file = File::create(out)?;
     let mut w = DocxWriter::new(BufWriter::new(file), page, items);
+    let size_of = |p: Option<usize>| p.and_then(|p| fixed.get(p).copied().flatten());
     let mut last_page = None;
     for (i, it) in items.iter().enumerate() {
         let p = pages.get(i).copied();
-        if p.is_some() && last_page.is_some() && p != last_page {
+        let changed = p.is_some() && last_page.is_some() && p != last_page;
+        if changed {
             w.prev = Prev::Unknown;
+            if w.fixed.is_some() {
+                w.end_fixed(false);
+            }
         }
+        let size = size_of(p);
+        if let Some(size) = size
+            && w.fixed.is_none()
+        {
+            w.begin_fixed(size);
+        }
+        // El salto entre una página fija y otra cualquiera lo pone la sección.
+        let after_fixed = changed && size_of(last_page).is_some();
         last_page = p.or(last_page);
-        w.item(it)?;
+        if size.is_some() {
+            w.fixed_item(it)?;
+        } else if !(after_fixed && matches!(it, DocItem::PageBreak)) {
+            w.item(it)?;
+        }
     }
+    w.end_fixed(true);
     w.finish(items)
 }
 
@@ -883,22 +1046,72 @@ fn item_bbox(it: &DocItem) -> Option<Rect> {
         | DocItem::Code(block) => Some(block.bbox),
         DocItem::Table(t) => Some(t.bbox),
         DocItem::Image(im) => Some(im.bbox),
+        DocItem::Tabbed { rows, .. } => rows
+            .iter()
+            .map(|(l, r)| l.bbox.union(&r.bbox))
+            .reduce(|a, b| a.union(&b)),
         DocItem::Columns { cols, .. } => cols
             .iter()
             .flatten()
             .filter_map(item_bbox)
             .reduce(|a, b| a.union(&b)),
+        DocItem::Rule {
+            x0, x1, y, width, ..
+        } => Some(Rect {
+            x0: *x0,
+            y0: y - width / 2.0,
+            x1: *x1,
+            y1: y + width / 2.0,
+        }),
+        DocItem::Shape(s) => Some(s.bbox),
         DocItem::PageBreak => None,
     }
 }
+
+/// Párrafo recién escrito al que un filete justo debajo puede ponerle borde inferior.
+#[derive(Debug, Clone, Copy)]
+struct LastPara {
+    /// Posición en el cuerpo donde va `w:pBdr` (tras `w:pStyle`/`w:numPr`).
+    pbdr_at: usize,
+    /// Borde inferior del texto (pt) y tamaño de letra.
+    bottom: f32,
+    size: f32,
+}
+
+/// Paso mínimo (en tamaños de la letra más grande del párrafo) para escribir el interlineado
+/// como `exact`: con menos, la fuente sustituta podría salirse de la línea y se usa `atLeast`.
+/// Con `atLeast`, Word y LibreOffice agrandan cada línea a la altura natural de la fuente
+/// sustituta o de la viñeta, y el texto baja poco a poco respecto al PDF.
+const EXACT_MIN_EM: f32 = 1.15;
+
+/// `exact` o `atLeast` para un paso `line` (twips) en un párrafo cuya letra más grande mide
+/// `max_size` (pt). Ver [`EXACT_MIN_EM`].
+fn line_rule(line: u32, max_size: f32) -> &'static str {
+    if max_size > 0.0 && line as f32 / TWIPS_PER_PT >= EXACT_MIN_EM * max_size {
+        "exact"
+    } else {
+        "atLeast"
+    }
+}
+
+/// Hueco mínimo (em) a cada lado de una línea suelta para tratarla como centrada.
+const CENTER_SIDE_EM: f32 = 2.0;
+/// Sangría francesa de un elemento de lista sin posición de viñeta (twips).
+const DEFAULT_HANGING: u32 = 360;
+/// Distancia máxima (em) entre el texto de un párrafo y el filete que pasa a ser su borde.
+const RULE_NEAR_EM: f32 = 1.5;
+/// Espacio máximo entre texto y borde que admite Word (`w:space`, pt).
+const MAX_BORDER_SPACE: f32 = 31.0;
 
 /// Lo que hay encima del elemento que se va a escribir.
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum Prev {
     /// Principio del documento o de una celda: sin espacio antes.
     Start,
-    /// Otra página (o un salto): el hueco no se puede medir.
+    /// Otra página sin salto (párrafo que sigue) o una celda: el hueco no se puede medir.
     Unknown,
+    /// Principio de una página tras un salto: el hueco se mide desde el margen superior.
+    PageTop,
     /// Borde inferior (pt) del elemento anterior en la misma página.
     Bottom(f32),
 }
@@ -922,6 +1135,25 @@ struct DocxWriter<'a, W: Write + std::io::Seek> {
     prev: Prev,
     /// Ancho útil (pt) de la celda de [`DocItem::Columns`] que se está escribiendo.
     cell_width: Option<f32>,
+    /// El último elemento escrito es un párrafo de texto (ver [`DocxWriter::rule`]).
+    last_para: Option<LastPara>,
+    /// Hay un salto de página pendiente: el siguiente párrafo lleva `w:pageBreakBefore`.
+    page_break: bool,
+    /// Línea base (pt) de la última línea del párrafo anterior de la misma página, desplazada por
+    /// lo que Word añade debajo (borde inferior): el espacio antes del párrafo siguiente sale del
+    /// paso entre líneas base, que no depende de ascendentes ni descendentes.
+    prev_baseline: Option<f32>,
+    /// Página fija que se está escribiendo (ancho y alto en pt); ver [`fixed`].
+    fixed: Option<(f32, f32)>,
+    /// Anclas (`w:r` con `wp:anchor`) de la página fija, y dónde van en el cuerpo.
+    anchors: String,
+    anchor_at: usize,
+    /// Formas escritas (para sus `docPr`).
+    shapes: usize,
+    /// Principio en el cuerpo de la sección en curso.
+    section_start: usize,
+    /// `w:sectPr` del cuerpo si la última sección no es la de texto que fluye.
+    final_sect: Option<String>,
 }
 
 /// Ancho y alto útiles de una columna de texto (pt).
@@ -976,6 +1208,15 @@ impl<'a, W: Write + std::io::Seek> DocxWriter<'a, W> {
             after_table: false,
             prev: Prev::Start,
             cell_width: None,
+            last_para: None,
+            page_break: false,
+            prev_baseline: None,
+            fixed: None,
+            anchors: String::new(),
+            anchor_at: 0,
+            shapes: 0,
+            section_start: 0,
+            final_sect: None,
         }
     }
 
@@ -1003,10 +1244,15 @@ impl<'a, W: Write + std::io::Seek> DocxWriter<'a, W> {
     /// y [`MAX_BEFORE_PT`]. Primer elemento del documento o de una celda: 0. Hueco que no se
     /// puede medir (otra página; negativo: otra columna; o de más de media página): `unknown`.
     fn before(&mut self, bbox: Rect, leading: f32, unknown: u32) -> u32 {
+        self.prev_baseline = None;
         let prev = std::mem::replace(&mut self.prev, Prev::Bottom(bbox.y1));
         let prev = match prev {
             Prev::Start => return 0,
             Prev::Unknown => return unknown,
+            Prev::PageTop => {
+                let gap = bbox.y0 - self.page.margins.y0 - leading;
+                return twips(gap.clamp(0.0, MAX_GAP_SHARE * self.page.height_pt));
+            }
             Prev::Bottom(y) => y,
         };
         let gap = bbox.y0 - prev;
@@ -1014,6 +1260,43 @@ impl<'a, W: Write + std::io::Seek> DocxWriter<'a, W> {
             return unknown;
         }
         twips((gap - leading).clamp(0.0, MAX_BEFORE_PT))
+    }
+
+    /// Como [`Self::before`] para texto con líneas base `first` y `last` (pt) e interlineado
+    /// `line` (twips): con la línea base anterior en la misma página, el paso entre líneas base
+    /// menos `line` (así lo coloca Word: espacio antes + una línea); si no, el hueco entre cajas.
+    fn before_text(
+        &mut self,
+        bbox: Rect,
+        (first, last): (f32, f32),
+        line: u32,
+        leading: f32,
+        unknown: u32,
+    ) -> u32 {
+        // Arriba de una página: la línea base cae en margen + antes + línea − descendente.
+        if self.prev == Prev::PageTop {
+            self.prev = Prev::Bottom(bbox.y1);
+            self.prev_baseline = Some(last);
+            let line_pt = line as f32 / TWIPS_PER_PT;
+            let size = (line_pt - leading).max(0.0);
+            let gap = first - self.page.margins.y0 - line_pt + fixed::FIXED_DESCENT_EM * size;
+            return twips(gap.clamp(0.0, MAX_GAP_SHARE * self.page.height_pt));
+        }
+        let prev_base = self.prev_baseline;
+        let measurable = matches!(self.prev, Prev::Bottom(_));
+        let by_box = self.before(bbox, leading, unknown);
+        self.prev_baseline = Some(last);
+        match prev_base {
+            Some(pb) if measurable => {
+                let step = first - pb;
+                if (0.0..=MAX_GAP_SHARE * self.page.height_pt).contains(&step) {
+                    twips((step - line as f32 / TWIPS_PER_PT).clamp(0.0, MAX_BEFORE_PT))
+                } else {
+                    by_box
+                }
+            }
+            _ => by_box,
+        }
     }
 
     fn put(&mut self, name: &str, data: &[u8], compress: bool) -> SpResult<()> {
@@ -1032,30 +1315,48 @@ impl<'a, W: Write + std::io::Seek> DocxWriter<'a, W> {
         if !matches!(it, DocItem::ListItem { .. }) {
             self.lists.close();
         }
+        let last_para = self.last_para.take();
+        if matches!(
+            it,
+            DocItem::Code(_) | DocItem::Table(_) | DocItem::Image(_) | DocItem::Columns { .. }
+        ) {
+            self.flush_page_break();
+        }
         match it {
             DocItem::Heading { level, block } => {
                 let style = format!("Heading{}", (*level).clamp(1, 3));
-                self.paragraph(block, Some(&style), None);
+                self.paragraph(block, Some(&style), None, None);
             }
-            DocItem::Paragraph(b) => self.paragraph(b, None, None),
+            DocItem::Paragraph(b) => self.paragraph(b, None, None, None),
             DocItem::ListItem {
                 ordered,
                 level,
                 marker,
+                marker_x,
                 block,
             } => {
                 let num = self.lists.item(*ordered, *level, marker.as_deref());
-                self.paragraph(block, None, Some(num));
+                let indent = self.list_indent(block, *marker_x);
+                self.paragraph(block, None, Some(num), indent);
             }
             DocItem::Code(b) => self.code(b),
+            DocItem::Tabbed { rows, right_edge } => self.tabbed(rows, *right_edge),
+            DocItem::Rule {
+                x0,
+                x1,
+                y,
+                width,
+                color,
+            } => self.rule(last_para, (*x0, *x1, *y), *width, *color),
             DocItem::Table(t) => self.table(t),
             DocItem::Image(img) => self.image(img)?,
             DocItem::Columns { cols, widths } => self.columns(it, cols, widths)?,
+            // Solo en páginas fijas (`fixed_item`).
+            DocItem::Shape(_) => {}
+            // Lo escribe el párrafo siguiente (`w:pageBreakBefore`); ver `flush_page_break`.
             DocItem::PageBreak => {
-                self.body
-                    .push_str(r#"<w:p><w:r><w:br w:type="page"/></w:r></w:p>"#);
-                self.after_table = false;
-                self.prev = Prev::Unknown;
+                self.page_break = true;
+                self.prev = Prev::PageTop;
             }
         }
         Ok(())
@@ -1090,11 +1391,79 @@ impl<'a, W: Write + std::io::Seek> DocxWriter<'a, W> {
         (d >= MIN_FIRST_INDENT_EM * size && d <= MAX_FIRST_INDENT_PT).then(|| twips(d))
     }
 
-    fn paragraph(&mut self, b: &Block, style: Option<&str>, num: Option<(usize, usize)>) {
+    /// Salto pendiente delante de algo que no es un párrafo de texto (una tabla no admite
+    /// `w:pageBreakBefore`): párrafo vacío con un salto de página.
+    fn flush_page_break(&mut self) {
+        if std::mem::take(&mut self.page_break) {
+            self.body
+                .push_str(r#"<w:p><w:r><w:br w:type="page"/></w:r></w:p>"#);
+            self.after_table = false;
+        }
+    }
+
+    /// `<w:pageBreakBefore/>` si hay un salto pendiente (y lo consume).
+    fn take_page_break(&mut self) -> &'static str {
+        if std::mem::take(&mut self.page_break) {
+            "<w:pageBreakBefore/>"
+        } else {
+            ""
+        }
+    }
+
+    /// Alineación que se escribe: la del bloque, salvo una sola línea centrada en el área de
+    /// texto (≤ 1 em del centro y ≥ 2 em libres a cada lado), que `blocks` no puede detectar.
+    fn align_of(&self, b: &Block) -> Align {
+        let lines: Vec<&Line> = b.lines.iter().filter(|l| !l.words.is_empty()).collect();
+        if b.align != Align::Left || lines.len() != 1 || self.cell_width.is_some() {
+            return b.align;
+        }
+        let size = line_size(lines[0]);
+        let (area_w, _) = self.area();
+        let (left, right) = (self.page.margins.x0, self.page.margins.x0 + area_w);
+        let center = (left + right) / 2.0;
+        let bb = lines[0].bbox;
+        let centered = size > 0.0
+            && ((bb.x0 + bb.x1) / 2.0 - center).abs() <= size
+            && bb.x0 - left >= CENTER_SIDE_EM * size
+            && right - bb.x1 >= CENTER_SIDE_EM * size;
+        if centered { Align::Center } else { b.align }
+    }
+
+    /// Sangría de un elemento de lista (twips, `left` y `hanging`) desde las posiciones del PDF:
+    /// texto respecto al margen y viñeta respecto al texto. Dentro de una región lado a lado,
+    /// la de la numeración.
+    fn list_indent(&self, b: &Block, marker_x: Option<f32>) -> Option<(u32, u32)> {
+        if self.cell_width.is_some() {
+            return None;
+        }
+        let text_x = b
+            .lines
+            .iter()
+            .find(|l| !l.words.is_empty())
+            .map_or(b.bbox.x0, |l| l.bbox.x0);
+        let left = twips((text_x - self.page.margins.x0).max(0.0));
+        let hanging = marker_x.map_or(DEFAULT_HANGING, |m| twips((text_x - m).max(0.0)));
+        Some((left, hanging.min(left)))
+    }
+
+    fn paragraph(
+        &mut self,
+        b: &Block,
+        style: Option<&str>,
+        num: Option<(usize, usize)>,
+        indent: Option<(u32, u32)>,
+    ) {
+        let align = self.align_of(b);
+        // Centrado o a la derecha de varias líneas: cada línea en su sitio (no refluye).
+        let keep_lines = matches!(align, Align::Center | Align::Right);
         let mut runs = Runs::default();
         for (i, l) in b.lines.iter().enumerate() {
             if i > 0 {
-                runs.space();
+                if keep_lines {
+                    runs.br();
+                } else {
+                    runs.space();
+                }
             }
             runs.line(l, None);
         }
@@ -1117,30 +1486,183 @@ impl<'a, W: Write + std::io::Seek> DocxWriter<'a, W> {
                 .clamp(MIN_LINE, MAX_LINE);
         }
         let unknown = if style.is_some() { HEADING_BEFORE } else { 0 };
-        let before = self.before(b.bbox, Self::leading(line, size), unknown);
+        let mut bases = b
+            .lines
+            .iter()
+            .filter(|l| !l.words.is_empty())
+            .map(|l| l.baseline);
+        let first = bases.next();
+        let last = bases.next_back().or(first);
+        let before = match (first, last) {
+            (Some(f), Some(l)) => {
+                self.before_text(b.bbox, (f, l), line, Self::leading(line, size), unknown)
+            }
+            _ => self.before(b.bbox, Self::leading(line, size), unknown),
+        };
+        let rule = line_rule(line, b.lines.iter().map(line_size).fold(0.0, f32::max));
+        let page_break = self.take_page_break();
         let body = &mut self.body;
         body.push_str("<w:p><w:pPr>");
         if let Some(s) = style {
             let _ = write!(body, r#"<w:pStyle w:val="{s}"/>"#);
         }
+        body.push_str(page_break);
         if let Some((id, lvl)) = num {
             let _ = write!(
                 body,
                 r#"<w:numPr><w:ilvl w:val="{lvl}"/><w:numId w:val="{id}"/></w:numPr>"#
             );
         }
+        let pbdr_at = body.len();
         let _ = write!(
             body,
-            r#"<w:spacing w:before="{before}" w:after="0" w:line="{line}" w:lineRule="atLeast"/>"#
+            r#"<w:spacing w:before="{before}" w:after="0" w:line="{line}" w:lineRule="{rule}"/>"#
         );
-        if num.is_none()
+        if let Some((left, hanging)) = indent {
+            let _ = write!(body, r#"<w:ind w:left="{left}" w:hanging="{hanging}"/>"#);
+        } else if num.is_none()
             && let Some(ind) = Self::first_indent(b)
         {
             let _ = write!(body, r#"<w:ind w:firstLine="{ind}"/>"#);
         }
-        let _ = write!(body, r#"<w:jc w:val="{}"/></w:pPr>"#, jc(b.align));
+        let _ = write!(body, r#"<w:jc w:val="{}"/></w:pPr>"#, jc(align));
         runs.write(body);
         body.push_str("</w:p>");
+        self.after_table = false;
+        self.last_para = Some(LastPara {
+            pbdr_at,
+            bottom: b.bbox.y1,
+            size,
+        });
+    }
+
+    /// Filete horizontal de `x0` a `x1` en `y` (pt). Si el párrafo anterior acaba justo encima
+    /// (≤ 1,5 em), es su borde inferior; si no, un párrafo vacío de 1 pt con ese borde.
+    fn rule(
+        &mut self,
+        last: Option<LastPara>,
+        (x0, x1, y): (f32, f32, f32),
+        width: f32,
+        color: Rgba,
+    ) {
+        let sz = ((width * 8.0).round() as u32).clamp(2, 96);
+        let Rgba(r, g, b, _) = color;
+        let border = |space: f32| {
+            format!(
+                r#"<w:pBdr><w:bottom w:val="single" w:sz="{sz}" w:space="{}" w:color="{r:02X}{g:02X}{b:02X}"/></w:pBdr>"#,
+                space.round().clamp(0.0, MAX_BORDER_SPACE) as u32
+            )
+        };
+        let bottom = y + width / 2.0;
+        if let Some(lp) = last
+            && y >= lp.bottom - 1.0
+            && y - lp.bottom <= RULE_NEAR_EM * lp.size
+            && lp.pbdr_at <= self.body.len()
+        {
+            let space = (y - lp.bottom).round().clamp(0.0, MAX_BORDER_SPACE);
+            self.body.insert_str(lp.pbdr_at, &border(y - lp.bottom));
+            if matches!(self.prev, Prev::Bottom(_)) {
+                self.prev = Prev::Bottom(bottom);
+            }
+            // Word pone el borde (hueco + grosor) debajo de la última línea: lo que sigue baja
+            // eso, y ya está en el paso entre líneas base del PDF.
+            if let Some(b) = self.prev_baseline.as_mut() {
+                *b += space + sz as f32 / 8.0;
+            }
+            return;
+        }
+        let bbox = Rect {
+            x0,
+            y0: y - width / 2.0,
+            x1,
+            y1: bottom,
+        };
+        let before = self.before(bbox, 0.0, 0);
+        let page_break = self.take_page_break();
+        let (left, right) = if self.cell_width.is_some() {
+            (0, 0)
+        } else {
+            let m = &self.page.margins;
+            (
+                twips((x0 - m.x0).max(0.0)),
+                twips((self.page.width_pt - m.x1 - x1).max(0.0)),
+            )
+        };
+        let _ = write!(
+            self.body,
+            concat!(
+                r#"<w:p><w:pPr>{}{}<w:spacing w:before="{}" w:after="0" w:line="20" w:lineRule="exact"/>"#,
+                r#"<w:ind w:left="{}" w:right="{}"/></w:pPr></w:p>"#
+            ),
+            page_break,
+            border(0.0),
+            before,
+            left,
+            right
+        );
+        self.after_table = false;
+    }
+
+    /// Filas «izquierda … derecha»: un párrafo por fila, la parte derecha tras una tabulación
+    /// derecha en `right_edge` (medida desde el margen izquierdo, o el ancho de la celda dentro de
+    /// una región lado a lado).
+    fn tabbed(&mut self, rows: &[(Line, Line)], right_edge: f32) {
+        let (area_w, _) = self.area();
+        let pos = if self.cell_width.is_some() {
+            area_w
+        } else {
+            (right_edge - self.page.margins.x0).clamp(1.0, area_w)
+        };
+        let pos = twips(pos);
+        for (left, right) in rows {
+            let size = line_size(left).max(line_size(right));
+            let size = if size > 0.0 {
+                size
+            } else {
+                DEFAULT_HALF_PTS as f32 / 2.0
+            };
+            let step = self
+                .steps
+                .get(&half_points(size))
+                .copied()
+                .unwrap_or(self.default_step_em * size);
+            let line = twips(step).clamp(MIN_LINE, MAX_LINE);
+            let before = self.before_text(
+                left.bbox.union(&right.bbox),
+                (left.baseline, left.baseline),
+                line,
+                Self::leading(line, size),
+                0,
+            );
+            let page_break = self.take_page_break();
+            let _ = write!(self.body, "<w:p><w:pPr>{page_break}");
+            self.last_para = Some(LastPara {
+                pbdr_at: self.body.len(),
+                bottom: left.bbox.y1.max(right.bbox.y1),
+                size,
+            });
+            let body = &mut self.body;
+            let _ = write!(
+                body,
+                concat!(
+                    r#"<w:tabs><w:tab w:val="right" w:pos="{pos}"/></w:tabs>"#,
+                    r#"<w:spacing w:before="{before}" w:after="0" w:line="{line}" w:lineRule="{rule}"/>"#,
+                    r#"<w:jc w:val="left"/></w:pPr>"#
+                ),
+                rule = line_rule(line, size),
+                pos = pos,
+                before = before,
+                line = line,
+            );
+            let mut runs = Runs::default();
+            runs.line(left, None);
+            runs.write(body);
+            body.push_str("<w:r><w:tab/></w:r>");
+            let mut runs = Runs::default();
+            runs.line(right, None);
+            runs.write(body);
+            body.push_str("</w:p>");
+        }
         self.after_table = false;
     }
 
@@ -1170,6 +1692,19 @@ impl<'a, W: Write + std::io::Seek> DocxWriter<'a, W> {
         self.after_table = false;
     }
 
+    /// Guarda un PNG en `word/media` con su relación: (número, nombre, `rId`).
+    fn add_png(&mut self, png: &[u8]) -> SpResult<(usize, String, String)> {
+        self.media += 1;
+        let n = self.media;
+        let name = format!("image{n}.png");
+        self.put(&format!("word/media/{name}"), png, false)?;
+        let rid = format!("rId{}", n + 2);
+        self.rels.push(format!(
+            r#"<Relationship Id="{rid}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/{name}"/>"#
+        ));
+        Ok((n, name, rid))
+    }
+
     fn image(&mut self, img: &ImageObj) -> SpResult<()> {
         if img.png.is_empty() {
             return Ok(());
@@ -1178,14 +1713,7 @@ impl<'a, W: Write + std::io::Seek> DocxWriter<'a, W> {
         let (w, h) = (img.bbox.width().max(1.0), img.bbox.height().max(1.0));
         let scale = (max_w / w).min(max_h / h).min(1.0);
         let (cx, cy) = (emu(w * scale), emu(h * scale));
-        self.media += 1;
-        let n = self.media;
-        let name = format!("image{n}.png");
-        self.put(&format!("word/media/{name}"), &img.png, false)?;
-        let rid = format!("rId{}", n + 2);
-        self.rels.push(format!(
-            r#"<Relationship Id="{rid}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/{name}"/>"#
-        ));
+        let (n, name, rid) = self.add_png(&img.png)?;
         let before = self.before(img.bbox, 0.0, 0);
         let page_w = self.page.width_pt;
         let centre = (img.bbox.x0 + img.bbox.x1) / 2.0;
@@ -1240,15 +1768,38 @@ impl<'a, W: Write + std::io::Seek> DocxWriter<'a, W> {
             .map(|e| (e[1] - e[0]).max(1.0))
             .collect();
         let total: f32 = widths.iter().sum();
-        let scale = (max_w / total).min(1.0);
+        // En una página fija, la tabla flota en su sitio y con su tamaño.
+        let scale = if self.fixed.is_some() {
+            1.0
+        } else {
+            (max_w / total).min(1.0)
+        };
         let grid: Vec<u32> = widths.iter().map(|w| twips(w * scale).max(20)).collect();
+        let floating = self.fixed.is_some();
+        // Filas de alto exacto y texto colocado como en el PDF solo a tamaño real: escalada, la
+        // fila encoge pero la letra no, y se cortaría.
+        let exact = t.exact_rows && scale >= FULL_SCALE;
         let body = &mut self.body;
+        body.push_str("<w:tbl><w:tblPr>");
+        if floating {
+            let _ = write!(
+                body,
+                concat!(
+                    r#"<w:tblpPr w:leftFromText="0" w:rightFromText="0" w:topFromText="0" w:bottomFromText="0" "#,
+                    r#"w:vertAnchor="page" w:horzAnchor="page" w:tblpX="{}" w:tblpY="{}"/><w:tblOverlap w:val="overlap"/>"#
+                ),
+                twips(t.bbox.x0.max(0.0)),
+                twips(t.bbox.y0.max(0.0))
+            );
+        }
         let _ = write!(
             body,
-            r#"<w:tbl><w:tblPr><w:tblW w:w="{}" w:type="dxa"/>"#,
+            r#"<w:tblW w:w="{}" w:type="dxa"/>"#,
             grid.iter().sum::<u32>()
         );
-        if t.kind == TableKind::Ruled {
+        // Rejilla real (formulario): cada celda lleva sus bordes; sin bordes de tabla.
+        let grid_borders = !t.borders.is_empty();
+        if t.kind == TableKind::Ruled && !grid_borders {
             body.push_str("<w:tblBorders>");
             for side in ["top", "left", "bottom", "right", "insideH", "insideV"] {
                 let _ = write!(
@@ -1258,7 +1809,15 @@ impl<'a, W: Write + std::io::Seek> DocxWriter<'a, W> {
             }
             body.push_str("</w:tblBorders>");
         }
-        body.push_str(r#"<w:tblLayout w:type="fixed"/><w:tblLook w:val="0000" w:firstRow="0" w:lastRow="0" w:firstColumn="0" w:lastColumn="0" w:noHBand="1" w:noVBand="1"/></w:tblPr><w:tblGrid>"#);
+        body.push_str(r#"<w:tblLayout w:type="fixed"/>"#);
+        if grid_borders {
+            // Sin márgenes de tabla: cada celda lleva los suyos, los del PDF (`cell_fix`).
+            body.push_str(concat!(
+                r#"<w:tblCellMar><w:top w:w="0" w:type="dxa"/><w:left w:w="0" w:type="dxa"/>"#,
+                r#"<w:bottom w:w="0" w:type="dxa"/><w:right w:w="0" w:type="dxa"/></w:tblCellMar>"#
+            ));
+        }
+        body.push_str(r#"<w:tblLook w:val="0000" w:firstRow="0" w:lastRow="0" w:firstColumn="0" w:lastColumn="0" w:noHBand="1" w:noVBand="1"/></w:tblPr><w:tblGrid>"#);
         for g in &grid {
             let _ = write!(body, r#"<w:gridCol w:w="{g}"/>"#);
         }
@@ -1271,8 +1830,9 @@ impl<'a, W: Write + std::io::Seek> DocxWriter<'a, W> {
                 .map_or(0.0, |(b, a)| (b - a) * scale);
             let _ = write!(
                 body,
-                r#"<w:tr><w:trPr><w:trHeight w:val="{}" w:hRule="atLeast"/></w:trPr>"#,
-                twips(h)
+                r#"<w:tr><w:trPr><w:trHeight w:val="{}" w:hRule="{}"/></w:trPr>"#,
+                twips(h),
+                if exact { "exact" } else { "atLeast" }
             );
             let mut c = 0;
             while c < cols {
@@ -1287,7 +1847,41 @@ impl<'a, W: Write + std::io::Seek> DocxWriter<'a, W> {
                     _ => (1, CellKind::Empty),
                 };
                 let width: u32 = grid[c..c + span].iter().sum();
-                write_cell(body, width, span, &kind);
+                let borders = grid_borders.then(|| {
+                    cell.and_then(|x| t.cells.iter().position(|y| std::ptr::eq(x, y)))
+                        .and_then(|i| t.borders.get(i))
+                        .copied()
+                        .unwrap_or_default()
+                });
+                // Rejilla real: el texto de la celda donde está en el PDF.
+                let fix = match (&kind, grid_borders) {
+                    (CellKind::Origin(x), true) if exact => {
+                        let edge = |v: &[f32], i: usize| v.get(i).copied();
+                        match (
+                            edge(&t.col_edges, x.col),
+                            edge(&t.col_edges, x.col + x.colspan),
+                            edge(&t.row_edges, x.row),
+                            edge(&t.row_edges, x.row + x.rowspan),
+                        ) {
+                            (Some(x0), Some(x1), Some(y0), Some(y1)) => {
+                                cell_fix(x, Rect { x0, y0, x1, y1 }, scale)
+                            }
+                            _ => None,
+                        }
+                    }
+                    _ => None,
+                };
+                write_cell(
+                    body,
+                    width,
+                    span,
+                    &kind,
+                    CellOpts {
+                        borders: borders.as_ref(),
+                        keep_lines: exact,
+                        fix,
+                    },
+                );
                 c += span;
             }
             body.push_str("</w:tr>");
@@ -1319,7 +1913,7 @@ impl<'a, W: Write + std::io::Seek> DocxWriter<'a, W> {
                     self.body.push_str("<w:r><w:tab/></w:r>");
                 }
                 if let Some(cell) = cell {
-                    cell_runs(cell).write(&mut self.body);
+                    cell_runs(cell, false).write(&mut self.body);
                 }
             }
             self.body.push_str("</w:p>");
@@ -1345,6 +1939,7 @@ impl<'a, W: Write + std::io::Seek> DocxWriter<'a, W> {
         let cell_prev = match (self.prev, bbox, bbox.and_then(|b| self.gap_above(b))) {
             (_, Some(b), Some(gap)) => Prev::Bottom(b.y0 - gap),
             (Prev::Unknown, _, _) => Prev::Unknown,
+            (Prev::PageTop, _, _) => Prev::PageTop,
             _ => Prev::Start,
         };
         let (max_w, _) = self.area();
@@ -1391,6 +1986,7 @@ impl<'a, W: Write + std::io::Seek> DocxWriter<'a, W> {
             );
             self.cell_width = Some(*g as f32 / TWIPS_PER_PT);
             self.prev = cell_prev;
+            self.prev_baseline = None;
             self.after_table = false;
             self.lists.close();
             let start = self.body.len();
@@ -1406,14 +2002,15 @@ impl<'a, W: Write + std::io::Seek> DocxWriter<'a, W> {
         self.cell_width = outer;
         self.body.push_str("</w:tr></w:tbl>");
         self.after_table = true;
+        // Un filete tras la región no es borde de un párrafo de dentro de una celda.
+        self.last_para = None;
+        self.prev_baseline = None;
         self.prev = bbox.map_or(Prev::Unknown, |b| Prev::Bottom(b.y1));
         Ok(())
     }
 
-    fn finish(mut self, items: &[DocItem]) -> SpResult<()> {
-        if self.body.is_empty() || self.after_table {
-            self.body.push_str(SPACER_P);
-        }
+    /// `w:sectPr` de la sección de texto que fluye (la página de [`PageSetup`]).
+    fn flow_sect(&self) -> String {
         let p = self.page;
         let page_twips = |pt: f32| twips(pt).clamp(MIN_PAGE_TWIPS, MAX_PAGE_TWIPS);
         let (pw, ph) = (page_twips(p.width_pt), page_twips(p.height_pt));
@@ -1429,22 +2026,11 @@ impl<'a, W: Write + std::io::Seek> DocxWriter<'a, W> {
         } else {
             format!(r#"<w:cols w:space="{COLUMN_SPACE}"/>"#)
         };
-        let mut doc = String::with_capacity(self.body.len() + 2048);
-        doc.push_str(concat!(
-            r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>"#,
-            r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" "#,
-            r#"xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" "#,
-            r#"xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" "#,
-            r#"xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" "#,
-            r#"xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><w:body>"#
-        ));
-        doc.push_str(&self.body);
-        let _ = write!(
-            doc,
+        format!(
             concat!(
                 r#"<w:sectPr><w:pgSz w:w="{pw}" w:h="{ph}"{orient}/>"#,
                 r#"<w:pgMar w:top="{top}" w:right="{right}" w:bottom="{bottom}" w:left="{left}" w:header="{header}" w:footer="{footer}" w:gutter="0"/>"#,
-                r#"{cols}</w:sectPr></w:body></w:document>"#
+                r#"{cols}</w:sectPr>"#
             ),
             pw = pw,
             ph = ph,
@@ -1456,7 +2042,32 @@ impl<'a, W: Write + std::io::Seek> DocxWriter<'a, W> {
             header = top / 2,
             footer = bottom / 2,
             cols = cols,
-        );
+        )
+    }
+
+    fn finish(mut self, items: &[DocItem]) -> SpResult<()> {
+        let sect = match self.final_sect.take() {
+            Some(s) => s,
+            None => {
+                if self.body.len() == self.section_start || self.after_table {
+                    self.body.push_str(SPACER_P);
+                }
+                self.flow_sect()
+            }
+        };
+        let mut doc = String::with_capacity(self.body.len() + 2048);
+        doc.push_str(concat!(
+            r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>"#,
+            r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" "#,
+            r#"xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" "#,
+            r#"xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" "#,
+            r#"xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" "#,
+            r#"xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture" "#,
+            r#"xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"><w:body>"#
+        ));
+        doc.push_str(&self.body);
+        doc.push_str(&sect);
+        doc.push_str("</w:body></w:document>");
         self.put("word/document.xml", doc.as_bytes(), true)?;
         self.put("word/styles.xml", styles_xml(items).as_bytes(), true)?;
         let numbering = self.lists.xml();
@@ -1508,7 +2119,138 @@ enum CellKind<'a> {
     Empty,
 }
 
-fn write_cell(body: &mut String, width: u32, span: usize, kind: &CellKind<'_>) {
+/// Un lado de `w:tcBorders`: el trazo del PDF o `nil`.
+fn border_side(body: &mut String, side: &str, b: Border) {
+    match b {
+        Some((w, Rgba(r, g, bl, _))) => {
+            let sz = ((w * 8.0).round() as u32).clamp(2, 96);
+            let _ = write!(
+                body,
+                r#"<w:{side} w:val="single" w:sz="{sz}" w:space="0" w:color="{r:02X}{g:02X}{bl:02X}"/>"#
+            );
+        }
+        None => {
+            let _ = write!(body, r#"<w:{side} w:val="nil"/>"#);
+        }
+    }
+}
+
+/// Celda de tabla. `borders`: los de cada lado (tablas de rejilla real). `keep_lines`: las
+/// líneas de la celda se separan con `w:br` (filas de alto fijo) en lugar de fluir.
+/// Texto de una celda de rejilla real colocado como en el PDF (twips): márgenes izquierdo y
+/// derecho, espacio antes de la primera línea (celda alineada arriba) e interlineado exacto.
+#[derive(Debug, Clone, PartialEq)]
+struct CellFix {
+    left: u32,
+    right: u32,
+    /// Alineación de sus líneas (por sus bordes; la de la caja del conjunto engaña con una línea
+    /// larga y otra corta).
+    align: Align,
+    /// Interlineado exacto.
+    line: u32,
+    /// Espacio antes de cada línea: la primera desde el borde superior de la celda; las demás,
+    /// desde la anterior.
+    befores: Vec<u32>,
+}
+
+/// [`CellFix`] de la celda `c` con caja `rect` (pt del PDF; la tabla se escribe a `scale`), o
+/// `None` si no tiene tramos.
+fn cell_fix(c: &Cell, rect: Rect, scale: f32) -> Option<CellFix> {
+    let first = c.spans.first()?;
+    let mut size = first.size;
+    // Líneas (en orden de aparición): línea base y extensión horizontal.
+    let mut lines: Vec<(f32, f32, f32)> = Vec::new();
+    for s in &c.spans {
+        size = size.max(s.size);
+        match lines
+            .iter_mut()
+            .find(|(b, _, _)| (b - s.baseline).abs() < SAME_BASELINE)
+        {
+            Some((_, x0, x1)) => {
+                *x0 = x0.min(s.bbox.x0);
+                *x1 = x1.max(s.bbox.x1);
+            }
+            None => lines.push((s.baseline, s.bbox.x0, s.bbox.x1)),
+        }
+    }
+    let x0 = lines.iter().map(|l| l.1).fold(f32::MAX, f32::min);
+    let x1 = lines.iter().map(|l| l.2).fold(f32::MIN, f32::max);
+    // Pasos de línea normales (los saltos grandes son huecos, no interlineado).
+    let mut steps: Vec<f32> = lines
+        .windows(2)
+        .map(|w| w[1].0 - w[0].0)
+        .filter(|d| (0.0..=CELL_STEP_MAX_EM * size).contains(d))
+        .collect();
+    let step = median(&mut steps)
+        .unwrap_or(DEFAULT_STEP_EM * size)
+        .max(size);
+    let mut befores = Vec::with_capacity(lines.len());
+    let mut prev = None;
+    for &(b, _, _) in &lines {
+        let gap = match prev {
+            None => b - rect.y0 - step + fixed::FIXED_DESCENT_EM * size,
+            Some(p) => b - p - step,
+        };
+        befores.push(twips((gap * scale).max(0.0)));
+        prev = Some(b);
+    }
+    let align = if lines.len() < 2 {
+        c.align
+    } else {
+        let spread = |f: &dyn Fn(&(f32, f32, f32)) -> f32| {
+            let v: Vec<f32> = lines.iter().map(f).collect();
+            v.iter().copied().fold(f32::MIN, f32::max) - v.iter().copied().fold(f32::MAX, f32::min)
+        };
+        let (l, m, r) = (
+            spread(&|l| l.1),
+            spread(&|l| (l.1 + l.2) / 2.0),
+            spread(&|l| l.2),
+        );
+        if l <= m && l <= r {
+            Align::Left
+        } else if m <= r {
+            Align::Center
+        } else {
+            Align::Right
+        }
+    };
+    let (left, right) = match align {
+        Align::Center => (0.0, 0.0),
+        Align::Right => (0.0, rect.x1 - x1),
+        _ => (x0 - rect.x0, 0.0),
+    };
+    let tw = |pt: f32| twips((pt * scale).max(0.0));
+    Some(CellFix {
+        left: tw(left),
+        right: tw(right),
+        align,
+        line: twips(step).clamp(MIN_LINE, MAX_LINE),
+        befores,
+    })
+}
+
+/// Cómo se escribe una celda: bordes por lado (tablas de rejilla real), líneas separadas con
+/// `w:br` (filas de alto fijo) en lugar de fluir, y texto colocado como en el PDF.
+struct CellOpts<'a> {
+    borders: Option<&'a CellBorders>,
+    keep_lines: bool,
+    fix: Option<CellFix>,
+}
+
+/// Escala a partir de la cual una tabla se escribe a tamaño real.
+const FULL_SCALE: f32 = 0.999;
+
+/// Dos tramos a menos de esto (pt) en vertical están en la misma línea.
+const SAME_BASELINE: f32 = 1.0;
+/// Paso máximo (em) entre dos líneas de una celda que cuenta como interlineado.
+const CELL_STEP_MAX_EM: f32 = 2.0;
+
+fn write_cell(body: &mut String, width: u32, span: usize, kind: &CellKind<'_>, opts: CellOpts<'_>) {
+    let CellOpts {
+        borders,
+        keep_lines,
+        fix,
+    } = opts;
     let _ = write!(body, r#"<w:tc><w:tcPr><w:tcW w:w="{width}" w:type="dxa"/>"#);
     if span > 1 {
         let _ = write!(body, r#"<w:gridSpan w:val="{span}"/>"#);
@@ -1526,6 +2268,14 @@ fn write_cell(body: &mut String, width: u32, span: usize, kind: &CellKind<'_>) {
         }
         CellKind::Empty => None,
     };
+    if let Some(b) = borders {
+        body.push_str("<w:tcBorders>");
+        border_side(body, "top", b.top);
+        border_side(body, "left", b.left);
+        border_side(body, "bottom", b.bottom);
+        border_side(body, "right", b.right);
+        body.push_str("</w:tcBorders>");
+    }
     let fill = match kind {
         CellKind::Origin(c) | CellKind::Continue(c) => c.fill,
         CellKind::Empty => None,
@@ -1536,22 +2286,61 @@ fn write_cell(body: &mut String, width: u32, span: usize, kind: &CellKind<'_>) {
             r#"<w:shd w:val="clear" w:color="auto" w:fill="{r:02X}{g:02X}{b:02X}"/>"#
         );
     }
+    if let (Some(f), Some(c)) = (fix, cell) {
+        let _ = write!(
+            body,
+            concat!(
+                r#"<w:tcMar><w:left w:w="{}" w:type="dxa"/><w:right w:w="{}" w:type="dxa"/></w:tcMar>"#,
+                r#"<w:vAlign w:val="top"/></w:tcPr>"#
+            ),
+            f.left, f.right
+        );
+        // Un párrafo por línea, cada una con su línea base (si las líneas del texto cuadran con
+        // las de los tramos); si no, un párrafo con las líneas separadas por `w:br`.
+        let runs = cell_runs(c, true);
+        let lines = if f.befores.len() == c.text.split('\n').count() {
+            runs.split_lines()
+        } else {
+            vec![runs]
+        };
+        for (k, r) in lines.iter().enumerate() {
+            let before = f.befores.get(k).copied().unwrap_or(0);
+            let _ = write!(
+                body,
+                concat!(
+                    r#"<w:p><w:pPr><w:spacing w:before="{}" w:after="0" w:line="{}" w:lineRule="exact"/>"#,
+                    r#"<w:jc w:val="{}"/></w:pPr>"#
+                ),
+                before,
+                f.line,
+                jc(f.align)
+            );
+            r.write(body);
+            body.push_str("</w:p>");
+        }
+        body.push_str("</w:tc>");
+        return;
+    }
     body.push_str(
         r#"<w:vAlign w:val="center"/></w:tcPr><w:p><w:pPr><w:spacing w:before="0" w:after="0"/>"#,
     );
     let align = cell.map_or(Align::Left, |c| c.align);
     let _ = write!(body, r#"<w:jc w:val="{}"/></w:pPr>"#, jc(align));
     if let Some(c) = cell {
-        cell_runs(c).write(body);
+        cell_runs(c, keep_lines).write(body);
     }
     body.push_str("</w:p></w:tc>");
 }
 
 /// Trozos de una celda: los tramos en orden con los separadores del texto (las líneas de la
-/// celda fluyen: `'\n'` pasa a espacio). Si los tramos no cuadran con el texto, el texto entero
-/// con el estilo del primer tramo.
-fn cell_runs(c: &Cell) -> Runs {
-    let text = c.text.replace('\n', " ");
+/// celda fluyen: `'\n'` pasa a espacio, salvo con `keep_lines`, que las separa con `w:br`). Si
+/// los tramos no cuadran con el texto, el texto entero con el estilo del primer tramo.
+fn cell_runs(c: &Cell, keep_lines: bool) -> Runs {
+    let text = if keep_lines {
+        c.text.clone()
+    } else {
+        c.text.replace('\n', " ")
+    };
     let mut runs = Runs::default();
     let Some(first) = c.spans.first() else {
         if !text.is_empty() {

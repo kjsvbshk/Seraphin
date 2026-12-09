@@ -4,6 +4,7 @@
 //! existe en Windows: en otros sistemas este crate ofrece únicamente LibreOffice.
 
 mod engine;
+mod fonts;
 #[cfg(windows)]
 mod license;
 mod locate;
@@ -18,6 +19,7 @@ mod sniff;
 mod soffice;
 
 pub use engine::{DEFAULT_TIMEOUT, LibreOfficeEngine};
+pub use fonts::{InstalledFonts, installed_fonts};
 #[cfg(windows)]
 pub use license::{
     LicenseProbe, OfficeLicense, SystemLicense, locate_office_root, office_license, parse_ospp,

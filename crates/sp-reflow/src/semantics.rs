@@ -16,8 +16,8 @@
 //!    línea solo en negrita o centrada, viñeta o número al principio, sangría de primera línea,
 //!    línea corta que cierra frase) → cada segmento se clasifica.
 //! 4. **Entre páginas**: un párrafo (o elemento de lista) que no termina en `.:;?!…` sigue en el
-//!    primer párrafo de la página siguiente si este empieza en minúscula. Si no, y la página
-//!    anterior acaba antes del 70 % de su altura, se emite [`DocItem::PageBreak`].
+//!    primer párrafo de la página siguiente si este empieza en minúscula. Si no, se emite
+//!    [`DocItem::PageBreak`]: cada página del PDF empieza una página en Word (spec 2026-12-08).
 //!
 //! Clasificación de un segmento, con su marca todavía puesta y por este orden: código (≥ 50 %
 //! de los caracteres del bloque en letra monoespaciada); título por tamaño (> 1,05 × cuerpo,
@@ -33,12 +33,16 @@
 use std::collections::{HashMap, HashSet};
 
 use sp_core::{ErrorCode, SpError, SpResult};
-use sp_pdf::{ImageObj, PageContent, Rect};
+use sp_pdf::{ImageObj, PageContent, PathObj, Rect, Rgba};
 
 use crate::blocks::detect_align;
 use crate::geom::{median, union_all};
+use crate::grid::grid_tables;
 use crate::order::{OrderBox, XyOrder, xy_order};
-use crate::tables::is_mono_font;
+use crate::rules::{RuleLine, detect_rules};
+use crate::shapes::{Shape, shapes_of};
+use crate::tabbed::{TabbedGroup, split_tabbed};
+use crate::tables::{is_mono_font, is_white};
 use crate::{Block, ColumnLayout, Line, Table, Word, blocks, detect_tables, lines, words};
 
 /// Banda superior e inferior de la página donde se buscan cabeceras y pies (fracción del alto).
@@ -100,12 +104,23 @@ const STRUCTURAL_MIN_SEGMENTS: usize = 3;
 const STRUCTURAL_MIN_PAGES: usize = 2;
 /// …y al menos esta fracción de todos los títulos por tamaño (fuera de la portada).
 const STRUCTURAL_MIN_SHARE: f32 = 0.1;
-/// La página acaba «pronto» (salto de página forzado) si su contenido no pasa de esta fracción
-/// de su alto.
-const PAGE_BREAK_FILL: f32 = 0.7;
 /// Continuación de párrafo en la misma página: hueco vertical máximo, en alturas de línea (el
 /// doble espacio APA deja ~1,5).
 const CONTINUE_LINES: f32 = 2.5;
+/// Modo de página: hueco (en líneas) que separa dos franjas.
+const FIXED_BAND_GAP_LINES: f32 = 1.5;
+/// Paso de línea típico respecto al tamaño de letra del cuerpo.
+const LINE_STEP: f32 = 1.2;
+/// Parte del texto de una franja en rejillas o campos lado a lado para que sea fija.
+const FIXED_BAND_SHARE: f32 = 0.6;
+/// Parte del alto del contenido en franjas fijas para que la página sea fija.
+const FIXED_PAGE_SHARE: f32 = 0.5;
+/// Líneas máximas de un bloque que cuenta como campo de formulario.
+const FIXED_SHORT_LINES: usize = 4;
+/// Hueco (em) que separa dos campos de una misma línea en una página fija.
+const FIXED_GAP_EM: f32 = 3.0;
+/// Solape vertical mínimo (pt) para que dos cajas de una página fija estén en la misma fila.
+const ROW_OVERLAP: f32 = 1.0;
 /// Solape vertical tolerado (pt) entre dos segmentos que se continúan.
 const SAME_ROW_SLACK: f32 = 2.0;
 /// Peso de una imagen en el orden de lectura (cuenta como elemento alto de una columna).
@@ -135,6 +150,8 @@ pub enum DocItem {
         level: u8,
         /// Marca original de una lista numerada («6.», «a)», «12)»); `None` en viñetas.
         marker: Option<String>,
+        /// Borde izquierdo (pt) de la viñeta o número en el PDF, para la sangría francesa.
+        marker_x: Option<f32>,
         block: Block,
     },
     /// Código: una línea del bloque por línea de código (ver [`DocItem::text`]).
@@ -142,6 +159,24 @@ pub enum DocItem {
     Table(Table),
     Image(ImageObj),
     PageBreak,
+    /// Filas «izquierda … derecha» seguidas (p. ej. «Cargo … Nov 2025 – Sep 2026» en un CV):
+    /// cada fila, su parte izquierda y su parte derecha; en Word, un párrafo por fila con una
+    /// tabulación derecha en `right_edge` (pt, borde derecho del texto de la página).
+    Tabbed {
+        rows: Vec<(Line, Line)>,
+        right_edge: f32,
+    },
+    /// Filete horizontal (raya bajo un título, separador) fuera de las tablas: de `x0` a `x1` en
+    /// `y` (pt), con su grosor `width` (pt) y color.
+    Rule {
+        x0: f32,
+        x1: f32,
+        y: f32,
+        width: f32,
+        color: Rgba,
+    },
+    /// Forma suelta de una página fija (casilla, recuadro, raya); solo en [`PageMode::Fixed`].
+    Shape(Shape),
     /// Región de columnas lado a lado más baja que el 60 % de la página (p. ej. «Aptitudes» |
     /// «Idiomas» en un CV): cada columna con sus elementos en orden de lectura (las listas no
     /// cruzan de una columna a otra). `widths` (pt), por columna: desde su borde izquierdo hasta
@@ -170,7 +205,16 @@ impl DocItem {
                 .filter(|t| !t.is_empty())
                 .collect::<Vec<_>>()
                 .join("\n"),
-            DocItem::Table(_) | DocItem::Image(_) | DocItem::PageBreak => String::new(),
+            DocItem::Tabbed { rows, .. } => rows
+                .iter()
+                .map(|(l, r)| format!("{} {}", l.text(), r.text()))
+                .collect::<Vec<_>>()
+                .join("\n"),
+            DocItem::Table(_)
+            | DocItem::Image(_)
+            | DocItem::Rule { .. }
+            | DocItem::Shape(_)
+            | DocItem::PageBreak => String::new(),
         }
     }
 }
@@ -206,6 +250,19 @@ pub struct DocumentAnalysis {
     /// Todas las regiones en columnas de cada página (cajas de sus columnas, de izquierda a
     /// derecha), de fuera adentro y de arriba abajo.
     pub regions: Vec<Vec<Vec<Rect>>>,
+    /// Modo de cada página (en el orden en que llegaron).
+    pub page_modes: Vec<PageMode>,
+}
+
+/// Cómo se escribe una página (spec 2026-12-08 §6.6).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum PageMode {
+    /// El texto fluye (prosa, CV): columnas y orden por XY-cut.
+    #[default]
+    Flow,
+    /// Formulario: cada elemento va en su posición; el orden es por filas de arriba abajo y,
+    /// dentro de cada fila, de izquierda a derecha.
+    Fixed,
 }
 
 /// Lo que se guarda de una página hasta el final del análisis.
@@ -219,7 +276,15 @@ struct PageDraft {
     /// se repiten vuelven a `lines` en `finish`).
     band: Vec<Line>,
     tables: Vec<Table>,
+    /// Filas «izquierda … derecha» (separadas antes de buscar tablas).
+    tabbed: Vec<TabbedGroup>,
+    /// Filetes fuera de las tablas.
+    rules: Vec<RuleLine>,
     images: Vec<ImageObj>,
+    /// Para una página fija: rayas de escritura (todas las sueltas, también las cortas) y
+    /// formas que no son rejilla.
+    writing: Vec<RuleLine>,
+    shapes: Vec<Shape>,
 }
 
 /// Datos de todo el documento que necesita el análisis de cada segmento.
@@ -233,6 +298,22 @@ struct Ctx {
 }
 
 /// Análisis de documento página a página (P24): `push_page` por cada página y `finish` al final.
+/// Holgura (pt) alrededor de una tabla de rejilla para dar sus trazos por usados.
+const GRID_MARGIN: f32 = 2.0;
+
+fn grow(r: Rect, m: f32) -> Rect {
+    Rect {
+        x0: r.x0 - m,
+        y0: r.y0 - m,
+        x1: r.x1 + m,
+        y1: r.y1 + m,
+    }
+}
+
+fn inside(r: &Rect, outer: &Rect) -> bool {
+    r.x0 >= outer.x0 && r.y0 >= outer.y0 && r.x1 <= outer.x1 && r.y1 <= outer.y1
+}
+
 #[derive(Debug, Default)]
 pub struct DocumentAnalyzer {
     pages: Vec<PageDraft>,
@@ -249,8 +330,10 @@ impl DocumentAnalyzer {
     /// los PNG); suelta glifos, caminos y `unreadable_ratio`: quien quiera avisar del texto
     /// ilegible (aviso del 5 %) debe leerlo **antes** de pasar la página.
     ///
-    /// Las líneas del 8 % superior e inferior no entran en la detección de tablas (son candidatas
-    /// a cabecera o pie, que se deciden en [`Self::finish`]).
+    /// Primero, las tablas de rejilla real ([`grid_tables`]: formularios), que pueden tomar
+    /// líneas de cualquier altura. Del resto, las del 8 % superior e inferior no entran en la
+    /// detección de tablas por alineación (son candidatas a cabecera o pie, que se deciden en
+    /// [`Self::finish`]).
     pub fn push_page(&mut self, page: PageContent) {
         let PageContent {
             width,
@@ -262,17 +345,46 @@ impl DocumentAnalyzer {
         } = page;
         self.has_text |= glyphs.iter().any(|g| !g.ch.is_whitespace());
         let rect = page_rect(width, height);
-        let (band, body): (Vec<Line>, Vec<Line>) = lines(words(&glyphs))
+        let all = lines(words(&glyphs));
+        let mut grid = grid_tables(&all, &paths, rect);
+        let (band, body): (Vec<Line>, Vec<Line>) = std::mem::take(&mut grid.rest)
             .into_iter()
             .partition(|l| in_band(l, height));
-        let (tables, rest) = detect_tables(&body, &paths, rect);
+        // Los trazos de las rejillas ya no cuentan para las demás detecciones, ni los rellenos
+        // blancos (fondos invisibles sobre la página que no delimitan nada a la vista).
+        let grid_boxes: Vec<Rect> = grid
+            .tables
+            .iter()
+            .map(|t| grow(t.bbox, GRID_MARGIN))
+            .collect();
+        let free_paths: Vec<PathObj> = paths
+            .iter()
+            .filter(|p| !grid_boxes.iter().any(|b| inside(&p.bbox, b)))
+            .filter(|p| !(p.stroke.is_none() && p.fill.is_some_and(is_white)))
+            .cloned()
+            .collect();
+        let (tabbed, body) = split_tabbed(body, &free_paths);
+        let (mut tables, rest) = detect_tables(&body, &free_paths, rect);
+        tables.extend(grid.tables);
+        let text: Vec<Rect> = rest
+            .iter()
+            .chain(&band)
+            .map(|l| l.bbox)
+            .chain(tabbed.iter().map(|t| t.bbox))
+            .collect();
+        let table_boxes: Vec<Rect> = tables.iter().map(|t| t.bbox).collect();
+        let rules = detect_rules(&paths, width, &text, &table_boxes);
         self.pages.push(PageDraft {
             width,
             height,
             lines: rest,
             band,
             tables,
+            tabbed,
+            rules,
             images,
+            writing: grid.rules,
+            shapes: shapes_of(&grid.shapes),
         });
     }
 
@@ -303,11 +415,13 @@ impl DocumentAnalyzer {
         };
 
         let mut pages: Vec<PageOut> = Vec::with_capacity(self.pages.len());
+        let mut page_modes = Vec::with_capacity(self.pages.len());
         let mut layouts = Vec::with_capacity(self.pages.len());
         let mut regions = Vec::with_capacity(self.pages.len());
         for draft in self.pages {
             check()?;
             let (out, layout, rs) = page_items(draft, &ctx);
+            page_modes.push(out.mode);
             pages.push(out);
             layouts.push(layout);
             regions.push(rs);
@@ -320,6 +434,7 @@ impl DocumentAnalyzer {
             item_pages,
             layouts,
             regions,
+            page_modes,
         })
     }
 }
@@ -1070,6 +1185,9 @@ enum PageItem {
     Seg(Seg),
     Table(Table),
     Image(ImageObj),
+    Tabbed(TabbedGroup),
+    Rule(RuleLine),
+    Shape(Shape),
     /// Región lado a lado (ver [`DocItem::Columns`]).
     Columns {
         cols: Vec<Vec<PageItem>>,
@@ -1078,12 +1196,52 @@ enum PageItem {
     },
 }
 
+/// Pone el filete `r` en `items` (en orden de lectura): dentro de la región lado a lado que lo
+/// contiene, en la columna que más solapa con él; si no, delante del primer elemento de su
+/// franja horizontal que empieza por debajo de él (o del primero por debajo, o al final).
+fn place_rule(items: &mut Vec<PageItem>, r: RuleLine) {
+    let overlap = |b: Rect| (b.x1.min(r.x1) - b.x0.max(r.x0)).max(0.0);
+    let region = items.iter().position(|it| match it {
+        PageItem::Columns { bbox, .. } => {
+            (bbox.y0..=bbox.y1).contains(&r.y) && overlap(*bbox) > 0.0
+        }
+        _ => false,
+    });
+    if let Some(PageItem::Columns { cols, .. }) = region.and_then(|k| items.get_mut(k)) {
+        let extent = |c: &Vec<PageItem>| {
+            c.iter()
+                .map(PageItem::bbox)
+                .map(overlap)
+                .fold(0.0_f32, f32::max)
+        };
+        let best = cols
+            .iter()
+            .enumerate()
+            .max_by(|a, b| extent(a.1).total_cmp(&extent(b.1)))
+            .map(|(k, _)| k);
+        if let Some(col) = best.and_then(|k| cols.get_mut(k)) {
+            place_rule(col, r);
+            return;
+        }
+    }
+    let below = |it: &PageItem| it.bbox().y0 > r.y;
+    let at = items
+        .iter()
+        .position(|it| below(it) && overlap(it.bbox()) > 0.0)
+        .or_else(|| items.iter().position(below))
+        .unwrap_or(items.len());
+    items.insert(at, PageItem::Rule(r));
+}
+
 impl PageItem {
     fn bbox(&self) -> Rect {
         match self {
             PageItem::Seg(s) => s.block.bbox,
             PageItem::Table(t) => t.bbox,
             PageItem::Image(i) => i.bbox,
+            PageItem::Tabbed(t) => t.bbox,
+            PageItem::Rule(r) => r.bbox(),
+            PageItem::Shape(sh) => sh.bbox,
             PageItem::Columns { bbox, .. } => *bbox,
         }
     }
@@ -1100,7 +1258,11 @@ fn page_segs(items: &[PageItem]) -> Vec<&Seg> {
                     out.extend(page_segs(c));
                 }
             }
-            PageItem::Table(_) | PageItem::Image(_) => {}
+            PageItem::Table(_)
+            | PageItem::Image(_)
+            | PageItem::Tabbed(_)
+            | PageItem::Rule(_)
+            | PageItem::Shape(_) => {}
         }
     }
     out
@@ -1122,7 +1284,87 @@ fn column_widths(rects: &[Rect]) -> Vec<f32> {
 #[derive(Debug)]
 struct PageOut {
     items: Vec<PageItem>,
-    height: f32,
+    mode: PageMode,
+}
+
+/// Lo que cuenta de cada elemento para decidir el modo de página.
+struct Piece {
+    bbox: Rect,
+    /// Caracteres de texto.
+    chars: usize,
+    /// Tabla de rejilla real.
+    grid: bool,
+    /// Bloque de pocas líneas (etiqueta o campo de formulario).
+    short_block: bool,
+    is_image: bool,
+}
+
+/// Grupos de índices de `boxes` por franjas verticales: una caja entra en la franja abierta si
+/// empieza antes de `gap` pt por debajo de su borde inferior (`gap` < 0 exige solaparse).
+fn bands(boxes: &[Rect], gap: f32) -> Vec<Vec<usize>> {
+    let mut idx: Vec<usize> = (0..boxes.len()).collect();
+    idx.sort_by(|&a, &b| boxes[a].y0.total_cmp(&boxes[b].y0));
+    let mut out: Vec<(f32, Vec<usize>)> = Vec::new();
+    for i in idx {
+        match out.last_mut() {
+            Some((bottom, members)) if boxes[i].y0 < *bottom + gap => {
+                *bottom = bottom.max(boxes[i].y1);
+                members.push(i);
+            }
+            _ => out.push((boxes[i].y1, vec![i])),
+        }
+    }
+    out.into_iter().map(|(_, m)| m).collect()
+}
+
+/// Modo de la página: `Fixed` si tiene alguna tabla de rejilla real y ≥ 50 % del alto de su
+/// contenido está en franjas fijas; una franja (separada de las demás por ≥ 1,5 líneas) es fija
+/// si ≥ 60 % de su texto está en rejillas reales o en bloques cortos lado a lado con otro
+/// elemento de texto. En duda, `Flow`.
+fn page_mode(pieces: &[Piece], body: f32) -> PageMode {
+    if !pieces.iter().any(|p| p.grid) {
+        return PageMode::Flow;
+    }
+    let boxes: Vec<Rect> = pieces.iter().map(|p| p.bbox).collect();
+    let (mut fixed_h, mut total_h) = (0.0, 0.0);
+    for band in bands(&boxes, FIXED_BAND_GAP_LINES * LINE_STEP * body) {
+        let top = band.iter().map(|&i| boxes[i].y0).fold(f32::MAX, f32::min);
+        let bottom = band.iter().map(|&i| boxes[i].y1).fold(f32::MIN, f32::max);
+        let h = (bottom - top).max(0.0);
+        total_h += h;
+        let side_by_side = |i: usize| {
+            band.iter().any(|&j| {
+                j != i
+                    && !pieces[j].is_image
+                    && pieces[j].chars > 0
+                    && boxes[i].y0 < boxes[j].y1
+                    && boxes[j].y0 < boxes[i].y1
+                    && (boxes[i].x1 <= boxes[j].x0 || boxes[j].x1 <= boxes[i].x0)
+            })
+        };
+        let text: usize = band.iter().map(|&i| pieces[i].chars).sum();
+        let fixed: usize = band
+            .iter()
+            .filter(|&&i| pieces[i].grid || (pieces[i].short_block && side_by_side(i)))
+            .map(|&i| pieces[i].chars)
+            .sum();
+        if text > 0 && fixed as f32 >= FIXED_BAND_SHARE * text as f32 {
+            fixed_h += h;
+        }
+    }
+    if total_h > 0.0 && fixed_h >= FIXED_PAGE_SHARE * total_h {
+        PageMode::Fixed
+    } else {
+        PageMode::Flow
+    }
+}
+
+fn block_chars(b: &Block) -> usize {
+    b.lines
+        .iter()
+        .flat_map(|l| &l.words)
+        .map(|w| w.text.chars().count())
+        .sum()
 }
 
 fn page_items(draft: PageDraft, ctx: &Ctx) -> (PageOut, ColumnLayout, Vec<Vec<Rect>>) {
@@ -1131,10 +1373,75 @@ fn page_items(draft: PageDraft, ctx: &Ctx) -> (PageOut, ColumnLayout, Vec<Vec<Re
         height,
         lines,
         tables,
+        tabbed,
+        rules,
         images,
+        writing,
+        shapes,
         ..
     } = draft;
     let marked = attach_markers(blocks(lines));
+
+    let pieces: Vec<Piece> = marked
+        .iter()
+        .map(|m| Piece {
+            bbox: m.block.bbox,
+            chars: block_chars(&m.block),
+            grid: false,
+            short_block: m.block.lines.len() <= FIXED_SHORT_LINES,
+            is_image: false,
+        })
+        .chain(tables.iter().map(|t| Piece {
+            bbox: t.bbox,
+            chars: t.cells.iter().map(|c| c.text.chars().count()).sum(),
+            grid: t.exact_rows,
+            short_block: false,
+            is_image: false,
+        }))
+        .chain(tabbed.iter().map(|t| {
+            Piece {
+                bbox: t.bbox,
+                chars: t
+                    .rows
+                    .iter()
+                    .flat_map(|(a, b)| a.words.iter().chain(&b.words))
+                    .map(|w| w.text.chars().count())
+                    .sum(),
+                grid: false,
+                short_block: false,
+                is_image: false,
+            }
+        }))
+        .chain(images.iter().map(|im| Piece {
+            bbox: im.bbox,
+            chars: 0,
+            grid: false,
+            short_block: false,
+            is_image: true,
+        }))
+        .collect();
+    if page_mode(&pieces, ctx.body) == PageMode::Fixed {
+        // En una página fija, las partes de una fila «izquierda … derecha» son dos campos, cada
+        // uno en su sitio (no una tabulación a la derecha).
+        let mut marked = marked;
+        for t in tabbed {
+            for (a, b) in t.rows {
+                marked.extend([a, b].into_iter().filter_map(|l| {
+                    make_block(vec![l]).map(|block| Marked {
+                        block,
+                        marks: vec![None],
+                    })
+                }));
+            }
+        }
+        let others: Vec<Rect> = tables.iter().map(|t| t.bbox).collect();
+        let marked = split_fixed(marked, &others);
+        return (
+            fixed_items(marked, tables, images, writing, shapes, ctx),
+            ColumnLayout::Single,
+            Vec::new(),
+        );
+    }
 
     // Imágenes bajo el texto (fondos, marcas de agua) no entran en el XY-cut (impedirían todo
     // corte); se colocan después por su `y0`.
@@ -1149,6 +1456,7 @@ fn page_items(draft: PageDraft, ctx: &Ctx) -> (PageOut, ColumnLayout, Vec<Vec<Re
             .map(|m| OrderBox::of_block(&m.block, ctx.body)),
     );
     boxes.extend(tables.iter().map(|t| OrderBox::other(t.bbox, t.rows())));
+    boxes.extend(tabbed.iter().map(|t| OrderBox::other(t.bbox, t.rows.len())));
     boxes.extend(
         placed
             .iter()
@@ -1184,12 +1492,15 @@ fn page_items(draft: PageDraft, ctx: &Ctx) -> (PageOut, ColumnLayout, Vec<Vec<Re
     enum Src {
         Block(Marked),
         Table(Table),
+        Tabbed(TabbedGroup),
         Image(ImageObj),
     }
+    // Mismo orden que `boxes`.
     let mut slots: Vec<Option<Src>> = marked
         .into_iter()
         .map(Src::Block)
         .chain(tables.into_iter().map(Src::Table))
+        .chain(tabbed.into_iter().map(Src::Tabbed))
         .chain(placed.into_iter().map(Src::Image))
         .map(Some)
         .collect();
@@ -1237,6 +1548,7 @@ fn page_items(draft: PageDraft, ctx: &Ctx) -> (PageOut, ColumnLayout, Vec<Vec<Re
         match src {
             Src::Block(m) => push_segments(target, segments(m, ctx)),
             Src::Table(t) => target.push(PageItem::Table(t)),
+            Src::Tabbed(t) => target.push(PageItem::Tabbed(t)),
             Src::Image(im) => target.push(PageItem::Image(im)),
         }
     }
@@ -1249,8 +1561,136 @@ fn page_items(draft: PageDraft, ctx: &Ctx) -> (PageOut, ColumnLayout, Vec<Vec<Re
             .unwrap_or(items.len());
         items.insert(at, PageItem::Image(im));
     }
+    // Los filetes no entran en el XY-cut (no deben cambiar columnas ni cortes): cada uno va
+    // delante del primer elemento de su franja horizontal que empieza por debajo de él (con
+    // columnas, el de su columna); si no lo hay, delante del primero por debajo.
+    for r in rules {
+        place_rule(&mut items, r);
+    }
     let rects = regions.into_iter().map(|r| r.rects).collect();
-    (PageOut { items, height }, layout, rects)
+    (
+        PageOut {
+            items,
+            mode: PageMode::Flow,
+        },
+        layout,
+        rects,
+    )
+}
+
+/// Trozos de una línea separados por huecos de ≥ [`FIXED_GAP_EM`] em (campos de formulario).
+fn split_gaps(l: Line) -> Vec<Line> {
+    let mut groups: Vec<Vec<Word>> = Vec::new();
+    let mut last: Option<f32> = None;
+    for w in l.words {
+        let em = w.spans.first().map_or(w.bbox.height(), |s| s.size);
+        match (last, groups.last_mut()) {
+            (Some(x1), Some(g)) if w.bbox.x0 - x1 < FIXED_GAP_EM * em => {
+                last = Some(w.bbox.x1);
+                g.push(w);
+            }
+            _ => {
+                last = Some(w.bbox.x1);
+                groups.push(vec![w]);
+            }
+        }
+    }
+    groups
+        .into_iter()
+        .filter_map(|ws| Line::from_words(ws, l.baseline))
+        .collect()
+}
+
+/// En una página fija, un bloque con huecos de campo en sus líneas o al lado de otro texto se
+/// lee línea a línea (cada trozo, su propio bloque; la marca de lista va con el primero).
+fn split_fixed(marked: Vec<Marked>, others: &[Rect]) -> Vec<Marked> {
+    let boxes: Vec<Rect> = marked.iter().map(|m| m.block.bbox).collect();
+    let beside = |i: usize, b: &Rect| {
+        boxes
+            .iter()
+            .enumerate()
+            .filter(|(j, _)| *j != i)
+            .map(|(_, o)| o)
+            .chain(others)
+            .any(|o| b.y0 < o.y1 && o.y0 < b.y1 && (b.x1 <= o.x0 || o.x1 <= b.x0))
+    };
+    let mut out = Vec::with_capacity(marked.len());
+    for (i, m) in marked.into_iter().enumerate() {
+        let pieces: Vec<Vec<Line>> = m.block.lines.iter().cloned().map(split_gaps).collect();
+        let split = pieces.iter().any(|p| p.len() > 1);
+        if !split && (m.block.lines.len() == 1 || !beside(i, &m.block.bbox)) {
+            out.push(m);
+            continue;
+        }
+        for (li, parts) in pieces.into_iter().enumerate() {
+            for (k, part) in parts.into_iter().enumerate() {
+                let mark = if k == 0 {
+                    m.marks.get(li).copied().flatten()
+                } else {
+                    None
+                };
+                if let Some(block) = make_block(vec![part]) {
+                    out.push(Marked {
+                        block,
+                        marks: vec![mark],
+                    });
+                }
+            }
+        }
+    }
+    out
+}
+
+/// Página fija: los elementos por filas (cajas que se solapan en vertical), de arriba abajo, y
+/// dentro de cada fila de izquierda a derecha; sin regiones en columnas ni uniones de párrafos.
+fn fixed_items(
+    marked: Vec<Marked>,
+    tables: Vec<Table>,
+    images: Vec<ImageObj>,
+    rules: Vec<RuleLine>,
+    shapes: Vec<Shape>,
+    ctx: &Ctx,
+) -> PageOut {
+    let mut all: Vec<(Rect, Vec<PageItem>)> = Vec::new();
+    for m in marked {
+        let bbox = m.block.bbox;
+        let mut items = Vec::new();
+        push_segments(&mut items, segments(m, ctx));
+        all.push((bbox, items));
+    }
+    all.extend(
+        tables
+            .into_iter()
+            .map(|t| (t.bbox, vec![PageItem::Table(t)])),
+    );
+    all.extend(
+        images
+            .into_iter()
+            .map(|im| (im.bbox, vec![PageItem::Image(im)])),
+    );
+    all.extend(
+        rules
+            .into_iter()
+            .map(|r| (r.bbox(), vec![PageItem::Rule(r)])),
+    );
+    all.extend(
+        shapes
+            .into_iter()
+            .map(|sh| (sh.bbox, vec![PageItem::Shape(sh)])),
+    );
+    let boxes: Vec<Rect> = all.iter().map(|(b, _)| *b).collect();
+    let mut slots: Vec<Option<Vec<PageItem>>> = all.into_iter().map(|(_, it)| Some(it)).collect();
+    let mut items = Vec::new();
+    for mut row in bands(&boxes, -ROW_OVERLAP) {
+        row.sort_by(|&a, &b| boxes[a].x0.total_cmp(&boxes[b].x0));
+        for i in row {
+            items.extend(slots[i].take().unwrap_or_default());
+        }
+    }
+    PageOut {
+        items,
+        mode: PageMode::Fixed,
+    }
 }
 
 /// Une en la página un párrafo (o elemento de lista) que no cierra frase con el párrafo que lo
@@ -1567,6 +2007,18 @@ fn to_doc_item(it: PageItem, list_level: u8, levels: &Levels) -> DocItem {
     match it {
         PageItem::Table(t) => DocItem::Table(t),
         PageItem::Image(im) => DocItem::Image(im),
+        PageItem::Tabbed(t) => DocItem::Tabbed {
+            rows: t.rows,
+            right_edge: t.right_edge,
+        },
+        PageItem::Shape(sh) => DocItem::Shape(sh),
+        PageItem::Rule(r) => DocItem::Rule {
+            x0: r.x0,
+            x1: r.x1,
+            y: r.y,
+            width: r.width,
+            color: r.color,
+        },
         PageItem::Columns { cols, widths, .. } => DocItem::Columns {
             cols: cols.into_iter().map(|c| to_doc_items(c, levels)).collect(),
             widths,
@@ -1590,10 +2042,11 @@ fn to_doc_item(it: PageItem, list_level: u8, levels: &Levels) -> DocItem {
                     .unwrap_or(MAX_HEADING_LEVEL),
                 block,
             },
-            Kind::List { ordered, .. } => DocItem::ListItem {
+            Kind::List { ordered, x0 } => DocItem::ListItem {
                 ordered,
                 level: list_level,
                 marker,
+                marker_x: Some(x0),
                 block,
             },
         },
@@ -1635,37 +2088,31 @@ fn merge_into(prev: &mut DocItem, next: Block, compounds: &HashSet<String>) {
 fn assemble(pages: Vec<PageOut>, levels: &Levels, ctx: &Ctx) -> (Vec<DocItem>, Vec<usize>) {
     let mut out: Vec<DocItem> = Vec::new();
     let mut at: Vec<usize> = Vec::new();
-    // ¿La última página con contenido acabó pronto?
-    let mut ended_early = false;
+    let mut prev_mode = PageMode::Flow;
     for (p, page) in pages.into_iter().enumerate() {
         if page.items.is_empty() {
             continue;
         }
-        let bottom = page
-            .items
-            .iter()
-            .map(|it| it.bbox().y1)
-            .fold(f32::NEG_INFINITY, f32::max);
+        // Un párrafo no sigue de una página fija a otra ni entra o sale de una.
+        let may_continue = page.mode == PageMode::Flow && prev_mode == PageMode::Flow;
+        prev_mode = page.mode;
         let mut first = true;
         for item in to_doc_items(page.items, levels) {
             if first && !out.is_empty() {
-                if continues(out.last(), &item) {
+                if may_continue && continues(out.last(), &item) {
                     if let (Some(prev), DocItem::Paragraph(b)) = (out.last_mut(), item) {
                         merge_into(prev, b, &ctx.compounds);
                     }
                     first = false;
                     continue;
                 }
-                if ended_early {
-                    out.push(DocItem::PageBreak);
-                    at.push(p);
-                }
+                out.push(DocItem::PageBreak);
+                at.push(p);
             }
             first = false;
             out.push(item);
             at.push(p);
         }
-        ended_early = bottom < PAGE_BREAK_FILL * page.height;
     }
     (out, at)
 }

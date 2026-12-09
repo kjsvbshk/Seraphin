@@ -40,7 +40,7 @@ Los detalles y límites de cada una están más abajo.
    `SHA256SUMS.txt`:
 
    ```powershell
-   Get-FileHash .\Seraphin-PDF_1.2.0_x64-setup.exe -Algorithm SHA256
+   Get-FileHash .\Seraphin-PDF_1.3.0_x64-setup.exe -Algorithm SHA256
    ```
 
 3. Ejecuta el instalador. **Aún no está firmado**, así que Windows SmartScreen puede decir que

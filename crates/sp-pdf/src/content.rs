@@ -153,6 +153,11 @@ pub enum PathKind {
     FilledRect,
     /// Segmento trazado, o rectángulo relleno con un lado < 1,5 pt.
     Line,
+    /// Rectángulo alineado a los ejes con las esquinas redondeadas (4 tramos rectos y 4 curvas,
+    /// un solo subcamino cerrado): casillas y recuadros de formulario.
+    RoundedRect,
+    /// Tramos rectos encadenados (un subcamino, ≥ 2 tramos) trazados: recuadros, marcos en L…
+    Polyline,
     Other,
 }
 
@@ -169,6 +174,9 @@ pub struct PathObj {
     /// Posición en el orden de pintado de la página (recorrido de los objetos, formularios
     /// incluidos): mayor = pintado después. Compartida por imágenes y caminos de una página.
     pub z: usize,
+    /// Tramos rectos del camino en la página (`x0, y0, x1, y1`), incluido el que cierra cada
+    /// subcamino; vacío si el camino tiene curvas.
+    pub segments: Vec<(f32, f32, f32, f32)>,
 }
 
 /// Contenido de una página.
@@ -357,6 +365,7 @@ impl PdfDoc<'_> {
                                 fill: None,
                                 stroke: None,
                                 stroke_width: 0.0,
+                                segments: Vec::new(),
                             }));
                         }
                     }
@@ -1184,6 +1193,25 @@ pub(crate) fn page_bounds(
     ))
 }
 
+/// Rectángulo de esquinas redondeadas: 4 curvas de Bézier (3 puntos cada una) y 4 tramos rectos
+/// no nulos, 2 horizontales y 2 verticales (tolerancia 0,5 pt).
+fn is_rounded_rect(straight: &[(f32, f32, f32, f32)], curve_points: u32) -> bool {
+    const TOL: f32 = 0.5;
+    let sides: Vec<_> = straight
+        .iter()
+        .filter(|(x0, y0, x1, y1)| (x1 - x0).abs() > TOL || (y1 - y0).abs() > TOL)
+        .collect();
+    let horizontal = sides
+        .iter()
+        .filter(|(_, y0, _, y1)| (y1 - y0).abs() <= TOL)
+        .count();
+    let vertical = sides
+        .iter()
+        .filter(|(x0, _, x1, _)| (x1 - x0).abs() <= TOL)
+        .count();
+    curve_points == 12 && sides.len() == 4 && horizontal == 2 && vertical == 2
+}
+
 pub(crate) struct Shape {
     pub(crate) path: PathObj,
     /// El relleno puede ser un patrón: PDFium no da su color o da el gris `#BFBFBF` que pone a
@@ -1216,22 +1244,40 @@ pub(crate) fn classify_path(
     let matrix = obj.matrix().ok()?;
     let segments = path.segments();
     let mut points: Vec<(f32, f32)> = Vec::with_capacity(segments.len() as usize);
+    let mut straight: Vec<(f32, f32, f32, f32)> = Vec::new();
     let mut moves = 0u32;
-    let mut curved = false;
+    let mut curve_points = 0u32;
+    let mut unknown = false;
+    let mut closed = false;
+    let (mut cur, mut start) = ((0.0_f32, 0.0_f32), (0.0_f32, 0.0_f32));
     for seg in segments.iter() {
-        match seg.segment_type() {
-            PdfPathSegmentType::MoveTo => moves += 1,
-            PdfPathSegmentType::LineTo => {}
-            PdfPathSegmentType::BezierTo | PdfPathSegmentType::Unknown => curved = true,
-        }
         let (x, y) = seg.point();
         let (mut x, mut y) = matrix.apply_to_points(x, y);
         for m in forms.iter().rev() {
             (x, y) = m.apply_to_points(x, y);
         }
         // Los giros de `/Rotate` son de 90°: conservan la alineación con los ejes.
-        points.push(geom.point(x.value, y.value));
+        let pt = geom.point(x.value, y.value);
+        match seg.segment_type() {
+            PdfPathSegmentType::MoveTo => {
+                moves += 1;
+                start = pt;
+            }
+            PdfPathSegmentType::LineTo => straight.push((cur.0, cur.1, pt.0, pt.1)),
+            PdfPathSegmentType::BezierTo => curve_points += 1,
+            PdfPathSegmentType::Unknown => unknown = true,
+        }
+        cur = pt;
+        if seg.is_close() {
+            closed = true;
+            if (cur.0 - start.0).abs() > f32::EPSILON || (cur.1 - start.1).abs() > f32::EPSILON {
+                straight.push((cur.0, cur.1, start.0, start.1));
+            }
+            cur = start;
+        }
+        points.push(pt);
     }
+    let curved = curve_points > 0 || unknown;
     let simple = !curved && moves == 1;
     let kind = if filled && simple && is_axis_rect(&points) {
         if bbox.width().min(bbox.height()) < LINE_MAX_SIDE {
@@ -1241,9 +1287,16 @@ pub(crate) fn classify_path(
         }
     } else if stroked && simple && points.len() == 2 {
         PathKind::Line
+    } else if !unknown && moves == 1 && closed && is_rounded_rect(&straight, curve_points) {
+        PathKind::RoundedRect
+    } else if stroked && simple && straight.len() >= 2 {
+        PathKind::Polyline
     } else {
         PathKind::Other
     };
+    if curved {
+        straight.clear();
+    }
     let stroke_width = if stroked {
         obj.stroke_width().map_or(0.0, |w: PdfPoints| w.value)
     } else {
@@ -1257,6 +1310,7 @@ pub(crate) fn classify_path(
             fill,
             stroke,
             stroke_width,
+            segments: straight,
         },
         maybe_pattern,
     })

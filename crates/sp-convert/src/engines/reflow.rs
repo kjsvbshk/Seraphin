@@ -18,7 +18,8 @@ use sp_ocr::{
     RecognizeOptions, Recognized, Recognizer, SCAN_COVERAGE, erase_words, synthetic_page,
 };
 use sp_ooxml::{
-    PageStats, PptxWriter, SlideModel, sheet_model, slide_model, write_docx, write_xlsx,
+    FontChoice, PageStats, PptxWriter, SlideModel, fonts_used, sheet_model, slide_model,
+    write_docx_fixed, write_xlsx,
 };
 use sp_pdf::{PageContent, PdfDoc, PdfService};
 use sp_reflow::{DocumentAnalyzer, blocks, lines, words};
@@ -32,6 +33,9 @@ const UNREADABLE_NOTICE: &str = "Parte del texto no se pudo leer; prueba con OCR
 const TRUNCATED_NOTICE: &str = "Una celda era demasiado larga para Excel y se recortó.";
 /// Aviso cuando alguna imagen no cupo en el tope de píxeles y no llegó al documento.
 const SKIPPED_IMAGES_NOTICE: &str = "Se omitieron imágenes demasiado grandes.";
+/// Aviso cuando alguna fuente del PDF se cambió por otra o no está instalada.
+const FONTS_NOTICE: &str =
+    "Algunas fuentes del PDF no están en este equipo y se sustituyeron por otras parecidas.";
 /// Proporción de caracteres ilegibles de una página por encima de la cual se avisa.
 const UNREADABLE_MAX: f32 = 0.05;
 #[derive(Debug, Default, Deserialize)]
@@ -44,16 +48,32 @@ struct ReflowOptions {
     ocr_langs: Option<serde_json::Value>,
 }
 
+/// ¿Está instalada esta familia de fuente? (ver `sp_office::installed_fonts`).
+pub type FontCheck = Arc<dyn Fn(&str) -> bool + Send + Sync>;
+
 /// Motor propio PDF → Office sobre su propio [`PdfService`] (como `ImageEngine`): abre el
 /// documento dentro de `convert`, en el hilo de la cola de tareas.
 pub struct ReflowEngine {
     pdf: Arc<PdfService>,
     ocr: Option<Arc<dyn Recognizer>>,
+    /// Sin comprobación, solo se avisa de las fuentes que se sustituyen a propósito.
+    font_check: Option<FontCheck>,
 }
 
 impl ReflowEngine {
     pub fn new(pdf: Arc<PdfService>) -> Self {
-        Self { pdf, ocr: None }
+        Self {
+            pdf,
+            ocr: None,
+            font_check: None,
+        }
+    }
+
+    /// Comprueba con `check` que las fuentes que escribe PDF → Word estén instaladas.
+    #[must_use]
+    pub fn with_font_check(mut self, check: FontCheck) -> Self {
+        self.font_check = Some(check);
+        self
     }
 
     /// Habilita la opción `ocr` con `recognizer`; sin él, pedirla es `EngineUnavailable`.
@@ -94,6 +114,13 @@ fn unsupported(detail: &str) -> SpError {
 /// PDFium inventa ya no llegan como glifos).
 fn has_text(page: &PageContent) -> bool {
     page.glyphs.iter().any(|g| !g.ch.is_whitespace())
+}
+
+/// Aviso de fuentes si alguna se sustituyó o `installed` dice que no está.
+fn font_notice(used: &[FontChoice], installed: &dyn Fn(&str) -> bool) -> Option<&'static str> {
+    used.iter()
+        .any(|f| f.substituted || !installed(&f.family))
+        .then_some(FONTS_NOTICE)
 }
 
 /// Aviso de OCR si alguna página supera el 5 % de caracteres ilegibles.
@@ -371,7 +398,11 @@ fn to_pptx(reader: &mut PageReader<'_>, work: &Path) -> SpResult<Written> {
 /// Word: cada página pasa al analizador según se lee (solo quedan sus líneas, tablas e
 /// imágenes; `for_each_page` lee `unreadable_ratio` antes de soltarla) y al final se escribe el
 /// documento con la página y las columnas medidas.
-fn to_docx(reader: &mut PageReader<'_>, work: &Path) -> SpResult<Written> {
+fn to_docx(
+    reader: &mut PageReader<'_>,
+    work: &Path,
+    font_check: Option<&FontCheck>,
+) -> SpResult<Written> {
     let ctx = reader.ctx;
     let mut analyzer = DocumentAnalyzer::new();
     let mut stats = PageStats::new();
@@ -387,9 +418,14 @@ fn to_docx(reader: &mut PageReader<'_>, work: &Path) -> SpResult<Written> {
     ctx.check()?;
     ctx.progress(READ_SHARE + (1.0 - READ_SHARE) / 2.0, "escribiendo Word");
     let setup = stats.setup(&analysis);
-    write_docx(&analysis.items, &analysis.item_pages, &setup, work)?;
+    let fixed = stats.fixed_pages(&analysis);
+    write_docx_fixed(&analysis.items, &analysis.item_pages, &setup, &fixed, work)?;
+    let used = fonts_used(&analysis.items);
+    let installed = |f: &str| font_check.is_none_or(|c| c(f));
+    let mut notices = pages.image_notices();
+    notices.extend(font_notice(&used, &installed));
     Ok(Written {
-        notices: pages.image_notices(),
+        notices,
         ratios: pages.ratios,
     })
 }
@@ -453,7 +489,7 @@ impl ConversionEngine for ReflowEngine {
         };
         let written = match req.to {
             Format::Pptx => to_pptx(&mut reader, &work)?,
-            Format::Docx => to_docx(&mut reader, &work)?,
+            Format::Docx => to_docx(&mut reader, &work, self.font_check.as_ref())?,
             _ => to_xlsx(&mut reader, &work)?,
         };
         let ocr_notices = reader.ocr.as_ref().map(|run| run.tally.notices(total));
@@ -478,7 +514,32 @@ impl ConversionEngine for ReflowEngine {
 
 #[cfg(test)]
 mod tests {
-    use super::{UNREADABLE_NOTICE, unreadable_notice};
+    use super::{FONTS_NOTICE, UNREADABLE_NOTICE, font_notice, unreadable_notice};
+    use sp_ooxml::FontChoice;
+
+    fn font(family: &str, substituted: bool) -> FontChoice {
+        FontChoice {
+            family: family.into(),
+            bold: false,
+            italic: false,
+            substituted,
+        }
+    }
+
+    #[test]
+    fn font_notice_when_a_font_was_substituted_or_is_missing() {
+        let all = |_: &str| true;
+        let no_lm = |f: &str| f != "LMRoman10";
+        assert_eq!(font_notice(&[font("Calibri", false)], &all), None);
+        assert_eq!(
+            font_notice(&[font("Cambria", true)], &all),
+            Some(FONTS_NOTICE)
+        );
+        assert_eq!(
+            font_notice(&[font("Calibri", false), font("LMRoman10", false)], &no_lm),
+            Some(FONTS_NOTICE)
+        );
+    }
 
     #[test]
     fn ocr_notice_only_when_some_page_exceeds_five_percent() {

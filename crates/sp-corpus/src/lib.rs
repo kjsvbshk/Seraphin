@@ -16,21 +16,25 @@
 //! - Presentación → pptx: tantas diapositivas como páginas (16); ida y vuelta pptx → PDF con diferencia
 //!   media por píxel < 6 % en cada página (render a 600 px de ancho).
 //! - Documentos de Word → docx: palabras ≥ 99 % (sin cabeceras/pies repetidos ni marcas de lista);
-//!   ningún párrafo suelto que sea un número de página; ida y vuelta docx → PDF con páginas entre
-//!   0,8× y 1,2× del original.
+//!   ningún párrafo suelto que sea un número de página; orden de lectura ≥ 0,95; ninguna celda de
+//!   un solo carácter; tantas imágenes como el PDF; ida y vuelta docx → PDF con las mismas páginas
+//!   (spec 2026-12-08). Informativos: desplazamiento de las palabras y diferencia visual, con los
+//!   renders en `<salida>/visual`, y una segunda ida y vuelta con Word si tiene licencia.
 //!
 //! Sin LibreOffice, los umbrales de ida y vuelta quedan «saltados» (visibles en el informe y en
 //! la salida de error) y no cuentan, salvo con `SP_REQUIRE_LIBREOFFICE=1`, que los da por fallidos.
 
+pub mod measure;
 pub mod ooxml;
 pub mod text;
 
+use sp_convert::{Availability, ConversionEngine};
 use sp_convert::{ConvertRunner, EngineMode, Format, PdfInspector, ReflowEngine, Registry};
 use sp_core::{
     CancelToken, ErrorCode, JobCtx, JobOutcome, JobRunner, JobSpec, OutputTarget, SpError, SpResult,
 };
 use sp_examples::{Manifest, Role};
-use sp_office::{LibreOfficeEngine, locate_soffice};
+use sp_office::{LibreOfficeEngine, MsOfficeEngine, locate_soffice};
 use sp_pdf::PdfService;
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
@@ -44,8 +48,10 @@ pub const MIN_WORDS: f64 = 99.0;
 pub const MAX_VISUAL_DIFF: f64 = 0.06;
 /// Ancho de render para la diferencia visual.
 pub const VISUAL_WIDTH: u32 = 600;
-/// Proporción de páginas admitida en la ida y vuelta de Word.
-pub const PAGE_RATIO: (f64, f64) = (0.8, 1.2);
+/// Proporción de páginas admitida en la ida y vuelta de Word: las mismas (spec 2026-12-08 §3).
+pub const PAGE_RATIO: (f64, f64) = (1.0, 1.0);
+/// Orden de lectura mínimo del docx frente al geométrico del PDF (spec 2026-12-08 §6.2).
+pub const MIN_ORDER: f64 = 0.95;
 /// Tiempo límite de cada conversión (el documento largo tarda en LibreOffice).
 const TIMEOUT_SEC: u64 = 900;
 
@@ -223,6 +229,14 @@ pub struct Conversion {
     pub loose_page_numbers: Option<usize>,
     /// Ida y vuelta Office → PDF.
     pub roundtrip: Option<Roundtrip>,
+    /// Ida y vuelta con Word (docx), si hay Word con licencia.
+    pub word_roundtrip: Option<Roundtrip>,
+    /// Orden de lectura del docx frente al geométrico del PDF (0–1).
+    pub order: Option<f64>,
+    /// Celdas del docx con un solo carácter.
+    pub single_cells: Option<usize>,
+    /// Imágenes del PDF y del docx.
+    pub images: Option<(usize, usize)>,
 }
 
 impl Conversion {
@@ -240,14 +254,21 @@ impl Conversion {
             slides: None,
             loose_page_numbers: None,
             roundtrip: None,
+            word_roundtrip: None,
+            order: None,
+            single_cells: None,
+            images: None,
         }
     }
 }
 
-/// Ida y vuelta con LibreOffice.
+/// Ida y vuelta Office → PDF (con LibreOffice o con Word).
 #[derive(Debug, Clone, Default)]
 pub struct Roundtrip {
     pub error: Option<String>,
+    /// Desplazamiento de las palabras frente al original (pt): media de las medias por página y
+    /// máximo (docx).
+    pub positions: Option<(f32, f32)>,
     pub pages: usize,
     pub words: Option<Coverage>,
     pub visual: Option<Visual>,
@@ -407,6 +428,10 @@ struct Harness {
     has_libreoffice: bool,
     office_dir: PathBuf,
     roundtrip_dir: PathBuf,
+    /// Renders original / resultado / diferencia de cada página (docx y pptx).
+    visual_dir: PathBuf,
+    /// Word con licencia: segunda ida y vuelta de los docx.
+    has_word: bool,
     verbose: bool,
 }
 
@@ -495,7 +520,7 @@ impl Harness {
             drop_list_markers: to == Format::Docx,
         };
         let (refw, _) = reference(pages, refopts);
-        if let Err(e) = self.measure(&out, pages, &refw, &mut c) {
+        if let Err(e) = self.measure(path, &out, pages, &refw, &mut c) {
             c.error = Some(describe(&e));
             return c;
         }
@@ -510,17 +535,22 @@ impl Harness {
         }
         if self.has_libreoffice {
             eprintln!("  ida y vuelta {} → pdf…", to.extension());
-            let rt = self.roundtrip(path, &out, to, &refw);
+            let rt = self.roundtrip(path, &out, to, &refw, EngineMode::LibreOffice);
             if let Some(w) = &rt.words {
                 self.debug_missing(&format!("{label} → pdf"), w);
             }
             c.roundtrip = Some(rt);
+        }
+        if self.has_word && to == Format::Docx {
+            eprintln!("  ida y vuelta docx → pdf con Word…");
+            c.word_roundtrip = Some(self.roundtrip(path, &out, to, &refw, EngineMode::MsOffice));
         }
         c
     }
 
     fn measure(
         &self,
+        original: &Path,
         out: &Path,
         pages: &[String],
         refw: &[RefTok],
@@ -539,6 +569,19 @@ impl Harness {
                         .filter(|p| !p.in_table && ooxml::is_page_number(&p.text))
                         .count(),
                 );
+                let doc = self.pdf.open(original, None)?;
+                let mut reference = Vec::new();
+                let mut pdf_images = 0;
+                for i in 0..doc.page_count() {
+                    reference.extend(measure::page_words(&doc, i)?.into_iter().map(|p| p.key));
+                    pdf_images += doc.extract_page(i)?.images.len();
+                }
+                c.order = Some(measure::reading_order(
+                    &reference,
+                    &measure::docx_words(out)?,
+                ));
+                c.single_cells = Some(measure::single_letter_cells(out)?);
+                c.images = Some((pdf_images, measure::image_count(out)?));
             }
             Format::Pptx => {
                 let slides = ooxml::pptx_slides(out)?;
@@ -589,21 +632,30 @@ impl Harness {
         Ok(())
     }
 
-    fn roundtrip(&self, original: &Path, office: &Path, to: Format, refw: &[RefTok]) -> Roundtrip {
+    fn roundtrip(
+        &self,
+        original: &Path,
+        office: &Path,
+        to: Format,
+        refw: &[RefTok],
+        mode: EngineMode,
+    ) -> Roundtrip {
         let mut rt = Roundtrip::default();
-        let pdf = match self
-            .convert(
-                office,
-                Format::Pdf,
-                EngineMode::LibreOffice,
-                &self.roundtrip_dir,
-            )
-            .and_then(|o| {
-                o.outputs
-                    .first()
-                    .cloned()
-                    .ok_or_else(|| SpError::with_detail(ErrorCode::InvalidOutput, "sin salida"))
-            }) {
+        let dir = if mode == EngineMode::MsOffice {
+            self.roundtrip_dir.join("word")
+        } else {
+            self.roundtrip_dir.clone()
+        };
+        if let Err(e) = std::fs::create_dir_all(&dir) {
+            rt.error = Some(e.to_string());
+            return rt;
+        }
+        let pdf = match self.convert(office, Format::Pdf, mode, &dir).and_then(|o| {
+            o.outputs
+                .first()
+                .cloned()
+                .ok_or_else(|| SpError::with_detail(ErrorCode::InvalidOutput, "sin salida"))
+        }) {
             Ok(p) => p,
             Err(e) => {
                 rt.error = Some(describe(&e));
@@ -623,8 +675,19 @@ impl Harness {
             bag.add_text(t);
         }
         rt.words = Some(coverage(refw, &mut bag));
-        if to == Format::Pptx {
-            match self.visual(original, &pdf) {
+        if to == Format::Docx {
+            match self.positions(original, &pdf) {
+                Ok(p) => rt.positions = p,
+                Err(e) => rt.error = Some(describe(&e)),
+            }
+        }
+        if matches!(to, Format::Pptx | Format::Docx) {
+            let tag = if mode == EngineMode::MsOffice {
+                "word"
+            } else {
+                "lo"
+            };
+            match self.visual(original, &pdf, tag) {
                 Ok(v) => rt.visual = Some(v),
                 Err(e) => rt.error = Some(describe(&e)),
             }
@@ -632,14 +695,40 @@ impl Harness {
         rt
     }
 
-    fn visual(&self, original: &Path, roundtrip: &Path) -> SpResult<Visual> {
+    fn positions(&self, original: &Path, roundtrip: &Path) -> SpResult<Option<(f32, f32)>> {
         let a = self.pdf.open(original, None)?;
         let b = self.pdf.open(roundtrip, None)?;
+        let pages = measure::word_positions(&a, &b)?;
+        if self.verbose {
+            eprintln!("  posición por página (media/máx. pt): {pages:?}");
+        }
+        let per_page: Vec<(f32, f32)> = pages.into_iter().flatten().collect();
+        if per_page.is_empty() {
+            return Ok(None);
+        }
+        let mean = per_page.iter().map(|p| p.0).sum::<f32>() / per_page.len() as f32;
+        let max = per_page.iter().map(|p| p.1).fold(0.0, f32::max);
+        Ok(Some((mean, max)))
+    }
+
+    fn visual(&self, original: &Path, roundtrip: &Path, tag: &str) -> SpResult<Visual> {
+        let a = self.pdf.open(original, None)?;
+        let b = self.pdf.open(roundtrip, None)?;
+        let stem = original
+            .file_stem()
+            .map(|s| s.to_string_lossy().into_owned())
+            .unwrap_or_default();
         let mut v = Visual::default();
         for i in 0..a.page_count() {
             let (diff, tile) = if i < b.page_count() {
                 let ia = a.render_page(i, VISUAL_WIDTH)?;
                 let ib = b.render_page(i, VISUAL_WIDTH)?;
+                save_visual(
+                    &self.visual_dir,
+                    &format!("{stem}-{tag}-p{}", i + 1),
+                    &ia,
+                    &ib,
+                );
                 (mean_abs_diff(&ia, &ib), worst_tile_diff(&ia, &ib, TILE))
             } else {
                 (1.0, 1.0)
@@ -653,6 +742,27 @@ impl Harness {
 
 /// Lado (px) de las teselas de la métrica informativa de la peor zona.
 pub const TILE: u32 = 30;
+
+/// Guarda `<nombre>-original.png`, `-resultado.png` y `-diferencia.png` (gris: más oscuro, más
+/// diferencia) en `dir`. Fallar al guardar no invalida la medida: se avisa en stderr.
+fn save_visual(dir: &Path, name: &str, a: &image::RgbaImage, b: &image::RgbaImage) {
+    let d = diff_map(a, b);
+    let diff = image::GrayImage::from_fn(a.width(), a.height(), |x, y| {
+        let v = d.get((y * a.width() + x) as usize).copied().unwrap_or(0.0);
+        // Diferencia amplificada ×4 para que se vea.
+        image::Luma([255 - ((v * 4.0).min(1.0) * 255.0) as u8])
+    });
+    let results = [
+        a.save(dir.join(format!("{name}-original.png"))),
+        b.save(dir.join(format!("{name}-resultado.png"))),
+        diff.save(dir.join(format!("{name}-diferencia.png"))),
+    ];
+    for r in results {
+        if let Err(e) = r {
+            eprintln!("  no se pudo guardar el render {name}: {e}");
+        }
+    }
+}
 
 /// Diferencia por píxel (media de |Δ| en RGB / 255, sobre blanco) de `a` frente a `b`; si los
 /// tamaños no coinciden, `b` se escala al de `a`.
@@ -763,16 +873,39 @@ pub fn check_out_dir(examples: &Path, out: &Path) -> SpResult<()> {
     Ok(())
 }
 
+/// Registra Word para la segunda ida y vuelta de los docx si tiene licencia activa.
+#[cfg(windows)]
+fn register_word(registry: &mut Registry) -> bool {
+    let word = MsOfficeEngine::detect(None).with_timeout(Duration::from_secs(TIMEOUT_SEC));
+    let ready = word.probe() == Availability::Ready;
+    if ready {
+        registry.register(Arc::new(word));
+    } else {
+        eprintln!("AVISO: Word no disponible: los docx solo se comprueban con LibreOffice.");
+    }
+    ready
+}
+
+#[cfg(not(windows))]
+fn register_word(_registry: &mut Registry) -> bool {
+    false
+}
+
 /// Ejecuta el arnés sobre los PDF del manifiesto de `cfg.examples` (en el orden de los papeles)
 /// o, sin manifiesto, sobre todos sus `*.pdf` (orden alfabético).
 pub fn run(cfg: &Config) -> SpResult<Report> {
     check_out_dir(&cfg.examples, &cfg.out)?;
     let pdf = Arc::new(PdfService::new(&cfg.pdfium_dir)?);
     let mut registry = Registry::new();
-    registry.register(Arc::new(ReflowEngine::new(Arc::clone(&pdf))));
+    registry.register(Arc::new(
+        ReflowEngine::new(Arc::clone(&pdf)).with_font_check(Arc::new(|family: &str| {
+            sp_office::installed_fonts().has_family(family)
+        })),
+    ));
     registry.register(Arc::new(
         LibreOfficeEngine::new(cfg.soffice.clone()).with_timeout(Duration::from_secs(TIMEOUT_SEC)),
     ));
+    let has_word = register_word(&mut registry);
     let inspector: Arc<dyn PdfInspector> = Arc::clone(&pdf) as Arc<dyn PdfInspector>;
     let runner = ConvertRunner::new(Arc::new(registry), inspector);
     let harness = Harness {
@@ -781,10 +914,13 @@ pub fn run(cfg: &Config) -> SpResult<Report> {
         has_libreoffice: cfg.soffice.is_some(),
         office_dir: cfg.out.join("office"),
         roundtrip_dir: cfg.out.join("ida-vuelta"),
+        visual_dir: cfg.out.join("visual"),
+        has_word,
         verbose: cfg.verbose,
     };
     prepare_dir(&harness.office_dir)?;
     prepare_dir(&harness.roundtrip_dir)?;
+    prepare_dir(&harness.visual_dir)?;
     if cfg.soffice.is_none() {
         eprintln!(
             "AVISO: LibreOffice no encontrado: se saltan las idas y vueltas (diferencia visual, \
@@ -934,6 +1070,33 @@ fn checks_for(f: &FileReport) -> Vec<Check> {
                 loose.to_string(),
                 Status::of(loose == 0),
             ));
+            if let Some(o) = c.order {
+                out.push(check(
+                    file,
+                    "orden de lectura",
+                    format!("≥ {MIN_ORDER}"),
+                    format!("{o:.3}"),
+                    Status::of(o >= MIN_ORDER),
+                ));
+            }
+            if let Some(n) = c.single_cells {
+                out.push(check(
+                    file,
+                    "celdas de 1 carácter",
+                    "0",
+                    n.to_string(),
+                    Status::of(n == 0),
+                ));
+            }
+            if let Some((pdf, docx)) = c.images {
+                out.push(check(
+                    file,
+                    "imágenes",
+                    format!("= {pdf}"),
+                    docx.to_string(),
+                    Status::of(pdf == docx),
+                ));
+            }
             let pages = f.pages;
             out.push(roundtrip_check(
                 file,
@@ -1081,6 +1244,41 @@ pub fn to_markdown(r: &Report) -> String {
                 tiles,
                 notices,
             );
+        }
+    }
+    let _ = writeln!(s, "\n## Fidelidad (docx)\n");
+    let _ = writeln!(
+        s,
+        "| Archivo | Orden de lectura | Celdas de 1 carácter | Imágenes PDF / docx | Ida y vuelta | Págs. | Posición media / máx. (pt) | Dif. visual media / máx. |"
+    );
+    let _ = writeln!(s, "|---|---|---|---|---|---|---|---|");
+    for f in &r.files {
+        for c in f.conversions.iter().filter(|c| c.to == Format::Docx) {
+            let base = format!(
+                "| {} | {} | {} | {} ",
+                f.name,
+                c.order.map_or("—".into(), |o| format!("{:.3}", o)),
+                c.single_cells.map_or("—".into(), |n| n.to_string()),
+                c.images.map_or("—".into(), |(a, b)| format!("{a} / {b}")),
+            );
+            for (label, rt) in [("LibreOffice", &c.roundtrip), ("Word", &c.word_roundtrip)] {
+                let Some(rt) = rt else { continue };
+                let row = match &rt.error {
+                    Some(e) => format!("| {label} | error: {e} | — | — |"),
+                    None => format!(
+                        "| {label} | {} | {} | {} |",
+                        rt.pages,
+                        rt.positions
+                            .map_or("—".into(), |(m, x)| format!("{m:.1} / {x:.1}")),
+                        rt.visual.as_ref().map_or("—".into(), |v| format!(
+                            "{:.2} % / {:.2} %",
+                            v.mean() * 100.0,
+                            v.max() * 100.0
+                        )),
+                    ),
+                };
+                let _ = writeln!(s, "{base}{row}");
+            }
         }
     }
     let _ = writeln!(s, "\n## Umbrales\n");

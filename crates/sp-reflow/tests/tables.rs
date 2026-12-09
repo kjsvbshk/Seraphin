@@ -65,6 +65,7 @@ fn filled(x0: f32, y0: f32, x1: f32, y1: f32, color: Rgba) -> PathObj {
         fill: Some(color),
         stroke: None,
         stroke_width: 0.0,
+        segments: Vec::new(),
     }
 }
 
@@ -76,6 +77,7 @@ fn rule(x0: f32, y0: f32, x1: f32, y1: f32) -> PathObj {
         fill: None,
         stroke: Some(BLACK),
         stroke_width: 0.5,
+        segments: Vec::new(),
     }
 }
 

@@ -24,6 +24,8 @@ sp-convert = { path = "../sp-convert" }
 sp-office = { path = "../sp-office" }
 # Manifiesto local de ejemplos: papel de cada PDF (crate interno, sin dependencias).
 sp-examples = { path = "../sp-examples" }
+# Palabras y líneas con posición para las medidas de orden y desplazamiento (crate interno).
+sp-reflow = { path = "../sp-reflow" }
 serde_json = "1"
 # Leer docx/pptx (ZIP + XML) de las salidas; ya en el árbol (sp-convert). MIT / MIT-Apache.
 zip = { version = "2", default-features = false, features = ["deflate"] }

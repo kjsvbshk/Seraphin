@@ -474,3 +474,48 @@ fn sheared_italic_text_keeps_its_font_size() {
     }
     assert_eq!(p.glyphs.len(), 2);
 }
+
+// ---------- rectángulos redondeados y polilíneas (spec 2026-12-08 §6.4) ----------
+
+#[test]
+fn rounded_rects_and_polylines_have_their_own_kind_and_segments() {
+    let content = concat!(
+        // Rectángulo redondeado (radio 5) relleno y trazado: x 20–120, y 20–70 (PDF).
+        "0 0 1 RG 1 1 0 rg 1 w ",
+        "25 20 m 115 20 l 118 20 120 22 120 25 c 120 65 l 120 68 118 70 115 70 c ",
+        "25 70 l 22 70 20 68 20 65 c 20 25 l 20 22 22 20 25 20 c h B ",
+        // Polilínea trazada de tres tramos.
+        "0 0 0 RG 150 50 m 200 50 l 200 100 l 250 100 l S"
+    );
+    let (p, _img) = extract(PageSpec {
+        content,
+        ..PageSpec::default()
+    });
+    let rounded: Vec<_> = p
+        .paths
+        .iter()
+        .filter(|q| q.kind == PathKind::RoundedRect)
+        .collect();
+    assert_eq!(rounded.len(), 1, "{:?}", p.paths);
+    // En la página (y hacia abajo, alto 200): y 130–180.
+    assert_rect(&rounded[0].bbox, 19.5, 129.5, 120.5, 180.5);
+    assert!(rounded[0].fill.is_some() && rounded[0].stroke.is_some());
+    let poly: Vec<_> = p
+        .paths
+        .iter()
+        .filter(|q| q.kind == PathKind::Polyline)
+        .collect();
+    assert_eq!(poly.len(), 1, "{:?}", p.paths);
+    let s = &poly[0].segments;
+    assert_eq!(s.len(), 3, "{s:?}");
+    let (x0, y0, x1, y1) = s[0];
+    assert!(
+        near(x0, 150.0) && near(y0, 150.0) && near(x1, 200.0) && near(y1, 150.0),
+        "{s:?}"
+    );
+    let (x0, y0, x1, y1) = s[1];
+    assert!(
+        near(x0, 200.0) && near(y0, 150.0) && near(x1, 200.0) && near(y1, 100.0),
+        "{s:?}"
+    );
+}

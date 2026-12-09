@@ -14,7 +14,7 @@ pub use archives::pages_preview;
 pub use engine::{Availability, ConversionEngine, ConvertRequest, EngineId, EngineMode};
 pub use engines::image::ImageEngine;
 pub use engines::ocr::OcrEngine;
-pub use engines::reflow::ReflowEngine;
+pub use engines::reflow::{FontCheck, ReflowEngine};
 pub use engines::webview::{
     HtmlPrinter, WebViewEngine, epub_to_html, epub_to_html_ctx, epub_to_html_limited,
 };

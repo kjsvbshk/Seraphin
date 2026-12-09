@@ -7,7 +7,7 @@ mod pptx;
 mod units;
 mod xlsx;
 
-pub use docx::{PageSetup, PageStats, write_docx};
+pub use docx::{PageSetup, PageStats, fonts_used, write_docx, write_docx_fixed};
 pub use pptx::{PptxWriter, SlideModel, slide_model, write_pptx};
-pub use units::{font_family, pt_to_char_width};
+pub use units::{FontChoice, font_family, office_font, pt_to_char_width};
 pub use xlsx::{SheetItem, SheetModel, XlsxSummary, sheet_model, write_xlsx};

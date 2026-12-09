@@ -12,11 +12,11 @@ use std::sync::OnceLock;
 
 use quick_xml::Reader as XmlReader;
 use quick_xml::events::Event;
-use sp_ooxml::{PageSetup, PageStats, write_docx};
+use sp_ooxml::{PageSetup, PageStats, write_docx, write_docx_fixed};
 use sp_pdf::{Glyph, Rect, Rgba, test_service};
 use sp_reflow::{
-    Align, Block, Cell, CellValue, ColumnLayout, DocItem, DocumentAnalysis, DocumentAnalyzer, Line,
-    Table, TableKind, lines, words,
+    Align, Block, Cell, CellBorders, CellValue, ColumnLayout, DocItem, DocumentAnalysis,
+    DocumentAnalyzer, Line, Shape, ShapeKind, Table, TableKind, lines, words,
 };
 
 const TESIS: Role = Role::Thesis;
@@ -681,6 +681,7 @@ fn analysis(items: Vec<DocItem>, layouts: Vec<ColumnLayout>) -> DocumentAnalysis
         items,
         layouts,
         regions: vec![Vec::new(); n],
+        page_modes: vec![sp_reflow::PageMode::Flow; n],
     }
 }
 
@@ -732,6 +733,7 @@ fn ordered_lists_continue_from_their_marker_and_keep_the_format() {
         ordered: true,
         level,
         marker: Some(marker.into()),
+        marker_x: None,
         block: block(vec![line(text, 90.0, 100.0, "Arial")]),
     };
     let items = vec![
@@ -744,6 +746,7 @@ fn ordered_lists_continue_from_their_marker_and_keep_the_format() {
             ordered: false,
             level: 0,
             marker: None,
+            marker_x: None,
             block: block(vec![line("viñeta", 90.0, 100.0, "Arial")]),
         },
     ];
@@ -983,6 +986,8 @@ fn space_before_comes_from_the_vertical_gap_on_the_same_page() {
     let para =
         |baseline: f32| DocItem::Paragraph(block(vec![line("texto", 72.0, baseline, "Arial")]));
     // Cajas de 10 pt: 92–102 y 132–142 → hueco 30 pt, menos 1,5 pt de interlineado sencillo.
+    // Tras el salto, desde el margen superior (72 pt): línea base 300 = 72 + antes + 11,5 − 2,2,
+    // antes = 218,7 pt.
     let items = vec![para(100.0), para(140.0), DocItem::PageBreak, para(300.0)];
     let path = write_items(&items, &letter(), "gaps");
     let doc = parse(&entry(&path, "word/document.xml").unwrap());
@@ -991,13 +996,14 @@ fn space_before_comes_from_the_vertical_gap_on_the_same_page() {
         .iter()
         .map(|s| s.attr("w:before").unwrap())
         .collect();
-    assert_eq!(before, ["0", "570", "0"]);
+    assert_eq!(before, ["0", "570", "4374"]);
 }
 
 #[test]
-fn line_spacing_is_at_least_the_measured_baseline_step() {
-    // Paso de línea base 27,6 pt (doble espacio de 12 pt) → w:line 552 «atLeast»; un párrafo de
-    // una línea del mismo tamaño usa la mediana del documento para ese tamaño.
+fn line_spacing_is_the_measured_baseline_step() {
+    // Paso de línea base 27,6 pt (doble espacio) → w:line 552 «exact» (el paso deja sitio de sobra
+    // a la letra de 10 pt: Word y LibreOffice no lo agrandan por la fuente sustituta ni por la
+    // viñeta); un párrafo de una línea del mismo tamaño usa la mediana del documento.
     let two = DocItem::Paragraph(block(vec![
         line("primera linea", 72.0, 100.0, "Arial"),
         line("segunda linea", 72.0, 127.6, "Arial"),
@@ -1018,8 +1024,8 @@ fn line_spacing_is_at_least_the_measured_baseline_step() {
     assert_eq!(
         sp,
         [
-            ("552".to_string(), "atLeast".to_string()),
-            ("552".to_string(), "atLeast".to_string())
+            ("552".to_string(), "exact".to_string()),
+            ("552".to_string(), "exact".to_string())
         ]
     );
 }
@@ -1092,6 +1098,7 @@ fn columns_item_is_a_borderless_one_row_table_with_its_own_lists() {
         ordered: false,
         level: 0,
         marker: None,
+        marker_x: None,
         block: block(vec![line(t, x, y, "Arial")]),
     };
     let cols = DocItem::Columns {
@@ -1294,4 +1301,673 @@ fn tables_wider_than_word_allows_become_tab_separated_paragraphs() {
     for c in 0..64 {
         assert!(xml.contains(&format!(">f1c{c}<")), "f1c{c}");
     }
+}
+
+#[test]
+fn tex_fonts_are_written_as_an_installed_family_with_their_style() {
+    let items = vec![DocItem::Paragraph(block(vec![line(
+        "Developer",
+        72.0,
+        100.0,
+        "LMRoman10-Bold",
+    )]))];
+    let path = write_items(&items, &letter(), "fuente-tex");
+    let xml = entry(&path, "word/document.xml").unwrap();
+    assert!(xml.contains(r#"w:ascii="Cambria""#), "{xml}");
+    assert!(!xml.contains("LMRoman"), "{xml}");
+    assert!(xml.contains("<w:b/>"), "{xml}");
+    let styles = entry(&path, "word/styles.xml").unwrap();
+    assert!(!styles.contains("LMRoman"), "{styles}");
+}
+
+#[test]
+fn fonts_used_lists_each_written_family_once() {
+    let items = vec![
+        DocItem::Paragraph(block(vec![line("Hola", 72.0, 100.0, "LMRoman10-Bold")])),
+        DocItem::Paragraph(block(vec![line("Adios", 72.0, 120.0, "LMRoman10-Regular")])),
+        DocItem::Paragraph(block(vec![line("Otra", 72.0, 140.0, "Calibri")])),
+    ];
+    let used = sp_ooxml::fonts_used(&items);
+    let names: Vec<(&str, bool)> = used
+        .iter()
+        .map(|f| (f.family.as_str(), f.substituted))
+        .collect();
+    assert_eq!(names, vec![("Calibri", false), ("Cambria", true)]);
+}
+
+#[test]
+fn tabbed_rows_are_one_paragraph_each_with_a_right_tab() {
+    let rows = vec![
+        (
+            line("Cargo", 72.0, 100.0, "Calibri-Bold"),
+            line("Nov 2025", 480.0, 100.0, "Calibri"),
+        ),
+        (
+            line("Empresa", 72.0, 114.0, "Calibri"),
+            line("Bogota", 490.0, 114.0, "Calibri"),
+        ),
+    ];
+    let items = vec![DocItem::Tabbed {
+        rows,
+        right_edge: 540.0,
+    }];
+    let path = write_items(&items, &letter(), "tabulada");
+    let xml = entry(&path, "word/document.xml").unwrap();
+    // 540 − 72 de margen = 468 pt = 9360 twips.
+    assert_eq!(
+        xml.matches(r#"<w:tab w:val="right" w:pos="9360"/>"#)
+            .count(),
+        2,
+        "{xml}"
+    );
+    assert_eq!(xml.matches("<w:r><w:tab/></w:r>").count(), 2, "{xml}");
+    let order = ["Cargo", "Nov", "Empresa", "Bogota"].map(|w| xml.find(w).unwrap());
+    assert!(order.windows(2).all(|p| p[0] < p[1]), "{xml}");
+}
+
+fn rule_at(y: f32) -> DocItem {
+    DocItem::Rule {
+        x0: 72.0,
+        x1: 540.0,
+        y,
+        width: 0.5,
+        color: Rgba(0x33, 0x66, 0x99, 255),
+    }
+}
+
+#[test]
+fn a_rule_under_a_heading_is_its_bottom_border() {
+    let items = vec![
+        DocItem::Heading {
+            level: 1,
+            block: block(vec![line("Resumen", 72.0, 100.0, "Calibri-Bold")]),
+        },
+        rule_at(106.0),
+        DocItem::Paragraph(block(vec![line("Texto", 72.0, 130.0, "Calibri")])),
+    ];
+    let path = write_items(&items, &letter(), "filete-titulo");
+    let xml = entry(&path, "word/document.xml").unwrap();
+    assert_eq!(xml.matches("<w:pBdr>").count(), 1, "{xml}");
+    // 0,5 pt = 4 octavos; color del trazo.
+    assert!(
+        xml.contains(r#"<w:bottom w:val="single" w:sz="4""#) && xml.contains(r#"w:color="336699""#),
+        "{xml}"
+    );
+    let border = xml.find("<w:pBdr>").unwrap();
+    assert!(
+        xml.find("Resumen").unwrap() > border,
+        "el borde va en el párrafo del título: {xml}"
+    );
+    assert!(xml.find("Texto").unwrap() > border);
+    let doc = parse(&xml);
+    assert_eq!(
+        body_paragraphs(&doc).len(),
+        2,
+        "sin párrafo vacío para el filete: {xml}"
+    );
+}
+
+#[test]
+fn a_rule_after_an_image_or_far_from_text_is_its_own_paragraph() {
+    let items = vec![
+        DocItem::Paragraph(block(vec![line("Arriba", 72.0, 100.0, "Calibri")])),
+        rule_at(200.0),
+    ];
+    let path = write_items(&items, &letter(), "filete-suelto");
+    let xml = entry(&path, "word/document.xml").unwrap();
+    assert_eq!(xml.matches("<w:pBdr>").count(), 1, "{xml}");
+    assert!(
+        xml.find("Arriba").unwrap() < xml.find("<w:pBdr>").unwrap(),
+        "{xml}"
+    );
+}
+
+// ---------- alineación, listas y saltos (spec 2026-12-08 §6.7) ----------
+
+#[test]
+fn a_single_centered_line_is_centered() {
+    // Área de texto 72–540 (centro 306); «Titulo» mide 30 pt.
+    let items = vec![
+        DocItem::Paragraph(block(vec![line("Titulo", 291.0, 100.0, "Calibri")])),
+        DocItem::Paragraph(block(vec![line("Izquierda", 72.0, 120.0, "Calibri")])),
+    ];
+    let path = write_items(&items, &letter(), "centrada");
+    let xml = entry(&path, "word/document.xml").unwrap();
+    let jcs: Vec<&str> = xml
+        .match_indices("<w:jc w:val=\"")
+        .map(|(i, _)| &xml[i + 13..i + 19])
+        .collect();
+    assert_eq!(jcs, ["center", "left\"/"], "{xml}");
+}
+
+#[test]
+fn a_centered_block_keeps_its_lines() {
+    let mut b = block(vec![
+        line("Uno dos", 271.0, 100.0, "Calibri"),
+        line("Tres cuatro cinco", 246.0, 114.0, "Calibri"),
+    ]);
+    b.align = Align::Center;
+    let path = write_items(&[DocItem::Paragraph(b)], &letter(), "centrada-2");
+    let xml = entry(&path, "word/document.xml").unwrap();
+    assert_eq!(xml.matches("<w:br/>").count(), 1, "{xml}");
+    assert!(xml.contains(r#"<w:jc w:val="center"/>"#), "{xml}");
+}
+
+#[test]
+fn list_indent_comes_from_the_marker_and_text_positions() {
+    let items = vec![DocItem::ListItem {
+        ordered: false,
+        level: 0,
+        marker: None,
+        marker_x: Some(75.0),
+        block: block(vec![line("Texto", 86.0, 100.0, "Calibri")]),
+    }];
+    let path = write_items(&items, &letter(), "lista-sangria");
+    let xml = entry(&path, "word/document.xml").unwrap();
+    assert!(
+        xml.contains(r#"<w:ind w:left="280" w:hanging="220"/>"#),
+        "{xml}"
+    );
+}
+
+#[test]
+fn a_page_break_is_page_break_before_on_the_next_paragraph() {
+    let items = vec![
+        DocItem::Paragraph(block(vec![line("Uno", 72.0, 100.0, "Calibri")])),
+        DocItem::PageBreak,
+        DocItem::Paragraph(block(vec![line("Dos", 72.0, 100.0, "Calibri")])),
+    ];
+    let path = write_items(&items, &letter(), "salto-antes");
+    let xml = entry(&path, "word/document.xml").unwrap();
+    assert!(!xml.contains(r#"w:type="page""#), "{xml}");
+    assert_eq!(xml.matches("<w:pageBreakBefore/>").count(), 1, "{xml}");
+    assert!(xml.find("<w:pageBreakBefore/>").unwrap() < xml.find("Dos").unwrap());
+    assert!(xml.find("<w:pageBreakBefore/>").unwrap() > xml.find("Uno").unwrap());
+}
+
+#[test]
+fn top_margin_follows_kept_text_even_inside_the_header_band() {
+    // Dos páginas cuyo primer texto (un título que no se repite, y por eso el análisis no
+    // quita) está a 45 pt, dentro de la banda de cabecera (8 % de 792 = 63 pt).
+    let page = |glyphs: Vec<Glyph>| sp_pdf::PageContent {
+        width: 612.0,
+        height: 792.0,
+        glyphs,
+        images: Vec::new(),
+        paths: Vec::new(),
+        unreadable_ratio: 0.0,
+        skipped_images: 0,
+    };
+    let mut stats = PageStats::new();
+    for _ in 0..2 {
+        stats.push(&page(vec![
+            glyph('T', 72.0, 53.0, 10.0, "Arial"),
+            glyph('a', 72.0, 120.0, 10.0, "Arial"),
+            glyph('z', 72.0, 700.0, 10.0, "Arial"),
+        ]));
+    }
+    let items = vec![
+        DocItem::Heading {
+            level: 1,
+            block: block(vec![line("T", 72.0, 53.0, "Arial")]),
+        },
+        DocItem::Paragraph(block(vec![line("a", 72.0, 120.0, "Arial")])),
+        DocItem::PageBreak,
+        DocItem::Heading {
+            level: 1,
+            block: block(vec![line("T", 72.0, 53.0, "Arial")]),
+        },
+        DocItem::Paragraph(block(vec![line("z", 72.0, 700.0, "Arial")])),
+    ];
+    let mut a = analysis(items, vec![ColumnLayout::Single; 2]);
+    a.item_pages = vec![0, 0, 1, 1, 1];
+    let setup = stats.setup(&a);
+    // Caja del título: 45–55 pt; menos 0,2 em de holgura de Word = 43 pt.
+    assert!((setup.margins.y0 - 43.0).abs() < 0.5, "{:?}", setup.margins);
+    // Abajo: 792 − 702 (caja de «z») = 90 pt, menos media línea de holgura (5 pt) también con
+    // varias páginas: un desfase de pocos puntos no manda la última línea a otra página.
+    assert!((setup.margins.y1 - 85.0).abs() < 0.5, "{:?}", setup.margins);
+}
+
+#[test]
+fn a_tight_step_keeps_at_least_so_glyphs_are_not_clipped() {
+    // Paso de 10,5 pt con letra de 10 pt: «exact» podría cortar ascendentes de la fuente sustituta.
+    let tight = DocItem::Paragraph(block(vec![
+        line("primera linea", 72.0, 100.0, "Arial"),
+        line("segunda linea", 72.0, 110.5, "Arial"),
+    ]));
+    let path = write_items(&[tight], &letter(), "spacing-justo");
+    let xml = entry(&path, "word/document.xml").unwrap();
+    assert!(xml.contains(r#"w:lineRule="atLeast""#), "{xml}");
+}
+
+#[test]
+fn space_before_comes_from_baselines_not_glyph_boxes() {
+    // Igual que `space_before_comes_from_the_vertical_gap_on_the_same_page`, pero la primera
+    // línea tiene una caja 3 pt más baja (descendentes largos): el hueco entre líneas base no
+    // cambia y el espacio antes tampoco.
+    let mut first = block(vec![line("texto", 72.0, 100.0, "Arial")]);
+    first.lines[0].bbox.y1 += 3.0;
+    first.bbox.y1 += 3.0;
+    let items = vec![
+        DocItem::Paragraph(first),
+        DocItem::Paragraph(block(vec![line("texto", 72.0, 140.0, "Arial")])),
+    ];
+    let path = write_items(&items, &letter(), "gaps-base");
+    let doc = parse(&entry(&path, "word/document.xml").unwrap());
+    let before: Vec<&str> = doc
+        .all("w:spacing")
+        .iter()
+        .map(|s| s.attr("w:before").unwrap())
+        .collect();
+    assert_eq!(before, ["0", "570"]);
+}
+
+#[test]
+fn grid_tables_write_each_cell_side_and_exact_row_heights() {
+    let cell = |col, text: &str| Cell {
+        row: 0,
+        col,
+        rowspan: 1,
+        colspan: 1,
+        text: text.into(),
+        spans: Vec::new(),
+        fill: None,
+        align: Align::Left,
+        value: CellValue::Text(text.into()),
+    };
+    let mut t = Table::new(
+        TableKind::Ruled,
+        Rect {
+            x0: 72.0,
+            y0: 100.0,
+            x1: 272.0,
+            y1: 125.0,
+        },
+        vec![72.0, 172.0, 272.0],
+        vec![100.0, 125.0],
+        vec![cell(0, "uno\ndos"), cell(1, "tres")],
+    );
+    let black = Some((1.0, Rgba(0, 0, 0, 255)));
+    t.borders = vec![
+        CellBorders {
+            top: black,
+            right: None,
+            bottom: Some((0.5, Rgba(0x80, 0, 0, 255))),
+            left: black,
+        },
+        CellBorders::default(),
+    ];
+    t.exact_rows = true;
+    let path = write_items(&[DocItem::Table(t)], &letter(), "rejilla-real");
+    let xml = entry(&path, "word/document.xml").unwrap();
+    assert!(!xml.contains("<w:tblBorders>"), "{xml}");
+    assert!(
+        xml.contains(r#"<w:trHeight w:val="500" w:hRule="exact"/>"#),
+        "{xml}"
+    );
+    // Primera celda: arriba e izquierda de 1 pt (8 octavos), abajo de 0,5 pt granate, sin derecha.
+    assert!(
+        xml.contains(concat!(
+            r#"<w:tcBorders><w:top w:val="single" w:sz="8" w:space="0" w:color="000000"/>"#,
+            r#"<w:left w:val="single" w:sz="8" w:space="0" w:color="000000"/>"#,
+            r#"<w:bottom w:val="single" w:sz="4" w:space="0" w:color="800000"/>"#,
+            r#"<w:right w:val="nil"/></w:tcBorders>"#
+        )),
+        "{xml}"
+    );
+    // Segunda: todos los lados sin borde.
+    assert!(
+        xml.contains(concat!(
+            r#"<w:tcBorders><w:top w:val="nil"/><w:left w:val="nil"/>"#,
+            r#"<w:bottom w:val="nil"/><w:right w:val="nil"/></w:tcBorders>"#
+        )),
+        "{xml}"
+    );
+    // En una fila de alto fijo, las líneas de la celda se conservan.
+    assert!(
+        xml.contains("uno</w:t><w:br/><w:t xml:space=\"preserve\">dos"),
+        "{xml}"
+    );
+}
+
+// ---------- páginas fijas (spec 2026-12-08 §6.7) ----------
+
+fn fixed_table(x0: f32, y0: f32) -> Table {
+    let cell = Cell {
+        row: 0,
+        col: 0,
+        rowspan: 1,
+        colspan: 1,
+        text: "Fecha".into(),
+        spans: Vec::new(),
+        fill: None,
+        align: Align::Left,
+        value: CellValue::Text("Fecha".into()),
+    };
+    let mut t = Table::new(
+        TableKind::Ruled,
+        Rect {
+            x0,
+            y0,
+            x1: x0 + 200.0,
+            y1: y0 + 20.0,
+        },
+        vec![x0, x0 + 200.0],
+        vec![y0, y0 + 20.0],
+        vec![cell],
+    );
+    t.borders = vec![CellBorders::default()];
+    t.exact_rows = true;
+    t
+}
+
+fn write_fixed(
+    items: &[DocItem],
+    pages: &[usize],
+    fixed: &[Option<(f32, f32)>],
+    tag: &str,
+) -> String {
+    let path = out_dir().join(format!("{tag}.docx"));
+    let _ = std::fs::remove_file(&path);
+    write_docx_fixed(items, pages, &letter(), fixed, &path).unwrap();
+    every_part_is_well_formed(&path);
+    entry(&path, "word/document.xml").unwrap()
+}
+
+fn attr(xml: &str, after: &str, name: &str) -> f32 {
+    let at = xml
+        .find(after)
+        .unwrap_or_else(|| panic!("falta {after}: {xml}"));
+    let rest = &xml[at..];
+    let key = format!(r#"{name}=""#);
+    let v = &rest[rest.find(&key).unwrap() + key.len()..];
+    v[..v.find('"').unwrap()].parse().unwrap()
+}
+
+#[test]
+fn a_fixed_page_is_a_section_of_its_size_with_everything_in_place() {
+    let items = vec![
+        DocItem::Table(fixed_table(30.0, 40.0)),
+        DocItem::Paragraph(block(vec![line("Yo", 100.0, 310.0, "Arial")])),
+        DocItem::Shape(Shape {
+            bbox: Rect {
+                x0: 400.0,
+                y0: 100.0,
+                x1: 415.0,
+                y1: 115.0,
+            },
+            kind: ShapeKind::RoundRect,
+            fill: None,
+            stroke: Some((0.5, Rgba(0, 0, 0, 255))),
+        }),
+        DocItem::Rule {
+            x0: 130.0,
+            x1: 250.0,
+            y: 320.0,
+            width: 0.5,
+            color: Rgba(0, 0, 0, 255),
+        },
+    ];
+    let xml = write_fixed(&items, &[0, 0, 0, 0], &[Some((720.0, 932.0))], "fija");
+    // Una sola sección, la del cuerpo, del tamaño de la página y sin márgenes.
+    assert_eq!(xml.matches("<w:sectPr>").count(), 1, "{xml}");
+    assert!(
+        xml.contains(r#"<w:pgSz w:w="14400" w:h="18640"/>"#),
+        "{xml}"
+    );
+    assert!(xml.contains(r#"<w:pgMar w:top="0" w:right="0" w:bottom="0" w:left="0""#));
+    // Tabla flotante en su sitio, sin escalar.
+    assert_eq!(attr(&xml, "<w:tblpPr", "w:tblpX"), 600.0);
+    assert_eq!(attr(&xml, "<w:tblpPr", "w:tblpY"), 800.0);
+    assert!(xml.contains(r#"<w:gridCol w:w="4000"/>"#));
+    // El texto, en un marco en x = 100 pt cuya primera línea base cae en 310 pt (± 1 pt).
+    assert_eq!(attr(&xml, "<w:framePr", "w:x"), 2000.0);
+    let y = attr(&xml, "<w:framePr", "w:y") / 20.0;
+    let line = attr(&xml, "<w:framePr", "w:line") / 20.0;
+    let base = y + line - 0.22 * 10.0;
+    assert!((base - 310.0).abs() <= 1.0, "línea base en {base}");
+    // La casilla y la raya, ancladas a la página.
+    assert!(xml.contains(r#"prst="roundRect""#), "{xml}");
+    assert!(xml.contains(r#"prst="line""#), "{xml}");
+    assert!(
+        xml.contains(r#"<wp:positionH relativeFrom="page"><wp:posOffset>5080000</wp:posOffset>"#)
+    );
+}
+
+#[test]
+fn a_fixed_page_between_flow_pages_is_its_own_section() {
+    let p = |t: &str, y: f32| DocItem::Paragraph(block(vec![line(t, 72.0, y, "Arial")]));
+    let items = vec![
+        p("uno", 100.0),
+        DocItem::PageBreak,
+        p("dos", 100.0),
+        DocItem::PageBreak,
+        p("tres", 100.0),
+    ];
+    let xml = write_fixed(
+        &items,
+        &[0, 1, 1, 2, 2],
+        &[None, Some((720.0, 932.0)), None],
+        "fija-en-medio",
+    );
+    // Tres secciones: carta, la fija y carta otra vez; los saltos los ponen las secciones.
+    assert_eq!(xml.matches("<w:sectPr>").count(), 3, "{xml}");
+    assert!(!xml.contains("pageBreakBefore"), "{xml}");
+    let order: Vec<usize> = ["uno", "dos", "tres"]
+        .iter()
+        .map(|t| xml.find(&format!(">{t}<")).unwrap())
+        .collect();
+    assert!(order.windows(2).all(|w| w[0] < w[1]));
+    let sects: Vec<usize> = xml.match_indices("<w:sectPr>").map(|(i, _)| i).collect();
+    assert!(order[0] < sects[0] && sects[0] < order[1] && order[1] < sects[1]);
+    assert!(xml[sects[0]..].starts_with(r#"<w:sectPr><w:pgSz w:w="12240" w:h="15840"/>"#));
+    assert!(xml[sects[1]..].starts_with(r#"<w:sectPr><w:pgSz w:w="14400" w:h="18640"/>"#));
+}
+
+#[test]
+fn grid_cells_put_their_text_where_the_pdf_has_it() {
+    // Celda de 200 × 50 pt con dos líneas a 6 pt del borde izquierdo, líneas base 115 y 127.
+    let spans: Vec<_> = [("uno", 115.0), ("dos", 127.0)]
+        .iter()
+        .flat_map(|(t, y)| line(t, 78.0, *y, "Arial").words[0].spans.clone())
+        .collect();
+    let cell = Cell {
+        row: 0,
+        col: 0,
+        rowspan: 1,
+        colspan: 1,
+        text: "uno\ndos".into(),
+        spans,
+        fill: None,
+        align: Align::Left,
+        value: CellValue::Text("uno dos".into()),
+    };
+    let mut t = Table::new(
+        TableKind::Ruled,
+        Rect {
+            x0: 72.0,
+            y0: 100.0,
+            x1: 272.0,
+            y1: 150.0,
+        },
+        vec![72.0, 272.0],
+        vec![100.0, 150.0],
+        vec![cell],
+    );
+    t.borders = vec![CellBorders::default()];
+    t.exact_rows = true;
+    let path = write_items(&[DocItem::Table(t)], &letter(), "celda-exacta");
+    let xml = entry(&path, "word/document.xml").unwrap();
+    // Sin márgenes de tabla; el de la celda, el del PDF (6 pt).
+    assert!(
+        xml.contains(
+            r#"<w:tblCellMar><w:top w:w="0" w:type="dxa"/><w:left w:w="0" w:type="dxa"/>"#
+        ),
+        "{xml}"
+    );
+    assert!(
+        xml.contains(
+            r#"<w:tcMar><w:left w:w="120" w:type="dxa"/><w:right w:w="0" w:type="dxa"/></w:tcMar>"#
+        ),
+        "{xml}"
+    );
+    assert!(xml.contains(r#"<w:vAlign w:val="top"/>"#), "{xml}");
+    // Paso exacto de 12 pt y la primera línea base en 115 pt: 115 − 100 − 12 + 0,22 × 10 = 5,2 pt.
+    assert!(
+        xml.contains(r#"<w:spacing w:before="104" w:after="0" w:line="240" w:lineRule="exact"/>"#),
+        "{xml}"
+    );
+}
+
+#[test]
+fn grid_cell_lines_far_apart_keep_their_baselines_and_left_edges() {
+    // Una línea larga y otra corta, ambas desde x = 78: alineadas a la izquierda aunque la caja
+    // del conjunto parezca centrada; la segunda, 40 pt más abajo.
+    let spans: Vec<_> = [
+        ("primera linea bastante larga de la celda", 115.0),
+        ("fin", 155.0),
+    ]
+    .iter()
+    .flat_map(|(t, y)| {
+        line(t, 78.0, *y, "Arial")
+            .words
+            .iter()
+            .flat_map(|w| w.spans.clone())
+            .collect::<Vec<_>>()
+    })
+    .collect();
+    let cell = Cell {
+        row: 0,
+        col: 0,
+        rowspan: 1,
+        colspan: 1,
+        text: "primera linea bastante larga de la celda\nfin".into(),
+        spans,
+        fill: None,
+        align: Align::Center,
+        value: CellValue::Text(String::new()),
+    };
+    let mut t = Table::new(
+        TableKind::Ruled,
+        Rect {
+            x0: 72.0,
+            y0: 100.0,
+            x1: 290.0,
+            y1: 170.0,
+        },
+        vec![72.0, 290.0],
+        vec![100.0, 170.0],
+        vec![cell],
+    );
+    t.borders = vec![CellBorders::default()];
+    t.exact_rows = true;
+    let path = write_items(&[DocItem::Table(t)], &letter(), "celda-lineas-sueltas");
+    let xml = entry(&path, "word/document.xml").unwrap();
+    // Dos párrafos a la izquierda: el primero con su línea base en 115 (12 pt de línea por
+    // defecto: 115 − 100 − 11,5 + 2,2 = 5,7 pt) y el segundo 40 − 11,5 = 28,5 pt después.
+    assert!(xml.contains(r#"<w:spacing w:before="114" w:after="0" w:line="230" w:lineRule="exact"/><w:jc w:val="left"/>"#), "{xml}");
+    assert!(xml.contains(r#"<w:spacing w:before="570" w:after="0" w:line="230" w:lineRule="exact"/><w:jc w:val="left"/>"#), "{xml}");
+    assert!(!xml.contains("<w:br/>"), "{xml}");
+}
+
+#[test]
+fn the_first_heading_of_a_new_page_sits_where_the_pdf_has_it() {
+    // Página 2: un título con su línea base a 130 pt; el margen superior es de 72 pt. Con
+    // interlineado exacto de 11,5 pt, la línea base cae en 72 + antes + 11,5 − 0,22 × 10, así
+    // que antes = 130 − 72 − 11,5 + 2,2 = 48,7 pt (no el espacio fijo de título, 12 pt).
+    let items = vec![
+        DocItem::Paragraph(block(vec![line("Uno", 72.0, 100.0, "Calibri")])),
+        DocItem::PageBreak,
+        DocItem::Heading {
+            level: 1,
+            block: block(vec![line("Dos", 72.0, 130.0, "Calibri")]),
+        },
+    ];
+    let path = write_paged(&items, &[0, 1, 1], &letter(), "titulo-tras-salto");
+    let xml = entry(&path, "word/document.xml").unwrap();
+    let at = xml.find("<w:pageBreakBefore/>").unwrap();
+    assert!(
+        xml[at..]
+            .contains(r#"<w:spacing w:before="974" w:after="0" w:line="230" w:lineRule="exact"/>"#),
+        "{xml}"
+    );
+}
+
+#[test]
+fn a_grid_table_scaled_down_on_a_flow_page_lets_its_rows_grow() {
+    // 600 pt de ancho en un área de 468 pt: la fila escalada no puede ser de alto exacto (el
+    // texto no se escala y se cortaría) ni colocar el texto con medidas del PDF.
+    let mut t = fixed_table(6.0, 100.0);
+    t.bbox.x1 = 606.0;
+    t.col_edges = vec![6.0, 606.0];
+    t.cells[0].spans = line("Fecha", 10.0, 115.0, "Arial").words[0].spans.clone();
+    let path = write_items(&[DocItem::Table(t)], &letter(), "rejilla-escalada");
+    let xml = entry(&path, "word/document.xml").unwrap();
+    assert!(xml.contains(r#"w:hRule="atLeast""#), "{xml}");
+    assert!(!xml.contains("<w:tcMar>"), "{xml}");
+}
+
+#[test]
+fn images_on_a_fixed_page_sit_behind_the_text_and_above_the_shapes() {
+    let mut png = Vec::new();
+    image::RgbaImage::from_pixel(1, 1, image::Rgba([0, 0, 0, 255]))
+        .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
+        .unwrap();
+    let img = sp_pdf::ImageObj {
+        z: 0,
+        bbox: Rect {
+            x0: 10.0,
+            y0: 10.0,
+            x1: 110.0,
+            y1: 60.0,
+        },
+        png,
+        from_pattern: false,
+    };
+    let shape = Shape {
+        bbox: Rect {
+            x0: 0.0,
+            y0: 0.0,
+            x1: 200.0,
+            y1: 80.0,
+        },
+        kind: ShapeKind::Rect,
+        fill: Some(Rgba(200, 200, 200, 255)),
+        stroke: None,
+    };
+    let items = vec![DocItem::Shape(shape), DocItem::Image(img)];
+    let xml = write_fixed(&items, &[0, 0], &[Some((720.0, 932.0))], "fija-imagen");
+    let pic = &xml[..xml.find("<pic:pic>").unwrap()];
+    let anchor = &pic[pic.rfind("<wp:anchor").unwrap()..];
+    assert!(anchor.contains(r#"behindDoc="1""#), "{anchor}");
+    let z = attr(anchor, "<wp:anchor", "relativeHeight");
+    let shape_z =
+        attr(&xml, "prst=", "relativeHeight").min(attr(&xml, "<wp:anchor", "relativeHeight"));
+    assert!(z > shape_z, "{xml}");
+}
+
+#[test]
+fn the_bottom_margin_leaves_room_for_the_lowest_flow_page() {
+    // Diez páginas: nueve acaban en 702 pt y una en 720 pt. Cada página del PDF empieza una
+    // página de Word, así que la más baja también debe caber: 792 − 722 − 5 = 65 pt.
+    let page = |glyphs: Vec<Glyph>| sp_pdf::PageContent {
+        width: 612.0,
+        height: 792.0,
+        glyphs,
+        images: Vec::new(),
+        paths: Vec::new(),
+        unreadable_ratio: 0.0,
+        skipped_images: 0,
+    };
+    let mut stats = PageStats::new();
+    for i in 0..10 {
+        let last = if i == 4 { 720.0 } else { 702.0 };
+        stats.push(&page(vec![
+            glyph('a', 72.0, 100.0, 10.0, "Arial"),
+            glyph('a', 540.0, last, 10.0, "Arial"),
+        ]));
+    }
+    let setup = stats.setup(&analysis(Vec::new(), vec![ColumnLayout::Single; 10]));
+    assert!((setup.margins.y1 - 65.0).abs() < 0.5, "{:?}", setup.margins);
 }

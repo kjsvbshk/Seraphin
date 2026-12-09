@@ -19,6 +19,9 @@ motor que reutilizar, y la app **nunca** llama a servicios de Smallpdf.
 - Conversión X → PDF y PDF → Word/Excel/PowerPoint/imagen con calidad útil:
   - PDF → Word: párrafos que fluyen y se pueden editar (no una caja de texto por línea),
     títulos, negrita/cursiva, tamaños y colores, imágenes en su sitio, listas y tablas sencillas.
+    Las páginas de formulario (rejilla trazada que domina la página) se escriben fijas: tablas
+    con sus bordes reales, texto en marcos, casillas y rayas en su posición. Detalle y medidas en
+    `2026-12-08-pdf-a-word-fiel-design.md`.
   - PDF → Excel: las tablas del PDF quedan como celdas reales, una hoja por página o por tabla.
   - PDF → PowerPoint: una diapositiva por página, textos editables en su posición, imágenes y fondos.
 - PDFs escaneados: OCR antes de convertir, en los 17 idiomas del análisis.
@@ -47,6 +50,8 @@ convierte en fallo). Ver `crates/sp-examples`.
 | `thesis` | Word 365 | 107 páginas, APA 7, Times New Roman, ecuaciones (Cambria Math), 15 imágenes | → `.docx`: párrafos que fluyen, títulos como estilos de título, cursivas/negritas, imágenes en su sitio, tablas como tablas; cabeceras/pies y números de página no repetidos como texto suelto |
 | `manual` | Word 365 | 36 páginas, Times/Aptos/Courier (código) | → `.docx`, igual que la tesis; los bloques de código conservan monoespaciado y saltos de línea |
 | `cv1`, `cv2` | Word 365 | 1 página, Calibri, viñetas, probablemente maquetación a columnas | → `.docx`: viñetas como listas reales, columnas respetadas, se ve casi igual |
+| `CV_EN.pdf` (sin papel) | LaTeX | 2 páginas, fuentes Computer Modern, filetes bajo los títulos, filas «cargo … fecha» | → `.docx`: fluye, mismas páginas, fuentes instaladas equivalentes, filetes como bordes, fechas a la derecha con tabulación (spec 2026-12-08) |
+| `DECLARACIÓN JURAMENTADA NUEVO.pdf` (sin papel) | Formulario | 1 página de 720 × 932 pt, rejilla trazada, casillas redondeadas, rayas de escritura, 2 logos | → `.docx`: 1 página fija con tablas de bordes reales, ninguna celda de una letra, posición media ≤ 6 pt (spec 2026-12-08) |
 
 Además, cada PDF debe convertirse **ida y vuelta** (PDF → Office → PDF) sin perder contenido.
 La fase 3 termina cuando el `_xls` y el `_ppt` cumplen su criterio y los cuatro de Word

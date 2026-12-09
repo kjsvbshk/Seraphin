@@ -171,8 +171,14 @@ fn start(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     // Motor propio PDF → Office: comparte el `PdfService` de los motores (se clona el `Arc`
     // antes de moverlo a `ImageEngine`). En Automático va por delante de Word/LibreOffice.
     // Con OCR para las páginas escaneadas (si Tesseract falta, sigue funcionando sin OCR).
+    // PDF → Word avisa si escribe una fuente que no está instalada (se lee el registro en cada
+    // consulta: pocas familias por documento, y así cuenta una fuente recién instalada).
     registry.register(Arc::new(
-        ReflowEngine::new(Arc::clone(&engine_pdf)).with_ocr(Arc::clone(&tess) as _),
+        ReflowEngine::new(Arc::clone(&engine_pdf))
+            .with_ocr(Arc::clone(&tess) as _)
+            .with_font_check(Arc::new(|family: &str| {
+                sp_office::installed_fonts().has_family(family)
+            })),
     ));
     // PDF escaneado → PDF buscable.
     registry.register(Arc::new(OcrEngine::new(
