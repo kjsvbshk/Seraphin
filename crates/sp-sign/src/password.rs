@@ -17,7 +17,7 @@ impl From<String> for Password {
 }
 
 impl Password {
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "macos"))]
     pub(crate) fn as_str(&self) -> &str {
         &self.0
     }

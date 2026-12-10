@@ -21,6 +21,23 @@ windows = { version = "0.62", features = [
     "Win32_System_Time",
 ] }
 
+[target.'cfg(target_os = "macos")'.dependencies]
+# Firma con certificado en macOS con crates Rust puros (RustCrypto), solo en este destino: Windows
+# sigue con CNG. Todas MIT o Apache-2.0.
+# Abrir el PKCS#12 (.pfx/.p12) en memoria: PBES2/AES y heredado 3DES/RC2.
+p12-keystore = "=0.4.1"
+# RSA PKCS#1 v1.5 con SHA-256 (firma y verificación).
+rsa = { version = "=0.10.0", default-features = false, features = ["std", "pkcs1v15", "encoding"] }
+# ECDSA P-256 y P-384 (firma y verificación).
+p256 = { version = "=0.14.0", default-features = false, features = ["std", "ecdsa", "pkcs8"] }
+p384 = { version = "=0.14.0", default-features = false, features = ["std", "ecdsa", "pkcs8"] }
+# SHA-256 del contenido y de los atributos firmados.
+sha2 = { version = "0.11", default-features = false }
+# Borrado de la clave privada y de los búferes al soltarse.
+zeroize = "1"
+# Desfase de la zona horaria local para la hora de la firma (`localtime_r`); ya en el árbol.
+libc = "0.2"
+
 [dev-dependencies]
 # Carpetas temporales de las pruebas; ya en el árbol.
 tempfile = "3"
