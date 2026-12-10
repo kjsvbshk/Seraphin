@@ -974,7 +974,7 @@ impl PageGeom {
     fn angle(&self, user_deg: f32) -> f32 {
         let clockwise = user_deg + 90.0 * f32::from(self.quarter_turns);
         let deg = (-clockwise).rem_euclid(360.0);
-        if deg < ANGLE_EPS_DEG || deg > 360.0 - ANGLE_EPS_DEG {
+        if !(ANGLE_EPS_DEG..=360.0 - ANGLE_EPS_DEG).contains(&deg) {
             0.0
         } else {
             deg

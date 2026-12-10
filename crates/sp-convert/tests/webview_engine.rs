@@ -76,7 +76,9 @@ fn html_file_is_printed_in_place() {
     runner(printer.clone())
         .run(&spec(input.clone()), &JobCtx::for_test(CancelToken::new()))
         .unwrap();
-    assert_eq!(printer.seen.lock().unwrap()[0].0, input);
+    // En macOS el temporal está bajo /var, que es un enlace a /private/var: se comparan canónicas.
+    let seen = printer.seen.lock().unwrap()[0].0.clone();
+    assert_eq!(seen.canonicalize().unwrap(), input.canonicalize().unwrap());
 }
 
 #[test]
@@ -124,8 +126,15 @@ fn html_in_the_profile_folder_is_printed_from_a_copy() {
     std::fs::create_dir(&profile).unwrap();
     let input = profile.join("p.html");
     std::fs::write(&input, "<p>x</p>").unwrap();
-    // SAFETY: ninguna otra prueba de este binario lee USERPROFILE.
-    unsafe { std::env::set_var("USERPROFILE", &profile) };
+    // SAFETY: ninguna otra prueba de este binario lee USERPROFILE ni HOME.
+    #[cfg(windows)]
+    unsafe {
+        std::env::set_var("USERPROFILE", &profile)
+    };
+    #[cfg(not(windows))]
+    unsafe {
+        std::env::set_var("HOME", &profile)
+    };
     let printer = Arc::new(Fake::default());
     runner(printer.clone())
         .run(&spec(input.clone()), &JobCtx::for_test(CancelToken::new()))

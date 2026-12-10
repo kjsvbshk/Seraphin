@@ -28,13 +28,16 @@ pub mod measure;
 pub mod ooxml;
 pub mod text;
 
+#[cfg(windows)]
 use sp_convert::{Availability, ConversionEngine};
 use sp_convert::{ConvertRunner, EngineMode, Format, PdfInspector, ReflowEngine, Registry};
 use sp_core::{
     CancelToken, ErrorCode, JobCtx, JobOutcome, JobRunner, JobSpec, OutputTarget, SpError, SpResult,
 };
 use sp_examples::{Manifest, Role};
-use sp_office::{LibreOfficeEngine, MsOfficeEngine, locate_soffice};
+#[cfg(windows)]
+use sp_office::MsOfficeEngine;
+use sp_office::{LibreOfficeEngine, locate_soffice};
 use sp_pdf::PdfService;
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};

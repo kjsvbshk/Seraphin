@@ -1,4 +1,3 @@
-# BORRADOR SIN PROBAR: ver plan Fase 9, macOS aplazado (lo usan los borradores de scripts/mac/).
 # macOS Apple Silicon, bibliotecas ESTATICAS: Tesseract (un solo ejecutable con Leptonica, libtiff,
 # libpng, libjpeg-turbo y zlib dentro) y la libjpeg-turbo que se enlaza en qpdf. Como el triplete
 # `arm64-osx` de vcpkg, pero con el minimo de la app (macOS 13) y solo Release.

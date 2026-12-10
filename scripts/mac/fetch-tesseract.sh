@@ -1,16 +1,14 @@
 #!/usr/bin/env bash
-# BORRADOR SIN PROBAR (nunca ejecutado en un Mac ni en CI): ver plan Fase 9, macOS aplazado.
 # Prepara el OCR en vendor/tesseract/ para macOS Apple Silicon, con las mismas versiones y hashes
 # que Windows (scripts/fetch-tesseract.ps1):
 #   - bin/tesseract   Tesseract + Leptonica, un solo ejecutable estatico     [compila con vcpkg]
 #   - tessdata/       modelos tessdata_fast (eng, spa, osd) y pdf.ttf         [descarga verificada]
-#   - licenses/       licencia de cada componente que viaja en el paquete
+#   - licenses-macos/ licencia de cada componente que viaja en el paquete
 #
 # Uso:
 #   scripts/mac/fetch-tesseract.sh --vcpkg-root <checkout de vcpkg en el commit fijado>
-#
 # Mismo commit de vcpkg y mismo overlay que Windows (copia del puerto `tesseract` del commit en
-# target/, con dos cambios):
+# .mac-build/, con dos cambios):
 #   - leptonica sin sus features por defecto (gif, openjpeg, webp);
 #   - GRAPHICS_DISABLED=ON (sin ScrollView, que habla por sockets) y OPENMP_BUILD=OFF.
 # Triplete propio scripts/vcpkg-triplets/arm64-osx-seraphin-static.cmake (estatico, macOS 13).
@@ -37,7 +35,7 @@ DOWNLOADS=(
     "$FAST_URL/spa.traineddata|tessdata/spa.traineddata|2294433|72e901f13ca52cfe34cf239a368b9ed3c0ddaf26|6f2e04d02774a18f01bed44b1111f2cd7f3ba7ac9dc4373cd3f898a40ea6b464"
     "$FAST_URL/osd.traineddata|tessdata/osd.traineddata|10562727|527457ca8f8fe1fda7c2f88bce3c0e4be12be9d0|9cf5d576fcc47564f11265841e5ca839001e7e6f38ff7f7aacf46d15a96b00ff"
     "$TESS_URL/tessdata/pdf.ttf|tessdata/pdf.ttf|572|d1472b20ef1aebbf5e11573867e9ac13873681b9|c7845420925a23d88ed830a63957b8af85a66a8daf8d9fc90e843673b2ef1a59"
-    "$FAST_URL/LICENSE|licenses/tessdata_fast.txt|11358|d645695673349e3947e8e5ae42332d0ac3164cd7|cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+    "$FAST_URL/LICENSE|licenses-macos/tessdata_fast.txt|11358|d645695673349e3947e8e5ae42332d0ac3164cd7|cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
 )
 
 vcpkg_root="${VCPKG_ROOT:-}"
@@ -78,7 +76,7 @@ vcpkg_bootstrap "$vcpkg_root"
 [ "$(port_version "$vcpkg_root" leptonica)" = "$LEPT_VERSION" ] || die "el puerto leptonica no es $LEPT_VERSION"
 
 # Overlay: copia del puerto del commit fijado con los dos cambios de la cabecera.
-overlay="$ROOT/target/vcpkg-tesseract-overlay-macos"
+overlay="$MAC_BUILD/vcpkg-tesseract-overlay-macos"
 rm -rf "$overlay"
 mkdir -p "$overlay/tesseract"
 cp -R "$vcpkg_root/ports/tesseract/." "$overlay/tesseract/"
@@ -93,7 +91,7 @@ edit() {
 edit vcpkg.json 's/^([ \t]*)"leptonica",/$1\{ "name": "leptonica", "default-features": false \},/m'
 edit portfile.cmake 's/^([ \t]*)-DUSE_SYSTEM_ICU=True/$1-DUSE_SYSTEM_ICU=True\n$1-DGRAPHICS_DISABLED=ON\n$1-DOPENMP_BUILD=OFF/m'
 
-install_root="$ROOT/target/vcpkg-tesseract-macos"
+install_root="$MAC_BUILD/vcpkg-tesseract-macos"
 "$vcpkg_root/vcpkg" install "${SPECS[@]}" --overlay-ports="$overlay" --overlay-triplets="$TRIPLETS_DIR" \
     --x-install-root="$install_root" --clean-buildtrees-after-build --clean-packages-after-build \
     --no-print-usage || die 'vcpkg install fallo'
@@ -128,14 +126,14 @@ done
 mkdir -p "$DEST"
 # Sin sello hasta terminar: un fallo a medias no debe quedar como "ya esta".
 rm -f "$STAMP"
-reset_dirs "$DEST" bin tessdata licenses
+reset_dirs "$DEST" bin tessdata licenses-macos
 cp "$built" "$DEST/bin/tesseract"
 for d in "${DOWNLOADS[@]}"; do
     IFS='|' read -r _ out _ _ _ <<<"$d"
     cp "$tmp/$(basename "$out")" "$DEST/$out"
 done
 for p in ${PORTS//,/ }; do
-    cp "$triplet_dir/share/$p/copyright" "$DEST/licenses/$p.txt"
+    cp "$triplet_dir/share/$p/copyright" "$DEST/licenses-macos/$p.txt"
 done
 
 {
@@ -145,6 +143,6 @@ done
     printf 'vcpkg=%s   triplet=%s\n' "$VCPKG_COMMIT" "$TRIPLET"
     printf 'Sin curl, libarchive, gif, openjpeg ni webp; sin ScrollView ni OpenMP.\n'
     printf 'macOS arm64 (>= %s), firma ad hoc\n' "$MIN_MACOS"
-} >"$DEST/VERSION"
+} >"$DEST/VERSION-macos"
 printf '%s' "$WANT" >"$STAMP"
 log "Tesseract $TESS_VERSION instalado en $DEST"

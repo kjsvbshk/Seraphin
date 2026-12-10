@@ -177,7 +177,7 @@ pub fn words(glyphs: &[Glyph]) -> Vec<Word> {
 
 fn is_upright(g: &Glyph) -> bool {
     let r = g.rotation_deg.rem_euclid(360.0);
-    r < UPRIGHT_DEG || r > 360.0 - UPRIGHT_DEG
+    !(UPRIGHT_DEG..=360.0 - UPRIGHT_DEG).contains(&r)
 }
 
 /// Hueco entre dos glifos consecutivos, en fracción del mayor de sus tamaños.

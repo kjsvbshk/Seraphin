@@ -1,5 +1,4 @@
 # shellcheck shell=bash
-# BORRADOR SIN PROBAR (nunca ejecutado en un Mac ni en CI): ver plan Fase 9, macOS aplazado.
 # Funciones comunes de los scripts de motores para macOS (scripts/mac/fetch-*.sh). Se carga con
 # `source`; no se ejecuta sola.
 #
@@ -17,6 +16,18 @@ VCPKG_COMMIT='ba33ef1a2fb3c6519e819cd767bb8fd1677f1323'
 # Minimo de la app (tauri.macos.conf.json, minimumSystemVersion).
 MIN_MACOS='13.0'
 export MACOSX_DEPLOYMENT_TARGET="$MIN_MACOS"
+
+# Todo lo que se descarga o compila para preparar los motores vive en UNA carpeta ignorada por git
+# (.mac-build/), que scripts/mac/clean.sh borra entera. Nada va a ~/.cache, ~/Library ni /usr/local.
+MAC_BUILD="$ROOT/.mac-build"
+mkdir -p "$MAC_BUILD/vcpkg-binary-cache" "$MAC_BUILD/vcpkg-downloads" "$MAC_BUILD/tmp" "$MAC_BUILD/home"
+export VCPKG_DEFAULT_BINARY_CACHE="$MAC_BUILD/vcpkg-binary-cache"
+export VCPKG_DOWNLOADS="$MAC_BUILD/vcpkg-downloads"
+export VCPKG_DISABLE_METRICS=1
+export TMPDIR="$MAC_BUILD/tmp"
+export XDG_CACHE_HOME="$MAC_BUILD/home/.cache"
+export XDG_DATA_HOME="$MAC_BUILD/home/.local/share"
+export XDG_CONFIG_HOME="$MAC_BUILD/home/.config"
 
 log() { printf '%s\n' "$*" >&2; }
 die() {
@@ -54,7 +65,7 @@ fetch_verified() {
 # Temporales del proceso: todo se descarga y se comprueba ahi; a vendor/ solo llega lo verificado.
 # Se borran al salir. Un script puede definir `sp_exit_hook` (p. ej. para desmontar un .dmg), que
 # corre antes del borrado.
-SP_TMP_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/seraphin-vendor.XXXXXX")"
+SP_TMP_ROOT="$(mktemp -d "$MAC_BUILD/tmp/vendor.XXXXXX")"
 _sp_cleanup() {
     if declare -F sp_exit_hook >/dev/null; then sp_exit_hook || true; fi
     rm -rf "$SP_TMP_ROOT"

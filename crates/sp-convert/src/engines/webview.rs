@@ -99,6 +99,9 @@ fn norm(p: &Path) -> Option<String> {
     let c = std::fs::canonicalize(p).ok()?;
     let s = c.to_string_lossy().to_lowercase();
     let s = s.trim_start_matches(r"\\?\");
+    // En Unix se usa también `\` como separador: `/a/b` queda `\a\b` (la lógica de abajo es una sola).
+    #[cfg(not(windows))]
+    let s = s.replace('/', "\\");
     Some(s.trim_end_matches('\\').to_owned())
 }
 
@@ -109,7 +112,11 @@ fn is_broad_folder(html: &Path) -> bool {
         return true;
     };
     let Some(dir) = norm(dir) else { return true };
-    let profile = std::env::var_os("USERPROFILE").and_then(|p| norm(Path::new(&p)));
+    #[cfg(windows)]
+    const PROFILE_VAR: &str = "USERPROFILE";
+    #[cfg(not(windows))]
+    const PROFILE_VAR: &str = "HOME";
+    let profile = std::env::var_os(PROFILE_VAR).and_then(|p| norm(Path::new(&p)));
     is_broad_norm(&dir, profile.as_deref())
 }
 

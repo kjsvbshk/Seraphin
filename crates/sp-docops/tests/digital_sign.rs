@@ -489,6 +489,10 @@ fn quadrants(path: &Path) -> PathBuf {
 // --- Pruebas -----------------------------------------------------------------------------------
 
 #[test]
+#[cfg_attr(
+    not(windows),
+    ignore = "la firma con certificado (sp-sign) aún no existe fuera de Windows"
+)]
 fn invisible_signature_is_an_incremental_update_over_a_classic_xref() {
     let q = qpdf_or_skip!();
     let d = dir();
@@ -526,6 +530,10 @@ fn invisible_signature_is_an_incremental_update_over_a_classic_xref() {
 }
 
 #[test]
+#[cfg_attr(
+    not(windows),
+    ignore = "la firma con certificado (sp-sign) aún no existe fuera de Windows"
+)]
 fn xref_stream_input_gets_an_xref_stream_update() {
     let q = qpdf_or_skip!();
     let d = dir();
@@ -542,6 +550,10 @@ fn xref_stream_input_gets_an_xref_stream_update() {
 }
 
 #[test]
+#[cfg_attr(
+    not(windows),
+    ignore = "la firma con certificado (sp-sign) aún no existe fuera de Windows"
+)]
 fn hybrid_and_previously_updated_files_stay_valid() {
     let q = qpdf_or_skip!();
     let d = dir();
@@ -575,6 +587,10 @@ fn hybrid_and_previously_updated_files_stay_valid() {
 }
 
 #[test]
+#[cfg_attr(
+    not(windows),
+    ignore = "la firma con certificado (sp-sign) aún no existe fuera de Windows"
+)]
 fn linearized_input_is_signed() {
     let q = qpdf_or_skip!();
     let d = dir();
@@ -596,6 +612,10 @@ fn linearized_input_is_signed() {
 }
 
 #[test]
+#[cfg_attr(
+    not(windows),
+    ignore = "la firma con certificado (sp-sign) aún no existe fuera de Windows"
+)]
 fn visible_signature_lands_where_seen_on_a_rotated_page() {
     let q = qpdf_or_skip!();
     let d = dir();
@@ -692,6 +712,10 @@ fn visible_signature_lands_where_seen_on_a_rotated_page() {
 }
 
 #[test]
+#[cfg_attr(
+    not(windows),
+    ignore = "la firma con certificado (sp-sign) aún no existe fuera de Windows"
+)]
 fn second_signature_keeps_the_first_and_the_form_fields() {
     let q = qpdf_or_skip!();
     let d = dir();
@@ -770,6 +794,10 @@ fn second_signature_keeps_the_first_and_the_form_fields() {
 }
 
 #[test]
+#[cfg_attr(
+    not(windows),
+    ignore = "la firma con certificado (sp-sign) aún no existe fuera de Windows"
+)]
 fn signed_pdfa_still_validates() {
     let q = qpdf_or_skip!();
     let Some(v) = verapdf() else { return };
@@ -816,6 +844,10 @@ fn signed_pdfa_still_validates() {
 }
 
 #[test]
+#[cfg_attr(
+    not(windows),
+    ignore = "la firma con certificado (sp-sign) aún no existe fuera de Windows"
+)]
 fn encrypted_input_is_refused() {
     let q = qpdf_or_skip!();
     let d = dir();
@@ -830,6 +862,10 @@ fn encrypted_input_is_refused() {
 }
 
 #[test]
+#[cfg_attr(
+    not(windows),
+    ignore = "la firma con certificado (sp-sign) aún no existe fuera de Windows"
+)]
 fn wrong_certificate_password_is_reported_without_echo() {
     let q = qpdf_or_skip!();
     let d = dir();
@@ -843,6 +879,10 @@ fn wrong_certificate_password_is_reported_without_echo() {
 }
 
 #[test]
+#[cfg_attr(
+    not(windows),
+    ignore = "la firma con certificado (sp-sign) aún no existe fuera de Windows"
+)]
 fn certificate_and_request_never_print_the_password() {
     let certificate = Certificate::new(fixture("rsa2048.pfx"), Password::from(PW.to_owned()));
     let shown = format!("{certificate:?}");
@@ -864,6 +904,10 @@ fn certificate_and_request_never_print_the_password() {
 }
 
 #[test]
+#[cfg_attr(
+    not(windows),
+    ignore = "la firma con certificado (sp-sign) aún no existe fuera de Windows"
+)]
 fn missing_certificate_is_refused() {
     let q = qpdf_or_skip!();
     let d = dir();
@@ -890,6 +934,10 @@ fn missing_certificate_is_refused() {
 }
 
 #[test]
+#[cfg_attr(
+    not(windows),
+    ignore = "la firma con certificado (sp-sign) aún no existe fuera de Windows"
+)]
 fn damaged_input_is_refused() {
     let q = qpdf_or_skip!();
     let d = dir();
@@ -905,6 +953,10 @@ fn damaged_input_is_refused() {
 }
 
 #[test]
+#[cfg_attr(
+    not(windows),
+    ignore = "la firma con certificado (sp-sign) aún no existe fuera de Windows"
+)]
 fn bad_fields_are_refused_before_opening_anything() {
     let q = qpdf_or_skip!();
     let d = dir();
@@ -969,6 +1021,10 @@ fn bad_fields_are_refused_before_opening_anything() {
 }
 
 #[test]
+#[cfg_attr(
+    not(windows),
+    ignore = "la firma con certificado (sp-sign) aún no existe fuera de Windows"
+)]
 fn expired_certificate_signs_with_a_notice() {
     let q = qpdf_or_skip!();
     let d = dir();
@@ -985,6 +1041,10 @@ fn expired_certificate_signs_with_a_notice() {
 }
 
 #[test]
+#[cfg_attr(
+    not(windows),
+    ignore = "la firma con certificado (sp-sign) aún no existe fuera de Windows"
+)]
 fn deserializes_the_operation() {
     let op: DocOp = serde_json::from_str(
         r#"{"op":"digital_sign","field":{"page":2,"element":{"type":"image","at":{"x":1,"y":2,"w":150,"h":60},"source":0}},"reason":"Conforme","location":null}"#,
@@ -1054,6 +1114,10 @@ fn handmade(dir: &Path, name: &str, catalog: &str, extra: &[Option<String>]) -> 
 }
 
 #[test]
+#[cfg_attr(
+    not(windows),
+    ignore = "la firma con certificado (sp-sign) aún no existe fuera de Windows"
+)]
 fn benign_warning_offset_zero_does_not_stop_signing() {
     let q = qpdf_or_skip!();
     let d = dir();
@@ -1080,6 +1144,10 @@ fn benign_warning_offset_zero_does_not_stop_signing() {
 }
 
 #[test]
+#[cfg_attr(
+    not(windows),
+    ignore = "la firma con certificado (sp-sign) aún no existe fuera de Windows"
+)]
 fn linearized_file_with_hint_mismatch_is_signed() {
     let q = qpdf_or_skip!();
     let d = dir();
@@ -1117,6 +1185,10 @@ fn linearized_file_with_hint_mismatch_is_signed() {
 }
 
 #[test]
+#[cfg_attr(
+    not(windows),
+    ignore = "la firma con certificado (sp-sign) aún no existe fuera de Windows"
+)]
 fn certified_pdfs_are_refused() {
     let q = qpdf_or_skip!();
     let d = dir();
@@ -1139,6 +1211,10 @@ fn certified_pdfs_are_refused() {
 }
 
 #[test]
+#[cfg_attr(
+    not(windows),
+    ignore = "la firma con certificado (sp-sign) aún no existe fuera de Windows"
+)]
 fn file_without_id_gets_one() {
     let q = qpdf_or_skip!();
     let d = dir();
@@ -1155,6 +1231,10 @@ fn file_without_id_gets_one() {
 }
 
 #[test]
+#[cfg_attr(
+    not(windows),
+    ignore = "la firma con certificado (sp-sign) aún no existe fuera de Windows"
+)]
 fn junk_before_the_header_is_refused_clearly() {
     let q = qpdf_or_skip!();
     let d = dir();
@@ -1170,6 +1250,10 @@ fn junk_before_the_header_is_refused_clearly() {
 }
 
 #[test]
+#[cfg_attr(
+    not(windows),
+    ignore = "la firma con certificado (sp-sign) aún no existe fuera de Windows"
+)]
 fn a_box_outside_the_page_is_refused() {
     let q = qpdf_or_skip!();
     let d = dir();
@@ -1203,6 +1287,10 @@ fn a_box_outside_the_page_is_refused() {
 }
 
 #[test]
+#[cfg_attr(
+    not(windows),
+    ignore = "la firma con certificado (sp-sign) aún no existe fuera de Windows"
+)]
 fn visible_signature_stays_small() {
     let q = qpdf_or_skip!();
     let d = dir();
@@ -1372,6 +1460,10 @@ fn sello_box() -> Box2 {
 }
 
 #[test]
+#[cfg_attr(
+    not(windows),
+    ignore = "la firma con certificado (sp-sign) aún no existe fuera de Windows"
+)]
 fn visible_signature_on_a_cmyk_pdfa_keeps_it_valid() {
     let q = qpdf_or_skip!();
     let Some(v) = verapdf() else { return };
@@ -1397,6 +1489,10 @@ fn visible_signature_on_a_cmyk_pdfa_keeps_it_valid() {
 }
 
 #[test]
+#[cfg_attr(
+    not(windows),
+    ignore = "la firma con certificado (sp-sign) aún no existe fuera de Windows"
+)]
 fn visible_signature_on_a_pdfa_1b_has_no_transparency() {
     let q = qpdf_or_skip!();
     let Some(v) = verapdf() else { return };
@@ -1427,6 +1523,10 @@ fn visible_signature_on_a_pdfa_1b_has_no_transparency() {
 
 /// Como «PDF a PDF/A»: más de 512 MiB no se firma (se cargaría entero en memoria).
 #[test]
+#[cfg_attr(
+    not(windows),
+    ignore = "la firma con certificado (sp-sign) aún no existe fuera de Windows"
+)]
 fn too_large_input_is_refused_before_reading_it() {
     let q = qpdf_or_skip!();
     let d = dir();

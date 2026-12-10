@@ -213,7 +213,7 @@ fn an_import_cleans_the_stale_staging_of_every_language() {
     let Some(tess) = real(&user) else {
         return;
     };
-    let stale = [".import-por-1-1", ".import-deu-1-0"].map(|name| {
+    let stale = [".import-por-999999999-1", ".import-deu-999999999-0"].map(|name| {
         let dir = user.join(name);
         fs::create_dir_all(&dir).unwrap();
         fs::write(dir.join("modelo"), b"x").unwrap();
@@ -258,6 +258,10 @@ fn imports_and_removes_a_valid_model() {
 }
 
 #[test]
+#[cfg_attr(
+    not(windows),
+    ignore = "prueba la forma verbatim `\\\\?\\` de Windows, que no existe en otros sistemas"
+)]
 fn long_canonical_paths_are_local_disk_but_unc_is_not() {
     let tmp = tempfile::tempdir().unwrap();
     let tess = offline(&tmp.path().join("user"));

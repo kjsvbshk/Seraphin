@@ -23,6 +23,17 @@
     "macOS": {
       "minimumSystemVersion": "13.0",
       "signingIdentity": "-"
+    },
+    "resources": {
+      "../../vendor/pdfium/licenses": null,
+      "../../vendor/pdfium/licenses-macos": "licenses/pdfium",
+      "../../vendor/pdfium/LICENSE": "licenses/pdfium/LICENSE",
+      "../../vendor/libheif/licenses": null,
+      "../../vendor/libheif/licenses-macos": "licenses/libheif",
+      "../../vendor/tesseract/licenses": null,
+      "../../vendor/tesseract/licenses-macos": "licenses/tesseract",
+      "../../vendor/qpdf/licenses": null,
+      "../../vendor/qpdf/licenses-macos": "licenses/qpdf"
     }
   }
 }

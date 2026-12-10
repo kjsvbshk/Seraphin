@@ -55,14 +55,18 @@
 ### Task 2: capa Unix
 - C1 (TreeGuard con grupo de procesos y vigilante de memoria), A5 (rutas locales con `statfs`), A7, A8, D8, D9; pruebas Unix; Windows sin cambios.
 
-### Task 3: motores para mac
+### Task 3: motores para mac — HECHA salvo LibreOffice (2026-12-09)
 - `scripts/mac/fetch-{vendor,qpdf,tesseract,libheif,libreoffice,verapdf}.sh` (C2–C5c), comprobaciones `otool -L` y `codesign`; los scripts de Windows aceptan `-VcpkgRoot` para Actions; caché en CI.
+- **Estado:** probados y funcionando en un Mac Apple Silicon: PDFium, qpdf, Tesseract, libheif+libde265 y veraPDF. Todo lo que descargan o compilan queda en `.mac-build/` (ignorada) y `scripts/mac/clean.sh` lo borra. Las licencias y `VERSION` de mac van a `vendor/*/licenses-macos` y `VERSION-macos` (no pisan los versionados de Windows; `tauri.macos.conf.json` los sustituye en el paquete).
+- **Pendiente (decisión del usuario):** `fetch-libreoffice.sh` se detiene porque el SHA-256 fijado del .dmg (`de94…b988`) no coincide con el que publica TDF para `LibreOffice_26.8.3_MacOS_aarch64.dmg` (`6652…5454`, que es también el de la descarga real). No se ha cambiado.
+- Pendiente en CI: pasos de `ci.yml`/Actions con caché de vcpkg para mac.
 
 ### Task 4: firma digital portable
 - C6: `sp-sign` en Rust puro en los dos SO, misma API; pruebas de la Fase 8 en los dos SO (pyHanko y verificación CMS independiente); licencias.
 
-### Task 5: motores e integración funcionando en mac
+### Task 5: motores e integración funcionando en mac — PARCIAL (2026-12-09)
 - A9, OCR/qpdf/heif/LibreOffice con los binarios de la Task 3 y `SP_REQUIRE_*=1` en verde en mac; D3–D7; `.app` con LibreOffice y firma ad-hoc; dmg.
+- **Estado:** hecho con `SP_REQUIRE_QPDF=1`, `SP_REQUIRE_TESSERACT=1` y `SP_REQUIRE_VERAPDF=1` en verde (fmt, clippy y `cargo test --workspace` limpios en macOS), `.app` con pdfium/qpdf/tesseract/libheif y firma ad hoc. Quedan: LibreOffice (ver Task 3), dmg, y las pruebas ignoradas en mac por depender de `sp-sign` (Task 4) o de una impresora HTML (Task 6).
 
 ### Task 6: HTML/EPUB → PDF en mac
 - C5e con WKWebView, sin red, pruebas de `print_html` en mac.

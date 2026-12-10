@@ -3,9 +3,16 @@ node_modules/
 dist/
 vendor/*/bin
 vendor/libreoffice/
+# Salidas de scripts/mac (las versionadas, licenses/ y VERSION, son las de Windows)
+vendor/*/licenses-macos/
+vendor/*/VERSION-macos
+vendor/*/.*-macos
 vendor/tesseract/tessdata/
 vendor-dev/
 
 # PDF de ejemplo reales (datos de personas) y su manifiesto local: nunca en el repositorio.
 docs/examples/
 smallpdf-analisis.md
+
+# Preparacion de motores en macOS (vcpkg, cache, temporales): todo borrable con scripts/mac/clean.sh
+.mac-build/

@@ -134,7 +134,7 @@ pub fn selectable_text(glyphs: &[Glyph]) -> SelectableText {
                     bbox,
                     // La caja holgada: 0,8 em sobre la base y 0,2 bajo ella.
                     baseline: bbox.y1 - 0.2 * bbox.height(),
-                    rotation_deg: if left < 1.0 || left > 359.0 {
+                    rotation_deg: if !(1.0..=359.0).contains(&left) {
                         0.0
                     } else {
                         left

@@ -376,7 +376,9 @@ fn print_windows_are_in_no_capability() {
 }
 
 /// `tauri.macos.conf.json` se fusiona sobre `tauri.conf.json` en macOS (JSON Merge Patch: las
-/// listas se sustituyen enteras). Solo puede tocar el paquete: nada de ventanas, CSP ni recursos.
+/// listas se sustituyen enteras). Solo puede tocar el paquete: nada de ventanas ni CSP; de los recursos,
+/// solo las licencias (`vendor/*/licenses` de Windows → `vendor/*/licenses-macos`, que generan
+/// `scripts/mac/*.sh` sin tocar los archivos versionados).
 #[test]
 fn macos_config_only_changes_the_bundle() {
     let mac: Value =
@@ -391,10 +393,16 @@ fn macos_config_only_changes_the_bundle() {
         .collect();
     assert_eq!(keys, ["bundle"]);
     let bundle = mac["bundle"].as_object().unwrap();
-    assert!(
-        bundle.get("resources").is_none(),
-        "los recursos son comunes"
-    );
+    for (src, dst) in bundle["resources"].as_object().into_iter().flatten() {
+        let ok = match dst.as_str() {
+            None => dst.is_null() && src.ends_with("/licenses"),
+            Some(d) => {
+                (src.ends_with("/licenses-macos") && d.starts_with("licenses/"))
+                    || (src.ends_with("/LICENSE") && d.starts_with("licenses/"))
+            }
+        };
+        assert!(ok, "en mac solo cambian las licencias: {src}");
+    }
     assert_eq!(
         mac["bundle"]["targets"],
         serde_json::json!(["app", "dmg"]),

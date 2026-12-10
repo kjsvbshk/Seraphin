@@ -13,6 +13,11 @@ fn example(role: Role) -> PathBuf {
     sp_examples::get(role)
 }
 
+/// PDFium guarda el último error en una variable global: dos pruebas que abren a la vez un PDF
+/// malo se lo pisan (en la app todo pasa por un único hilo). Las que comprueban el código de error
+/// de `open` se turnan.
+static OPEN_ERRORS: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 fn fixture(name: &str) -> PathBuf {
     root().join("tests/fixtures").join(name)
 }
@@ -59,6 +64,9 @@ fn renders_requested_width_and_not_blank() {
 
 #[test]
 fn encrypted_requires_correct_password() {
+    let _turn = OPEN_ERRORS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let svc = test_service();
     let path = fixture("protegido-123.pdf");
     assert_eq!(svc.open(&path, None).unwrap_err().code, ErrorCode::Password);
@@ -72,6 +80,9 @@ fn encrypted_requires_correct_password() {
 
 #[test]
 fn non_pdf_is_corrupt() {
+    let _turn = OPEN_ERRORS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let svc = test_service();
     let err = svc.open(&fixture("no-es-pdf.pdf"), None).unwrap_err();
     assert_eq!(err.code, ErrorCode::CorruptPdf);
@@ -79,6 +90,9 @@ fn non_pdf_is_corrupt() {
 
 #[test]
 fn missing_file_is_io() {
+    let _turn = OPEN_ERRORS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let svc = test_service();
     let err = svc.open(&fixture("no-existe.pdf"), None).unwrap_err();
     assert_eq!(err.code, ErrorCode::Io);

@@ -360,6 +360,10 @@ fn non_ascii_and_at_paths() {
 
 /// Las rutas canonicalizadas de Rust (`\\?\…`) sirven, y son la forma de pasar de 260 caracteres.
 #[test]
+#[cfg_attr(
+    not(windows),
+    ignore = "prueba la forma verbatim `\\\\?\\` de Windows, que no existe en otros sistemas"
+)]
 fn verbatim_paths_beyond_max_path() {
     let Some(qpdf) = qpdf() else { return };
     let tmp = tempfile::tempdir().unwrap();

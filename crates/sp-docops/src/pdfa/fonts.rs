@@ -479,6 +479,16 @@ impl Library {
     /// dentro de él (en un `.ttc`) y si es otra fuente.
     pub fn find(&self, base: &str) -> Option<(PathBuf, usize, bool)> {
         let index = self.index();
+        // En macOS las 14 estándar existen con su propio nombre (`Helvetica.ttc`, `Times.ttc`,
+        // `Courier.ttc`) pero como colecciones con otras tablas: no se pueden incrustar. Se
+        // prefieren las de métricas compatibles (Arial, Times New Roman, Courier New).
+        #[cfg(target_os = "macos")]
+        if let Some(hit) = substitutes(base).and_then(|ks| {
+            ks.iter()
+                .find_map(|k| index.get(*k).map(|(p, i)| (p.clone(), *i, *k != key(base))))
+        }) {
+            return Some(hit);
+        }
         if let Some((path, i)) = index.get(&key(base)) {
             return Some((path.clone(), *i, false));
         }

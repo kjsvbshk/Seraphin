@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
-# BORRADOR SIN PROBAR (nunca ejecutado en un Mac ni en CI): ver plan Fase 9, macOS aplazado.
 # Prepara qpdf en vendor/qpdf/ para macOS Apple Silicon, con la misma version que Windows:
 #   - bin/qpdf     un solo ejecutable: libqpdf y libjpeg-turbo enlazadas estaticamente; zlib y
 #                  libc++ las del sistema
-#   - licenses/    licencias de qpdf y de libjpeg-turbo
+#   - licenses-macos/  licencias de qpdf y de libjpeg-turbo
 #
 # Uso:
 #   scripts/mac/fetch-qpdf.sh --vcpkg-root <checkout de vcpkg en el commit fijado>
@@ -55,7 +54,7 @@ DEST="$ROOT/vendor/qpdf"
 STAMP="$DEST/.build-macos"
 WANT="$VERSION $TARBALL_SHA256 crypto=native $VCPKG_COMMIT $SPEC triplet=$(short_hash "$TRIPLETS_DIR/$TRIPLET.cmake")"
 
-if [ -f "$DEST/bin/qpdf" ] && [ -f "$DEST/licenses/qpdf-LICENSE.txt" ] && stamp_is "$STAMP" "$WANT"; then
+if [ -f "$DEST/bin/qpdf" ] && [ -f "$DEST/licenses-macos/qpdf-LICENSE.txt" ] && stamp_is "$STAMP" "$WANT"; then
     log "qpdf ya esta en $DEST"
     exit 0
 fi
@@ -65,7 +64,7 @@ command -v cmake >/dev/null 2>&1 || die 'falta cmake (brew install cmake)'
 # --- libjpeg-turbo estatica (vcpkg) ---
 vcpkg_root="$(cd "$vcpkg_root" && pwd)"
 vcpkg_bootstrap "$vcpkg_root"
-install_root="$ROOT/target/vcpkg-qpdf-macos"
+install_root="$MAC_BUILD/vcpkg-qpdf-macos"
 "$vcpkg_root/vcpkg" install "$SPEC" --overlay-triplets="$TRIPLETS_DIR" \
     --x-install-root="$install_root" --clean-buildtrees-after-build --clean-packages-after-build \
     --no-print-usage || die 'vcpkg install fallo'
@@ -124,12 +123,12 @@ esac
 mkdir -p "$DEST"
 # Sin sello hasta terminar: un fallo a medias no debe quedar como "ya esta".
 rm -f "$STAMP"
-reset_dirs "$DEST" bin licenses
+reset_dirs "$DEST" bin licenses-macos
 cp "$exe" "$DEST/bin/qpdf"
-cp "$src/LICENSE.txt" "$DEST/licenses/qpdf-LICENSE.txt"
-cp "$src/NOTICE.md" "$DEST/licenses/qpdf-NOTICE.md"
-cp "$jpeg/share/libjpeg-turbo/copyright" "$DEST/licenses/libjpeg-turbo.txt"
-cat >"$DEST/VERSION" <<EOF
+cp "$src/LICENSE.txt" "$DEST/licenses-macos/qpdf-LICENSE.txt"
+cp "$src/NOTICE.md" "$DEST/licenses-macos/qpdf-NOTICE.md"
+cp "$jpeg/share/libjpeg-turbo/copyright" "$DEST/licenses-macos/libjpeg-turbo.txt"
+cat >"$DEST/VERSION-macos" <<EOF
 qpdf=$VERSION   (https://github.com/qpdf/qpdf, Apache-2.0; compilado de $TARBALL SHA-256 $TARBALL_SHA256)
 crypto nativa de qpdf (sin OpenSSL ni GnuTLS); libqpdf estatica
 libjpeg-turbo=$jpeg_ver   (IJG y BSD-3-Clause, estatica; vcpkg=$VCPKG_COMMIT triplet=$TRIPLET)

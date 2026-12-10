@@ -1,10 +1,9 @@
 #!/usr/bin/env bash
-# BORRADOR SIN PROBAR (nunca ejecutado en un Mac ni en CI): ver plan Fase 9, macOS aplazado.
 # Prepara vendor/libheif/ en macOS Apple Silicon: libheif + libde265 (LGPL-3.0) como bibliotecas
 # dinamicas APARTE, que la app carga en tiempo de ejecucion (crates/sp-convert/src/engines/heif.rs):
 #   - bin/libheif.1.dylib   (nombre que busca heif.rs)
 #   - bin/libde265.<n>.dylib (la encuentra libheif por `@loader_path`)
-#   - licenses/             licencias LGPL de las dos
+#   - licenses-macos/       licencias LGPL de las dos
 #
 # Uso:
 #   scripts/mac/fetch-libheif.sh --vcpkg-root <checkout de vcpkg en el commit fijado>
@@ -53,7 +52,7 @@ fi
 
 vcpkg_root="$(cd "$vcpkg_root" && pwd)"
 vcpkg_bootstrap "$vcpkg_root"
-install_root="$ROOT/target/vcpkg-libheif-macos"
+install_root="$MAC_BUILD/vcpkg-libheif-macos"
 "$vcpkg_root/vcpkg" install "$SPEC" --overlay-triplets="$TRIPLETS_DIR" \
     --x-install-root="$install_root" --no-print-usage || die 'vcpkg install fallo'
 
@@ -84,9 +83,9 @@ done
 de265_id="$(otool -D "$de265_real" | tail -n +2)"
 de265_name="$(basename "$de265_id")"
 case "$de265_name" in libde265*.dylib) ;; *) die "nombre de instalacion inesperado de libde265: $de265_id" ;; esac
-heif_id="$(otool -D "$heif_real" | tail -n +2)"
-[ "$(basename "$heif_id")" = "$HEIF_FILE" ] ||
-    die "libheif se instala como $heif_id; heif.rs busca $HEIF_FILE"
+# vcpkg instala la real como libheif.<version completa>.dylib (con enlaces libheif.1.dylib y
+# libheif.dylib); aqui se copia con el nombre que busca heif.rs.
+[ -L "$triplet_dir/lib/$HEIF_FILE" ] || [ -f "$triplet_dir/lib/$HEIF_FILE" ] || die "falta lib/$HEIF_FILE en vcpkg"
 
 tmp="$(new_tmp libheif)"
 mkdir -p "$tmp/bin"
@@ -125,11 +124,11 @@ fi
 
 mkdir -p "$DEST"
 rm -f "$STAMP"
-reset_dirs "$DEST" bin licenses
+reset_dirs "$DEST" bin licenses-macos
 cp "$tmp/bin/"* "$DEST/bin/"
-cp "$triplet_dir/share/libheif/copyright" "$DEST/licenses/libheif-LGPL-3.0.txt"
-cp "$triplet_dir/share/libde265/copyright" "$DEST/licenses/libde265-LGPL-3.0.txt"
-cat >"$DEST/VERSION" <<EOF
+cp "$triplet_dir/share/libheif/copyright" "$DEST/licenses-macos/libheif-LGPL-3.0.txt"
+cp "$triplet_dir/share/libde265/copyright" "$DEST/licenses-macos/libde265-LGPL-3.0.txt"
+cat >"$DEST/VERSION-macos" <<EOF
 libheif=$heif_ver   (https://github.com/strukturag/libheif, LGPL-3.0-only)
 libde265=$de_ver   (https://github.com/strukturag/libde265, LGPL-3.0)
 vcpkg=$VCPKG_COMMIT   spec=$SPEC

@@ -163,9 +163,12 @@ pub fn run(
     };
 
     let mut counts = Vec::with_capacity(job.sources.len());
-    for i in 0..job.sources.len() {
-        let source = &job.sources[i];
-        let (path, password) = (source.path.clone(), source.password_arg());
+    let args: Vec<_> = job
+        .sources
+        .iter()
+        .map(|s| (s.path.clone(), s.password_arg()))
+        .collect();
+    for (i, (path, password)) in args.into_iter().enumerate() {
         counts.push(
             job.page_count(&path, password)
                 .map_err(|e| at_file(positions[i], e))?,

@@ -1,4 +1,3 @@
-# BORRADOR SIN PROBAR: ver plan Fase 9, macOS aplazado (lo usan los borradores de scripts/mac/).
 # macOS Apple Silicon, bibliotecas DINAMICAS: solo para libheif + libde265 (LGPL, dylib aparte que el
 # usuario puede sustituir). scripts/mac/fetch-libheif.sh les graba despues `@loader_path`.
 # - Minimo macOS 13 (el de la app).

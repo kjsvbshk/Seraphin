@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# BORRADOR SIN PROBAR (nunca ejecutado en un Mac ni en CI): ver plan Fase 9, macOS aplazado.
 # Prepara veraPDF (validador PDF/A) en vendor-dev/verapdf/, SOLO para pruebas de desarrollo. Igual
 # que scripts/fetch-verapdf.ps1:
 #

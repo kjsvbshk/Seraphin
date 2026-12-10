@@ -776,6 +776,10 @@ fn certificate_password_is_never_echoed_nor_shown() {
 }
 
 #[test]
+#[cfg_attr(
+    not(windows),
+    ignore = "la firma con certificado (sp-sign) aún no existe fuera de Windows"
+)]
 fn digital_sign_job_signs_and_says_who_signed() {
     let vendor = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../vendor/qpdf/bin");
     if !vendor

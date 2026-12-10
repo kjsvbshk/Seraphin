@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# BORRADOR SIN PROBAR (nunca ejecutado en un Mac ni en CI): ver plan Fase 9, macOS aplazado.
+# PENDIENTE: el SHA-256 fijado de abajo (LO_SHA256) no coincide con el que publica TDF para el .dmg; ver informe de la Task 3. Resto del script sin probar.
 # Prepara LibreOffice en vendor/libreoffice/LibreOffice.app (macOS Apple Silicon) SIN instalarlo en
 # el sistema: descarga el .dmg aarch64 oficial de The Document Foundation (misma version que
 # Windows, SHA-256 fijado y comprobado ademas contra el que publica TDF), lo monta solo lectura,

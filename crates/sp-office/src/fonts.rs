@@ -124,7 +124,9 @@ fn value_names(root: windows_sys::Win32::System::Registry::HKEY, subkey: &str) -
 
 #[cfg(test)]
 mod tests {
-    use super::{InstalledFonts, installed_fonts};
+    use super::InstalledFonts;
+    #[cfg(windows)]
+    use super::installed_fonts;
 
     #[test]
     fn entries_are_split_and_matched_by_family() {

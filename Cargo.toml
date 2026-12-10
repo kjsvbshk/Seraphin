@@ -25,3 +25,9 @@ opt-level = 3
 # los pánicos de los motores sin tumbar la app.
 panic = "unwind"
 strip = true
+
+# macOS: con `strip = true` también se recortan los símbolos de las macros procedurales (dylib) y rustc
+# no las encuentra (E0463 en `zerofrom_derive`). Solo afecta a macros y build scripts, que no se
+# distribuyen.
+[profile.release.build-override]
+strip = "none"

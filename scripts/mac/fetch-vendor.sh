@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# BORRADOR SIN PROBAR (nunca ejecutado en un Mac ni en CI): ver plan Fase 9, macOS aplazado.
 # Prepara vendor/ (y vendor-dev/) en macOS Apple Silicon con las mismas versiones que Windows:
 #   - vendor/pdfium/     PDFium (bblanchon/pdfium-binaries, tag + SHA-256 fijados)        [aqui]
 #   - vendor/libheif/    libheif + libde265 (LGPL, dylib aparte)    [fetch-libheif.sh, vcpkg]
@@ -82,10 +81,10 @@ install_pdfium() {
     mkdir -p "$dest"
     # Sin sello hasta terminar: un fallo a medias no debe quedar como "ya esta".
     rm -f "$stamp"
-    reset_dirs "$dest" bin licenses
+    reset_dirs "$dest" bin licenses-macos
     cp "$out/lib/libpdfium.dylib" "$dest/bin/"
-    cp -R "$out/licenses/." "$dest/licenses/"
-    cp "$out/LICENSE" "$out/VERSION" "$dest/"
+    cp -R "$out/licenses/." "$dest/licenses-macos/"
+    cp "$out/VERSION" "$dest/VERSION-macos"
     printf '%s' "$want" >"$stamp"
     log "PDFium $PDFIUM_TAG instalado en $dest"
 }
