@@ -240,9 +240,28 @@ según sus términos: https://learn.microsoft.com/visualstudio/releases/2022/red
 
 ## Firma digital (`sp-sign`)
 
-- Sin dependencias nuevas: usa la API criptográfica de Windows (crypt32, ncrypt, bcrypt) a través
-  del crate `windows` 0.62 (MIT/Apache-2.0, ya listado abajo) y codifica el CMS en DER a mano.
-  La sección de cargo-about lo lista entre los usuarios de `windows`.
+- **Windows:** sin dependencias nuevas: usa la API criptográfica de Windows (crypt32, ncrypt,
+  bcrypt) a través del crate `windows` 0.62 (MIT/Apache-2.0, ya listado abajo) y codifica el CMS
+  en DER a mano.
+- **macOS:** crates Rust puros de RustCrypto, solo para ese destino (`[target.'cfg(target_os =
+  "macos")'.dependencies]`); el CMS sigue codificándose a mano. Todas MIT y/o Apache-2.0 (y
+  BSD-3-Clause `subtle`); la sección de cargo-about de abajo (que incluye `aarch64-apple-darwin`)
+  las lista con su texto de licencia.
+  - Directas: `p12-keystore` 0.4.1 (MIT/Apache-2.0; abre el PKCS#12, con PBES2/AES y 3DES/RC2
+    heredados), `rsa` 0.10.0 (MIT o Apache-2.0; RSA PKCS#1 v1.5), `p256` 0.14.0 y `p384` 0.14.0
+    (Apache-2.0 o MIT; ECDSA), `sha2` 0.11 (MIT o Apache-2.0; SHA-256), `zeroize` 1 (Apache-2.0 o
+    MIT; borrado de búferes) y `libc` 0.2 (MIT o Apache-2.0; zona horaria local; ya estaba).
+  - Transitivas nuevas en el árbol: `aead`, `aes-gcm`, `asn1-rs`, `asn1-rs-derive`,
+    `asn1-rs-impl`, `base16ct`, `base64ct`, `cmov`, `cms`, `crypto-bigint`, `crypto-primes`, `ctr`,
+    `ctutils`, `data-encoding`, `der`, `der-parser`, `der_derive`, `des`, `ecdsa`,
+    `elliptic-curve`, `ff`, `fiat-crypto`, `flagset`, `ghash`, `group`, `hmac`, `minimal-lexical`,
+    `nom`, `num-bigint`, `num-integer`, `oid-registry`, `pbkdf2`, `pem-rfc7468`, `pkcs1`,
+    `pkcs12`, `pkcs5`, `pkcs8`, `polyval`, `primefield`, `primeorder`, `rc2`, `rfc6979`,
+    `rusticata-macros`, `salsa20`, `scrypt`, `sec1`, `serdect`, `sha1`, `signature`, `spki`,
+    `subtle` (BSD-3-Clause), `synstructure`, `universal-hash`, `wnaf`, `x509-cert` y
+    `x509-parser`; todas MIT y/o Apache-2.0 salvo `subtle`.
+- OpenSSL (`openssl cms -verify`) solo lo usa una prueba de macOS como comprobación independiente
+  si está instalado; no es dependencia ni se distribuye.
 
 ## PDF/A: perfil de color y fuentes incrustadas
 

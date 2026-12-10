@@ -1,8 +1,10 @@
-//! Utilidades de las pruebas: fixtures, verificación con la API de Windows y lectura DER.
+//! Utilidades de las pruebas: fixtures, verificación (API de Windows o `sp_sign` en macOS) y
+//! lectura DER.
 #![allow(dead_code, clippy::unwrap_used)]
 
 use std::path::PathBuf;
 
+#[cfg(windows)]
 use windows::Win32::Security::Cryptography::{
     CERT_CONTEXT, CRYPT_VERIFY_MESSAGE_PARA, CertFreeCertificateContext,
     CryptVerifyDetachedMessageSignature, PKCS_7_ASN_ENCODING, X509_ASN_ENCODING,
@@ -22,8 +24,16 @@ pub fn fixture(name: &str) -> PathBuf {
         .join(name)
 }
 
+/// En macOS no hay API del sistema: se usa la verificación portable de `sp_sign` (la
+/// comprobación independiente con `openssl` va en una prueba aparte).
+#[cfg(not(windows))]
+pub fn verify_detached(cms: &[u8], parts: &[&[u8]]) -> Result<Vec<u8>, String> {
+    sp_sign::verify_detached(cms, parts).map_err(|e| e.to_string())
+}
+
 /// Verifica la firma desacoplada con `CryptVerifyDetachedMessageSignature` sobre las partes
 /// firmadas y devuelve el DER del certificado firmante.
+#[cfg(windows)]
 pub fn verify_detached(cms: &[u8], parts: &[&[u8]]) -> Result<Vec<u8>, String> {
     let para = CRYPT_VERIFY_MESSAGE_PARA {
         cbSize: std::mem::size_of::<CRYPT_VERIFY_MESSAGE_PARA>() as u32,

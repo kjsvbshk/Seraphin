@@ -1,5 +1,6 @@
-// Firma con la API de Windows; fuera de Windows `sp-sign` aún no firma (ver `available`).
-#![cfg(windows)]
+// Firma con la API de Windows o con RustCrypto en macOS; en otros sistemas `sp-sign` no firma
+// (ver `available`).
+#![cfg(any(windows, target_os = "macos"))]
 #![allow(clippy::unwrap_used)]
 
 mod common;
@@ -25,7 +26,7 @@ fn open(name: &str, pw: &str) -> Signer {
     open_pw(&fixture(name), pw).unwrap_or_else(|e| panic!("{name}: {e}"))
 }
 
-/// Firma las dos partes y comprueba la firma con Windows; devuelve el CMS.
+/// Firma las dos partes y comprueba la firma (Windows o `sp_sign` en macOS); devuelve el CMS.
 fn sign_and_verify(signer: &Signer) -> Vec<u8> {
     let digest = sha256(&[CONTENT_A, CONTENT_B]).unwrap();
     let cms = signer.sign_detached(&digest).unwrap();
@@ -331,4 +332,57 @@ fn password_debug_is_redacted() {
     let pw = Password::from("muy-secreta".to_owned());
     let dbg = format!("{pw:?}");
     assert!(!dbg.contains("muy-secreta"), "{dbg}");
+}
+
+/// Comprobación independiente con `openssl cms -verify` (solo macOS: en Windows ya verifica el
+/// sistema). Se salta, diciendo por qué, si no hay `openssl` en el PATH.
+#[cfg(target_os = "macos")]
+#[test]
+fn openssl_cms_verifies_detached_signatures() {
+    use std::process::Command;
+    if Command::new("openssl").arg("version").output().is_err() {
+        eprintln!("SALTADA: no hay `openssl` en el PATH");
+        return;
+    }
+    let dir = tempfile::tempdir().unwrap();
+    let content = dir.path().join("contenido.bin");
+    let sig = dir.path().join("firma.der");
+    let all = [CONTENT_A, CONTENT_B].concat();
+    std::fs::write(&content, &all).unwrap();
+    for name in ["rsa2048.pfx", "ec-p256.pfx", "ec-p384.pfx", "cadena.pfx"] {
+        let s = open(name, PW);
+        let digest = sha256(&[CONTENT_A, CONTENT_B]).unwrap();
+        std::fs::write(&sig, s.sign_detached(&digest).unwrap()).unwrap();
+        // `-noverify`: la confianza en el certificado de prueba no se comprueba, solo la firma.
+        let run = |content: &std::path::Path| {
+            Command::new("openssl")
+                .args([
+                    "cms",
+                    "-verify",
+                    "-inform",
+                    "DER",
+                    "-binary",
+                    "-noverify",
+                    "-in",
+                ])
+                .arg(&sig)
+                .arg("-content")
+                .arg(content)
+                .arg("-out")
+                .arg(dir.path().join("salida.bin"))
+                .output()
+                .unwrap()
+        };
+        let ok = run(&content);
+        assert!(
+            ok.status.success(),
+            "{name}: {}",
+            String::from_utf8_lossy(&ok.stderr)
+        );
+        let bad = dir.path().join("alterado.bin");
+        let mut tampered = all.clone();
+        tampered[0] ^= 1;
+        std::fs::write(&bad, tampered).unwrap();
+        assert!(!run(&bad).status.success(), "{name}: debe fallar alterado");
+    }
 }
