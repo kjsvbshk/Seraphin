@@ -149,7 +149,7 @@ describe("Firmar con certificado: pantalla", () => {
     expect(text).toMatch(/«identidad no verificada»/);
     expect(text).toMatch(/No se\s+firman PDF protegidos con contraseña ni PDF certificados/);
     expect(text).toMatch(/Word/);
-    expect(text).toMatch(/no se instala en Windows/);
+    expect(text).toMatch(/no se instala en el equipo/);
   });
 
   it("recuadro colocado: payload exacto con el certificado como segunda entrada; la contraseña no se conserva", async () => {

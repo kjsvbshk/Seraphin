@@ -7,7 +7,7 @@
 
 use sp_convert::{ConversionEngine, ConvertRequest, Format};
 use sp_core::{CancelToken, JobCtx, OutputTarget};
-use sp_office::{LibreOfficeEngine, locate_soffice};
+use sp_office::{BUNDLED_SOFFICE_REL, LibreOfficeEngine, locate_soffice};
 use sp_pdf::test_service;
 use std::path::{Path, PathBuf};
 
@@ -20,7 +20,7 @@ fn resource_dir() -> PathBuf {
         return PathBuf::from(dir);
     }
     let release = workspace().join("target/release");
-    if release.join("libreoffice/program/soffice.com").is_file() {
+    if release.join(BUNDLED_SOFFICE_REL).is_file() {
         release
     } else {
         workspace().join("vendor")

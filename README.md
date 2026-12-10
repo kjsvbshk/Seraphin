@@ -62,9 +62,8 @@ Los detalles y límites de cada una están más abajo.
 
 Solo Apple Silicon (arm64), macOS 13 o posterior, y **solo se compila desde el código** (todavía no hay
 `.dmg` publicado). Estado: visor, organizar, convertir (PDF ↔ Office, imágenes, HEIC), OCR, comprimir,
-proteger y editar funcionan con los motores de abajo. **Aún no disponibles en macOS:** HTML/EPUB → PDF
-(la impresora con WKWebView está pendiente), la firma con certificado y Microsoft Office (no existe en
-Mac). La app firma ad hoc (sin cuenta de desarrollador): la primera vez, clic derecho → Abrir.
+proteger y editar funcionan con los motores de abajo. La firma con certificado (.pfx/.p12) funciona en Rust puro. **Aún no disponibles en macOS:** HTML/EPUB → PDF
+(la impresora con WKWebView está pendiente) y Microsoft Office (no existe en Mac). La app firma ad hoc (sin cuenta de desarrollador): la primera vez, clic derecho → Abrir.
 
 Requisitos para compilar: Xcode (o las Command Line Tools), Rust (`rust-toolchain.toml`), Node con
 pnpm, y de Homebrew solo `cmake` y `ninja` (`brew install cmake ninja`). Java 11+ solo si quieres
@@ -72,7 +71,7 @@ veraPDF para las pruebas PDF/A.
 
 ```bash
 # 1. Motores en vendor/ (PDFium, qpdf, Tesseract, libheif y LibreOffice con versiones y SHA-256 fijados;
-#    el paso de LibreOffice está detenido hasta confirmar el SHA-256 del .dmg, ver plan de la Fase 9).
+#    LibreOffice: .dmg oficial de TDF, recortado sin Poppler y firmado ad hoc, en vendor/libreoffice/LibreOffice.app).
 #    Todo lo descargado o compilado (vcpkg, caché, temporales) queda en .mac-build/, ignorada por git;
 #    nada se escribe en ~/.cache, ~/Library ni /usr/local.
 mkdir -p .mac-build/vcpkg && git -C .mac-build/vcpkg init -q \
@@ -86,7 +85,7 @@ pnpm -C app install --frozen-lockfile
 pnpm -C app tauri build --bundles app
 ```
 
-Pruebas con motores: `SP_REQUIRE_QPDF=1 SP_REQUIRE_TESSERACT=1 cargo test -j 1 --workspace`.
+Pruebas con motores: `SP_REQUIRE_QPDF=1 SP_REQUIRE_TESSERACT=1 SP_REQUIRE_VERAPDF=1 SP_REQUIRE_LIBREOFFICE=1 cargo test -j 1 --workspace`.
 
 **Dejarlo todo como estaba:** `scripts/mac/clean.sh` borra `.mac-build/` y las salidas de `vendor/` y
 `vendor-dev/` que no están versionadas (nunca toca `vendor/*/licenses` ni `VERSION`). Con `--brew`

@@ -246,10 +246,13 @@ fn capabilities_report_the_qpdf_engine() {
 fn capabilities_report_digital_sign_only_where_it_works() {
     let caps = with_digital_sign(Registry::new().capabilities());
     let sign = caps.engines.iter().find(|e| e.id == "digital_sign");
-    if cfg!(windows) {
+    if cfg!(any(windows, target_os = "macos")) {
         assert_eq!(sign.unwrap().availability, "ready");
     } else {
-        assert!(sign.is_none(), "fuera de Windows la firma no se anuncia");
+        assert!(
+            sign.is_none(),
+            "fuera de Windows y macOS la firma no se anuncia"
+        );
     }
 }
 

@@ -710,7 +710,7 @@ Usada por:
 
 Usada por:
 - dpi 0.1.2 (https://github.com/rust-windowing/winit)
-- tao 0.37.3 (https://github.com/tauri-apps/tao)
+- tao 0.38.0 (https://github.com/tauri-apps/tao)
 
 <details><summary>Texto de la licencia</summary>
 
@@ -4204,12 +4204,12 @@ SOFTWARE.
 ### MIT License
 
 Usada por:
-- tauri-codegen 2.7.6 (https://github.com/tauri-apps/tauri)
-- tauri-macros 2.7.6 (https://github.com/tauri-apps/tauri)
-- tauri-runtime-wry 2.12.5 (https://github.com/tauri-apps/tauri)
-- tauri-runtime 2.12.4 (https://github.com/tauri-apps/tauri)
-- tauri-utils 2.10.4 (https://github.com/tauri-apps/tauri)
-- tauri 2.12.7 (https://github.com/tauri-apps/tauri)
+- tauri-codegen 2.8.0 (https://github.com/tauri-apps/tauri)
+- tauri-macros 2.8.0 (https://github.com/tauri-apps/tauri)
+- tauri-runtime-wry 2.13.0 (https://github.com/tauri-apps/tauri)
+- tauri-runtime 2.13.0 (https://github.com/tauri-apps/tauri)
+- tauri-utils 2.11.0 (https://github.com/tauri-apps/tauri)
+- tauri 2.13.0 (https://github.com/tauri-apps/tauri)
 
 <details><summary>Texto de la licencia</summary>
 
@@ -4277,7 +4277,7 @@ SOFTWARE.
 ### MIT License
 
 Usada por:
-- json-patch 4.2.0 (https://github.com/idubrov/json-patch)
+- json-patch 5.0.0 (https://github.com/idubrov/json-patch)
 
 <details><summary>Texto de la licencia</summary>
 
@@ -4720,7 +4720,7 @@ DEALINGS IN THE SOFTWARE.
 ### MIT License
 
 Usada por:
-- rfd 0.17.2 (https://github.com/PolyMeilex/rfd)
+- rfd 0.18.0 (https://github.com/PolyMeilex/rfd)
 
 <details><summary>Texto de la licencia</summary>
 
@@ -4788,7 +4788,7 @@ SOFTWARE.
 ### MIT License
 
 Usada por:
-- wry 0.57.4 (https://github.com/tauri-apps/wry)
+- wry 0.58.2 (https://github.com/tauri-apps/wry)
 
 <details><summary>Texto de la licencia</summary>
 
@@ -4891,7 +4891,7 @@ SOFTWARE.
 ### MIT License
 
 Usada por:
-- rfd 0.17.2 (https://github.com/PolyMeilex/rfd)
+- rfd 0.18.0 (https://github.com/PolyMeilex/rfd)
 
 <details><summary>Texto de la licencia</summary>
 
@@ -4925,7 +4925,7 @@ SOFTWARE.
 ### MIT License
 
 Usada por:
-- jsonptr 0.7.1 (https://github.com/chanced/jsonptr)
+- jsonptr 0.8.2 (https://github.com/chanced/jsonptr)
 
 <details><summary>Texto de la licencia</summary>
 
@@ -4959,7 +4959,7 @@ SOFTWARE.
 ### MIT License
 
 Usada por:
-- muda 0.20.0 (https://github.com/tauri-apps/muda)
+- muda 0.22.0 (https://github.com/tauri-apps/muda)
 
 <details><summary>Texto de la licencia</summary>
 
@@ -5072,8 +5072,8 @@ Usada por:
 - dpi 0.1.2 (https://github.com/rust-windowing/winit)
 - pdfium-render 0.9.6 (https://github.com/ajrcarey/pdfium-render)
 - rust_xlsxwriter 0.102.0 (https://github.com/jmcnamara/rust_xlsxwriter)
-- tauri-plugin-dialog 2.8.4 (https://github.com/tauri-apps/plugins-workspace)
-- tauri-plugin-fs 2.7.1 (https://github.com/tauri-apps/plugins-workspace)
+- tauri-plugin-dialog 2.9.0 (https://github.com/tauri-apps/plugins-workspace)
+- tauri-plugin-fs 2.8.0 (https://github.com/tauri-apps/plugins-workspace)
 - tauri-plugin-opener 2.7.3 (https://github.com/tauri-apps/plugins-workspace)
 - tauri-plugin-single-instance 2.5.5 (https://github.com/tauri-apps/plugins-workspace)
 - webview2-com-macros 0.8.1 (https://github.com/wravery/webview2-rs)
@@ -5444,8 +5444,8 @@ Usada por:
 - adler2 2.0.1 (https://github.com/oyvindln/adler2)
 - anyhow 1.0.105 (https://github.com/dtolnay/anyhow)
 - camino 1.2.6 (https://github.com/camino-rs/camino)
-- cargo-platform 0.1.9 (https://github.com/rust-lang/cargo)
-- cargo_metadata 0.19.2 (https://github.com/oli-obk/cargo_metadata)
+- cargo-platform 0.3.3 (https://github.com/rust-lang/cargo)
+- cargo_metadata 0.23.1 (https://github.com/oli-obk/cargo_metadata)
 - displaydoc 0.2.7 (https://github.com/yaahc/displaydoc)
 - dtoa 1.0.11 (https://github.com/dtolnay/dtoa)
 - dyn-clone 1.0.20 (https://github.com/dtolnay/dyn-clone)
@@ -7685,8 +7685,8 @@ the following restrictions:
 
 | Paquete | Version | Licencia | Origen |
 |---|---|---|---|
-| @tauri-apps/api | 2.12.5 | Apache-2.0 OR MIT | https://github.com/tauri-apps/tauri#readme |
-| @tauri-apps/plugin-dialog | 2.8.4 | MIT OR Apache-2.0 | https://github.com/tauri-apps/plugins-workspace#readme |
+| @tauri-apps/api | 2.13.0 | Apache-2.0 OR MIT | https://github.com/tauri-apps/tauri#readme |
+| @tauri-apps/plugin-dialog | 2.9.0 | MIT OR Apache-2.0 | https://github.com/tauri-apps/plugins-workspace#readme |
 | @types/react | 19.3.3 | MIT | https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/react |
 | csstype | 3.2.4 | MIT | https://github.com/frenic/csstype#readme |
 | lucide-react | 1.82.0 | ISC | https://lucide.dev |

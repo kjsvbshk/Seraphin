@@ -1,21 +1,51 @@
-//! Localiza `soffice.com` (el lanzador de consola de LibreOffice).
+//! Localiza el lanzador de consola de LibreOffice: `soffice.com` en Windows y
+//! `LibreOffice.app/Contents/MacOS/soffice` en macOS.
 
 use std::path::{Path, PathBuf};
 
-const SOFFICE: &str = "soffice.com";
+/// Ruta del lanzador dentro de la carpeta `libreoffice/` empaquetada (relativa a `resource_dir`).
+#[cfg(windows)]
+pub const BUNDLED_SOFFICE_REL: &str = "libreoffice/program/soffice.com";
+/// Ruta del lanzador dentro de la carpeta `libreoffice/` empaquetada (relativa a `resource_dir`).
+#[cfg(not(windows))]
+pub const BUNDLED_SOFFICE_REL: &str = "libreoffice/LibreOffice.app/Contents/MacOS/soffice";
+
+/// Nombre del lanzador (para pruebas que fabrican uno falso).
+#[cfg(windows)]
+pub const SOFFICE_NAME: &str = "soffice.com";
+/// Nombre del lanzador (para pruebas que fabrican uno falso).
+#[cfg(not(windows))]
+pub const SOFFICE_NAME: &str = "soffice";
 
 /// Busca LibreOffice, por orden:
-/// 1. `<resource_dir>/libreoffice/program/soffice.com` (la copia que empaqueta el instalador);
-/// 2. `HKLM\SOFTWARE\LibreOffice\UNO\InstallPath` (instalación del sistema);
-/// 3. `C:\Program Files\LibreOffice\program\soffice.com`.
+/// 1. la copia que empaqueta el instalador, en `<resource_dir>/` ([`BUNDLED_SOFFICE_REL`]);
+/// 2. Windows: `HKLM\SOFTWARE\LibreOffice\UNO\InstallPath` (instalación del sistema);
+/// 3. Windows: `C:\Program Files\LibreOffice\program\soffice.com`; macOS:
+///    `/Applications/LibreOffice.app/Contents/MacOS/soffice`.
 pub fn locate_soffice(resource_dir: Option<&Path>) -> Option<PathBuf> {
-    let bundled = resource_dir.map(|r| r.join("libreoffice").join("program").join(SOFFICE));
-    let registry = registry_install_path().map(|p| p.join(SOFFICE));
-    let default = Some(PathBuf::from(r"C:\Program Files\LibreOffice\program").join(SOFFICE));
-    [bundled, registry, default]
+    let bundled = resource_dir.map(|r| r.join(BUNDLED_SOFFICE_REL));
+    let registry = registry_install_path().map(|p| p.join(SOFFICE_NAME));
+    [bundled, registry, system_default()]
         .into_iter()
         .flatten()
         .find(|p| p.is_file())
+}
+
+#[cfg(windows)]
+fn system_default() -> Option<PathBuf> {
+    Some(PathBuf::from(r"C:\Program Files\LibreOffice\program").join(SOFFICE_NAME))
+}
+
+#[cfg(target_os = "macos")]
+fn system_default() -> Option<PathBuf> {
+    Some(PathBuf::from(
+        "/Applications/LibreOffice.app/Contents/MacOS/soffice",
+    ))
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
+fn system_default() -> Option<PathBuf> {
+    None
 }
 
 #[cfg(windows)]

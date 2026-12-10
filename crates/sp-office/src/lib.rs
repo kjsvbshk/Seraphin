@@ -24,7 +24,7 @@ pub use fonts::{InstalledFonts, installed_fonts};
 pub use license::{
     LicenseProbe, OfficeLicense, SystemLicense, locate_office_root, office_license, parse_ospp,
 };
-pub use locate::locate_soffice;
+pub use locate::{BUNDLED_SOFFICE_REL, SOFFICE_NAME, locate_soffice};
 #[cfg(windows)]
 pub use msoffice::{MsOfficeEngine, run_script_for_test};
 pub use profile::write_profile;

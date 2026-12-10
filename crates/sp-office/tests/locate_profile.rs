@@ -1,13 +1,12 @@
 #![allow(clippy::unwrap_used)]
 
-use sp_office::{locate_soffice, write_profile};
+use sp_office::{BUNDLED_SOFFICE_REL, locate_soffice, write_profile};
 
 #[test]
 fn locate_prefers_the_bundled_copy_in_the_resource_dir() {
     let res = tempfile::tempdir().unwrap();
-    let program = res.path().join("libreoffice").join("program");
-    std::fs::create_dir_all(&program).unwrap();
-    let fake = program.join("soffice.com");
+    let fake = res.path().join(BUNDLED_SOFFICE_REL);
+    std::fs::create_dir_all(fake.parent().unwrap()).unwrap();
     std::fs::write(&fake, b"").unwrap();
     assert_eq!(locate_soffice(Some(res.path())), Some(fake));
 }
@@ -15,7 +14,7 @@ fn locate_prefers_the_bundled_copy_in_the_resource_dir() {
 #[test]
 fn locate_ignores_a_resource_dir_without_libreoffice() {
     let res = tempfile::tempdir().unwrap();
-    // Cae al registro o a «Program Files»: nunca devuelve una ruta dentro de `res`.
+    // Cae al registro, a «Program Files» o a /Applications: nunca devuelve una ruta dentro de `res`.
     let found = locate_soffice(Some(res.path()));
     assert!(found.is_none_or(|p| !p.starts_with(res.path())));
 }

@@ -49,8 +49,14 @@ fn main() {
 /// LibreOffice deja volcados de memoria (`*.dmp`) en su carpeta si se cae (p. ej. durante las
 /// pruebas). Pueden contener documentos: una compilación de publicación no sigue con ellos.
 fn refuse_crash_dumps() {
-    let program =
-        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../vendor/libreoffice/program");
+    // En macOS el programa está dentro de LibreOffice.app (el recorte ya borra los *.dmp).
+    let program = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../vendor/libreoffice")
+        .join(if cfg!(target_os = "macos") {
+            "LibreOffice.app/Contents/MacOS"
+        } else {
+            "program"
+        });
     println!("cargo:rerun-if-changed={}", program.display());
     if !std::env::var("PROFILE").is_ok_and(|profile| profile == "release") {
         return;

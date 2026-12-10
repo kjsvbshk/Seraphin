@@ -55,18 +55,19 @@
 ### Task 2: capa Unix
 - C1 (TreeGuard con grupo de procesos y vigilante de memoria), A5 (rutas locales con `statfs`), A7, A8, D8, D9; pruebas Unix; Windows sin cambios.
 
-### Task 3: motores para mac — HECHA salvo LibreOffice (2026-12-09)
+### Task 3: motores para mac — HECHA (2026-12-09)
 - `scripts/mac/fetch-{vendor,qpdf,tesseract,libheif,libreoffice,verapdf}.sh` (C2–C5c), comprobaciones `otool -L` y `codesign`; los scripts de Windows aceptan `-VcpkgRoot` para Actions; caché en CI.
 - **Estado:** probados y funcionando en un Mac Apple Silicon: PDFium, qpdf, Tesseract, libheif+libde265 y veraPDF. Todo lo que descargan o compilan queda en `.mac-build/` (ignorada) y `scripts/mac/clean.sh` lo borra. Las licencias y `VERSION` de mac van a `vendor/*/licenses-macos` y `VERSION-macos` (no pisan los versionados de Windows; `tauri.macos.conf.json` los sustituye en el paquete).
-- **Pendiente (decisión del usuario):** `fetch-libreoffice.sh` se detiene porque el SHA-256 fijado del .dmg (`de94…b988`) no coincide con el que publica TDF para `LibreOffice_26.8.3_MacOS_aarch64.dmg` (`6652…5454`, que es también el de la descarga real). No se ha cambiado.
+- **LibreOffice 26.8.3 (aarch64):** SHA-256 corregido a `6652…5454` (verificado en los dos servidores de TDF y en la descarga). `fetch-libreoffice.sh` monta el .dmg en solo lectura (desmonta siempre, también si falla), copia con `ditto`, recorta como en Windows (sin Poppler/xpdf/pdfimport, Python, Java, ayuda, extensiones, fuentes GPL), firma ad hoc y comprueba `codesign --verify --deep --strict` y `soffice --headless --version`. 466 MB en `vendor/libreoffice/LibreOffice.app`.
 - Pendiente en CI: pasos de `ci.yml`/Actions con caché de vcpkg para mac.
 
 ### Task 4: firma digital portable
 - C6: `sp-sign` en Rust puro en los dos SO, misma API; pruebas de la Fase 8 en los dos SO (pyHanko y verificación CMS independiente); licencias.
+- **Estado (2026-12-09):** `sp-sign` funciona en macOS; las 25 pruebas de `sp-docops/tests/digital_sign.rs` y la de `docops_commands.rs` corren en Windows y macOS (`cfg_attr(not(any(windows, target_os = "macos")), ignore)`), y la capacidad `digital_sign` se anuncia en los dos. Pendiente: repetirlas en Windows y la parte pyHanko en CI.
 
 ### Task 5: motores e integración funcionando en mac — PARCIAL (2026-12-09)
 - A9, OCR/qpdf/heif/LibreOffice con los binarios de la Task 3 y `SP_REQUIRE_*=1` en verde en mac; D3–D7; `.app` con LibreOffice y firma ad-hoc; dmg.
-- **Estado:** hecho con `SP_REQUIRE_QPDF=1`, `SP_REQUIRE_TESSERACT=1` y `SP_REQUIRE_VERAPDF=1` en verde (fmt, clippy y `cargo test --workspace` limpios en macOS), `.app` con pdfium/qpdf/tesseract/libheif y firma ad hoc. Quedan: LibreOffice (ver Task 3), dmg, y las pruebas ignoradas en mac por depender de `sp-sign` (Task 4) o de una impresora HTML (Task 6).
+- **Estado (2026-12-09):** con `SP_REQUIRE_QPDF/TESSERACT/VERAPDF/LIBREOFFICE=1`: fmt y clippy `--workspace --all-targets -D warnings` limpios; `cargo test --workspace`: 1297 pasan, 0 fallan, 6 ignoradas (corpus lento, redacción larga de 1 GB, 2 de rutas `\\?\` de Windows, 1 doctest, y 1 de PDFium-mac con campo girado 180° pendiente de investigar). `sp-office` ejecuta LibreOffice real en mac (27 pruebas del motor, no_network, bundled). `.app` de 513 MiB con pdfium/qpdf/tesseract/libheif/LibreOffice, firma ad hoc, construido SIN `--ignore-version-mismatches` (Tauri 2.13.0 en Rust y npm). Quedan: dmg, y lo que depende de una impresora HTML (Task 6). Nota: Tauri copia `LibreOffice.app` como recurso aplanando 5 enlaces simbólicos y 4 carpetas vacías, así que el sello propio de ese `.app` anidado no valida (`codesign --verify` sobre él), aunque el `.app` externo sí y `soffice` convierte desde el bundle.
 
 ### Task 6: HTML/EPUB → PDF en mac
 - C5e con WKWebView, sin red, pruebas de `print_html` en mac.

@@ -214,9 +214,10 @@ impl UserSoffice {
             let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
             l.local_addr().unwrap().port()
         };
+        let path = profile.path().to_string_lossy().replace('\\', "/");
         let url = format!(
-            "-env:UserInstallation=file:///{}",
-            profile.path().to_string_lossy().replace('\\', "/")
+            "-env:UserInstallation=file://{}{path}",
+            if cfg!(windows) { "/" } else { "" }
         );
         let child = Command::new(soffice)
             .args([
@@ -260,12 +261,15 @@ impl UserSoffice {
 
 impl Drop for UserSoffice {
     fn drop(&mut self) {
-        // `/T` mata también `soffice.bin`.
+        // Windows: `/T` mata también `soffice.bin`. macOS: `soffice` es el propio proceso.
+        #[cfg(windows)]
         let _ = Command::new("taskkill")
             .args(["/PID", &self.child.id().to_string(), "/T", "/F"])
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .status();
+        #[cfg(not(windows))]
+        let _ = self.child.kill();
         let _ = self.child.wait();
     }
 }
@@ -286,6 +290,18 @@ fn works_while_a_user_soffice_is_open_and_leaves_it_alive() {
 }
 
 /// Procesos `soffice.bin` cuya línea de órdenes menciona `needle` (la carpeta temporal única).
+#[cfg(not(windows))]
+fn soffice_bin_count(needle: &str) -> usize {
+    // `pgrep -f` ve la línea de órdenes completa; se cuentan los soffice cuyo perfil contiene
+    // `needle` (el propio pgrep no se cuenta: su línea lleva el patrón, pero -f lo excluye).
+    let out = Command::new("pgrep")
+        .args(["-f", "--", &format!("UserInstallation=file://.*{needle}")])
+        .output()
+        .unwrap();
+    String::from_utf8_lossy(&out.stdout).lines().count()
+}
+
+#[cfg(windows)]
 fn soffice_bin_count(needle: &str) -> usize {
     let script = format!(
         "@(Get-CimInstance Win32_Process -Filter \"Name='soffice.bin'\" | \

@@ -1,6 +1,6 @@
 //! Firma digital PAdES como actualización incremental, contra el `qpdf.exe` real y PDFium. Cada
 //! salida se comprueba por fuera: empieza por el original byte a byte, `qpdf --check` limpio,
-//! PDFium ve las firmas y cada CMS verifica con la API de Windows sobre su `/ByteRange`.
+//! PDFium ve las firmas y cada CMS verifica (API de Windows; en macOS, RustCrypto) sobre su `/ByteRange`.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 #[macro_use]
@@ -490,8 +490,8 @@ fn quadrants(path: &Path) -> PathBuf {
 
 #[test]
 #[cfg_attr(
-    not(windows),
-    ignore = "la firma con certificado (sp-sign) aún no existe fuera de Windows"
+    not(any(windows, target_os = "macos")),
+    ignore = "la firma con certificado (sp-sign) solo existe en Windows y macOS"
 )]
 fn invisible_signature_is_an_incremental_update_over_a_classic_xref() {
     let q = qpdf_or_skip!();
@@ -531,8 +531,8 @@ fn invisible_signature_is_an_incremental_update_over_a_classic_xref() {
 
 #[test]
 #[cfg_attr(
-    not(windows),
-    ignore = "la firma con certificado (sp-sign) aún no existe fuera de Windows"
+    not(any(windows, target_os = "macos")),
+    ignore = "la firma con certificado (sp-sign) solo existe en Windows y macOS"
 )]
 fn xref_stream_input_gets_an_xref_stream_update() {
     let q = qpdf_or_skip!();
@@ -551,8 +551,8 @@ fn xref_stream_input_gets_an_xref_stream_update() {
 
 #[test]
 #[cfg_attr(
-    not(windows),
-    ignore = "la firma con certificado (sp-sign) aún no existe fuera de Windows"
+    not(any(windows, target_os = "macos")),
+    ignore = "la firma con certificado (sp-sign) solo existe en Windows y macOS"
 )]
 fn hybrid_and_previously_updated_files_stay_valid() {
     let q = qpdf_or_skip!();
@@ -588,8 +588,8 @@ fn hybrid_and_previously_updated_files_stay_valid() {
 
 #[test]
 #[cfg_attr(
-    not(windows),
-    ignore = "la firma con certificado (sp-sign) aún no existe fuera de Windows"
+    not(any(windows, target_os = "macos")),
+    ignore = "la firma con certificado (sp-sign) solo existe en Windows y macOS"
 )]
 fn linearized_input_is_signed() {
     let q = qpdf_or_skip!();
@@ -613,8 +613,8 @@ fn linearized_input_is_signed() {
 
 #[test]
 #[cfg_attr(
-    not(windows),
-    ignore = "la firma con certificado (sp-sign) aún no existe fuera de Windows"
+    not(any(windows, target_os = "macos")),
+    ignore = "la firma con certificado (sp-sign) solo existe en Windows y macOS"
 )]
 fn visible_signature_lands_where_seen_on_a_rotated_page() {
     let q = qpdf_or_skip!();
@@ -713,8 +713,8 @@ fn visible_signature_lands_where_seen_on_a_rotated_page() {
 
 #[test]
 #[cfg_attr(
-    not(windows),
-    ignore = "la firma con certificado (sp-sign) aún no existe fuera de Windows"
+    not(any(windows, target_os = "macos")),
+    ignore = "la firma con certificado (sp-sign) solo existe en Windows y macOS"
 )]
 fn second_signature_keeps_the_first_and_the_form_fields() {
     let q = qpdf_or_skip!();
@@ -795,8 +795,8 @@ fn second_signature_keeps_the_first_and_the_form_fields() {
 
 #[test]
 #[cfg_attr(
-    not(windows),
-    ignore = "la firma con certificado (sp-sign) aún no existe fuera de Windows"
+    not(any(windows, target_os = "macos")),
+    ignore = "la firma con certificado (sp-sign) solo existe en Windows y macOS"
 )]
 fn signed_pdfa_still_validates() {
     let q = qpdf_or_skip!();
@@ -845,8 +845,8 @@ fn signed_pdfa_still_validates() {
 
 #[test]
 #[cfg_attr(
-    not(windows),
-    ignore = "la firma con certificado (sp-sign) aún no existe fuera de Windows"
+    not(any(windows, target_os = "macos")),
+    ignore = "la firma con certificado (sp-sign) solo existe en Windows y macOS"
 )]
 fn encrypted_input_is_refused() {
     let q = qpdf_or_skip!();
@@ -863,8 +863,8 @@ fn encrypted_input_is_refused() {
 
 #[test]
 #[cfg_attr(
-    not(windows),
-    ignore = "la firma con certificado (sp-sign) aún no existe fuera de Windows"
+    not(any(windows, target_os = "macos")),
+    ignore = "la firma con certificado (sp-sign) solo existe en Windows y macOS"
 )]
 fn wrong_certificate_password_is_reported_without_echo() {
     let q = qpdf_or_skip!();
@@ -880,8 +880,8 @@ fn wrong_certificate_password_is_reported_without_echo() {
 
 #[test]
 #[cfg_attr(
-    not(windows),
-    ignore = "la firma con certificado (sp-sign) aún no existe fuera de Windows"
+    not(any(windows, target_os = "macos")),
+    ignore = "la firma con certificado (sp-sign) solo existe en Windows y macOS"
 )]
 fn certificate_and_request_never_print_the_password() {
     let certificate = Certificate::new(fixture("rsa2048.pfx"), Password::from(PW.to_owned()));
@@ -905,8 +905,8 @@ fn certificate_and_request_never_print_the_password() {
 
 #[test]
 #[cfg_attr(
-    not(windows),
-    ignore = "la firma con certificado (sp-sign) aún no existe fuera de Windows"
+    not(any(windows, target_os = "macos")),
+    ignore = "la firma con certificado (sp-sign) solo existe en Windows y macOS"
 )]
 fn missing_certificate_is_refused() {
     let q = qpdf_or_skip!();
@@ -935,8 +935,8 @@ fn missing_certificate_is_refused() {
 
 #[test]
 #[cfg_attr(
-    not(windows),
-    ignore = "la firma con certificado (sp-sign) aún no existe fuera de Windows"
+    not(any(windows, target_os = "macos")),
+    ignore = "la firma con certificado (sp-sign) solo existe en Windows y macOS"
 )]
 fn damaged_input_is_refused() {
     let q = qpdf_or_skip!();
@@ -954,8 +954,8 @@ fn damaged_input_is_refused() {
 
 #[test]
 #[cfg_attr(
-    not(windows),
-    ignore = "la firma con certificado (sp-sign) aún no existe fuera de Windows"
+    not(any(windows, target_os = "macos")),
+    ignore = "la firma con certificado (sp-sign) solo existe en Windows y macOS"
 )]
 fn bad_fields_are_refused_before_opening_anything() {
     let q = qpdf_or_skip!();
@@ -1022,8 +1022,8 @@ fn bad_fields_are_refused_before_opening_anything() {
 
 #[test]
 #[cfg_attr(
-    not(windows),
-    ignore = "la firma con certificado (sp-sign) aún no existe fuera de Windows"
+    not(any(windows, target_os = "macos")),
+    ignore = "la firma con certificado (sp-sign) solo existe en Windows y macOS"
 )]
 fn expired_certificate_signs_with_a_notice() {
     let q = qpdf_or_skip!();
@@ -1042,8 +1042,8 @@ fn expired_certificate_signs_with_a_notice() {
 
 #[test]
 #[cfg_attr(
-    not(windows),
-    ignore = "la firma con certificado (sp-sign) aún no existe fuera de Windows"
+    not(any(windows, target_os = "macos")),
+    ignore = "la firma con certificado (sp-sign) solo existe en Windows y macOS"
 )]
 fn deserializes_the_operation() {
     let op: DocOp = serde_json::from_str(
@@ -1115,8 +1115,8 @@ fn handmade(dir: &Path, name: &str, catalog: &str, extra: &[Option<String>]) -> 
 
 #[test]
 #[cfg_attr(
-    not(windows),
-    ignore = "la firma con certificado (sp-sign) aún no existe fuera de Windows"
+    not(any(windows, target_os = "macos")),
+    ignore = "la firma con certificado (sp-sign) solo existe en Windows y macOS"
 )]
 fn benign_warning_offset_zero_does_not_stop_signing() {
     let q = qpdf_or_skip!();
@@ -1145,8 +1145,8 @@ fn benign_warning_offset_zero_does_not_stop_signing() {
 
 #[test]
 #[cfg_attr(
-    not(windows),
-    ignore = "la firma con certificado (sp-sign) aún no existe fuera de Windows"
+    not(any(windows, target_os = "macos")),
+    ignore = "la firma con certificado (sp-sign) solo existe en Windows y macOS"
 )]
 fn linearized_file_with_hint_mismatch_is_signed() {
     let q = qpdf_or_skip!();
@@ -1186,8 +1186,8 @@ fn linearized_file_with_hint_mismatch_is_signed() {
 
 #[test]
 #[cfg_attr(
-    not(windows),
-    ignore = "la firma con certificado (sp-sign) aún no existe fuera de Windows"
+    not(any(windows, target_os = "macos")),
+    ignore = "la firma con certificado (sp-sign) solo existe en Windows y macOS"
 )]
 fn certified_pdfs_are_refused() {
     let q = qpdf_or_skip!();
@@ -1212,8 +1212,8 @@ fn certified_pdfs_are_refused() {
 
 #[test]
 #[cfg_attr(
-    not(windows),
-    ignore = "la firma con certificado (sp-sign) aún no existe fuera de Windows"
+    not(any(windows, target_os = "macos")),
+    ignore = "la firma con certificado (sp-sign) solo existe en Windows y macOS"
 )]
 fn file_without_id_gets_one() {
     let q = qpdf_or_skip!();
@@ -1232,8 +1232,8 @@ fn file_without_id_gets_one() {
 
 #[test]
 #[cfg_attr(
-    not(windows),
-    ignore = "la firma con certificado (sp-sign) aún no existe fuera de Windows"
+    not(any(windows, target_os = "macos")),
+    ignore = "la firma con certificado (sp-sign) solo existe en Windows y macOS"
 )]
 fn junk_before_the_header_is_refused_clearly() {
     let q = qpdf_or_skip!();
@@ -1251,8 +1251,8 @@ fn junk_before_the_header_is_refused_clearly() {
 
 #[test]
 #[cfg_attr(
-    not(windows),
-    ignore = "la firma con certificado (sp-sign) aún no existe fuera de Windows"
+    not(any(windows, target_os = "macos")),
+    ignore = "la firma con certificado (sp-sign) solo existe en Windows y macOS"
 )]
 fn a_box_outside_the_page_is_refused() {
     let q = qpdf_or_skip!();
@@ -1288,8 +1288,8 @@ fn a_box_outside_the_page_is_refused() {
 
 #[test]
 #[cfg_attr(
-    not(windows),
-    ignore = "la firma con certificado (sp-sign) aún no existe fuera de Windows"
+    not(any(windows, target_os = "macos")),
+    ignore = "la firma con certificado (sp-sign) solo existe en Windows y macOS"
 )]
 fn visible_signature_stays_small() {
     let q = qpdf_or_skip!();
@@ -1461,8 +1461,8 @@ fn sello_box() -> Box2 {
 
 #[test]
 #[cfg_attr(
-    not(windows),
-    ignore = "la firma con certificado (sp-sign) aún no existe fuera de Windows"
+    not(any(windows, target_os = "macos")),
+    ignore = "la firma con certificado (sp-sign) solo existe en Windows y macOS"
 )]
 fn visible_signature_on_a_cmyk_pdfa_keeps_it_valid() {
     let q = qpdf_or_skip!();
@@ -1490,8 +1490,8 @@ fn visible_signature_on_a_cmyk_pdfa_keeps_it_valid() {
 
 #[test]
 #[cfg_attr(
-    not(windows),
-    ignore = "la firma con certificado (sp-sign) aún no existe fuera de Windows"
+    not(any(windows, target_os = "macos")),
+    ignore = "la firma con certificado (sp-sign) solo existe en Windows y macOS"
 )]
 fn visible_signature_on_a_pdfa_1b_has_no_transparency() {
     let q = qpdf_or_skip!();
@@ -1524,8 +1524,8 @@ fn visible_signature_on_a_pdfa_1b_has_no_transparency() {
 /// Como «PDF a PDF/A»: más de 512 MiB no se firma (se cargaría entero en memoria).
 #[test]
 #[cfg_attr(
-    not(windows),
-    ignore = "la firma con certificado (sp-sign) aún no existe fuera de Windows"
+    not(any(windows, target_os = "macos")),
+    ignore = "la firma con certificado (sp-sign) solo existe en Windows y macOS"
 )]
 fn too_large_input_is_refused_before_reading_it() {
     let q = qpdf_or_skip!();

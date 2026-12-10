@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# PENDIENTE: el SHA-256 fijado de abajo (LO_SHA256) no coincide con el que publica TDF para el .dmg; ver informe de la Task 3. Resto del script sin probar.
 # Prepara LibreOffice en vendor/libreoffice/LibreOffice.app (macOS Apple Silicon) SIN instalarlo en
 # el sistema: descarga el .dmg aarch64 oficial de The Document Foundation (misma version que
 # Windows, SHA-256 fijado y comprobado ademas contra el que publica TDF), lo monta solo lectura,
@@ -30,7 +29,7 @@ source "$(dirname "$0")/common.sh"
 
 LO_VERSION='26.8.3'
 LO_FULL='26.8.3.1' # nombre del archivo historico (mismo .dmg, mismo SHA-256)
-LO_SHA256='de943203795e5057785f65515063e2db5eb60b0bb6d8e2534fec59e5cc5fb988'
+LO_SHA256='66524a2350123ab7dfd48c76be86f3e8e371fb2e2acb606cd0e734e9aa455454'
 LO_URLS=(
     "https://download.documentfoundation.org/libreoffice/stable/$LO_VERSION/mac/aarch64/LibreOffice_${LO_VERSION}_MacOS_aarch64.dmg"
     "https://downloadarchive.documentfoundation.org/libreoffice/old/$LO_FULL/mac/aarch64/LibreOffice_${LO_FULL}_MacOS_aarch64.dmg"
@@ -184,8 +183,8 @@ got="$(sha256_of "$dmg")"
 mnt="$tmp/mnt"
 mkdir -p "$mnt"
 # Montado solo lectura, sin Finder ni autoarranque; se desmonta siempre (tambien si algo falla).
-hdiutil attach -nobrowse -readonly -noautoopen -mountpoint "$mnt" "$dmg" >&2
 sp_exit_hook() { hdiutil detach "$mnt" -force >/dev/null 2>&1 || true; }
+hdiutil attach -nobrowse -readonly -noautoopen -mountpoint "$mnt" "$dmg" >&2
 [ -d "$mnt/LibreOffice.app" ] || die "el .dmg no trae LibreOffice.app: $(peek "$mnt")"
 stage="$tmp/stage"
 mkdir -p "$stage"

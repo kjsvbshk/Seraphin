@@ -199,7 +199,7 @@ function DigitalSignForm({ item, folder, setFolder }: { item: PdfItem | undefine
             Mostrar la contraseña
           </label>
           <p className="text-xs text-app-muted">
-            El certificado no se instala en Windows ni se copia. La contraseña solo se usa para esta firma: se borra al enviarla.
+            El certificado no se instala en el equipo ni se copia. La contraseña solo se usa para esta firma: se borra al enviarla.
             Si tu certificado no tiene contraseña, déjala vacía. El nombre del firmante sale del certificado y lo verás al
             terminar.
           </p>
