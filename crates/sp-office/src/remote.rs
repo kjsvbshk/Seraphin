@@ -71,14 +71,19 @@ pub(crate) fn copy_without_remote_refs(src: &Path, dst: &Path) -> SpResult<usize
     let mut changed = 0;
     for i in 0..zin.len() {
         let entry = zin.by_index_raw(i).map_err(|_| corrupt())?;
-        let is_rels = entry.name().to_ascii_lowercase().ends_with(".rels");
+        let is_rels = String::from_utf8_lossy(entry.name_raw())
+            .to_ascii_lowercase()
+            .ends_with(".rels");
         if !is_rels {
             zout.raw_copy_file(entry).map_err(zerr)?;
             continue;
         }
         drop(entry);
         let mut entry = zin.by_index(i).map_err(|_| corrupt())?;
-        let name = entry.name().to_owned();
+        let name = entry.name().map_or_else(
+            |_| String::from_utf8_lossy(entry.name_raw()).into_owned(),
+            |n| n.into_owned(),
+        );
         let mut xml = String::new();
         entry
             .by_ref()

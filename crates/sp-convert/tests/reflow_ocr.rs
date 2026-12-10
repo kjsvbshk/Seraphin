@@ -265,6 +265,7 @@ fn slide_count(file: &Path) -> usize {
     zip::ZipArchive::new(std::fs::File::open(file).unwrap())
         .unwrap()
         .file_names()
+        .filter_map(Result::ok)
         .filter(|n| n.starts_with("ppt/slides/slide") && n.ends_with(".xml"))
         .count()
 }

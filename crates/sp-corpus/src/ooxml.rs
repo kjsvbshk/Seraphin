@@ -78,8 +78,9 @@ pub fn pptx_slides(path: &Path) -> SpResult<Vec<String>> {
     let mut names: Vec<(u32, String)> = z
         .file_names()
         .filter_map(|n| {
+            let n = n.ok()?;
             let num = n.strip_prefix("ppt/slides/slide")?.strip_suffix(".xml")?;
-            Some((num.parse().ok()?, n.to_owned()))
+            Some((num.parse().ok()?, n.to_string()))
         })
         .collect();
     names.sort();

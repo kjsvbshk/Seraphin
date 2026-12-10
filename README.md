@@ -81,7 +81,7 @@ hacerlo en tu equipo:
 
 - Windows 10 u 11 x64 con **Visual Studio 2022 Build Tools** (carga de trabajo «Desarrollo para el escritorio con C++»).
 - **Rust** estable (`rust-toolchain.toml` fija el canal `stable-x86_64-pc-windows-msvc`).
-- **Node 24** y **pnpm 10**.
+- **Node 24** y **pnpm 11**.
 - **Git** y PowerShell 5.1 o superior.
 - Para compilar el OCR (`tesseract.exe`) y HEIC (`libheif`/`libde265`): un checkout de [vcpkg](https://github.com/microsoft/vcpkg) en el commit indicado en `scripts/fetch-vendor.ps1` y `scripts/fetch-tesseract.ps1`.
 - WebView2 viene con Windows 11 (y con los Windows 10 actualizados); el instalador usa el arranque estándar de Tauri si faltara.

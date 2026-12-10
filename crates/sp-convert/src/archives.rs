@@ -34,7 +34,12 @@ pub fn pages_preview(pages: &Path, work: &Path) -> SpResult<PathBuf> {
     let find = |zip: &mut zip::ZipArchive<File>, wanted: &str| -> Option<usize> {
         (0..zip.len()).find(|&i| {
             zip.by_index_raw(i).is_ok_and(|e| {
-                !e.is_dir() && e.name().replace('\\', "/").eq_ignore_ascii_case(wanted)
+                let name = e.name().map_or_else(
+                    |_| String::from_utf8_lossy(e.name_raw()).into_owned(),
+                    |n| n.into_owned(),
+                );
+                let name = name.replace('\\', "/");
+                !e.is_dir() && name.eq_ignore_ascii_case(wanted)
             })
         })
     };

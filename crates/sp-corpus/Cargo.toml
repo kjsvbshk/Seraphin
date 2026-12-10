@@ -28,9 +28,9 @@ sp-examples = { path = "../sp-examples" }
 sp-reflow = { path = "../sp-reflow" }
 serde_json = "1"
 # Leer docx/pptx (ZIP + XML) de las salidas; ya en el árbol (sp-convert). MIT / MIT-Apache.
-zip = { version = "2", default-features = false, features = ["deflate"] }
+zip = { version = "9", default-features = false, features = ["deflate"] }
 roxmltree = "0.21"
 # Leer los valores del xlsx (MIT; ya en el lockfile como dev-dep de sp-ooxml).
-calamine = { version = "0.38", default-features = false }
+calamine = { version = "0.39", default-features = false }
 # Comparar renders (ya en el árbol).
 image = { version = "0.25", default-features = false, features = ["png"] }

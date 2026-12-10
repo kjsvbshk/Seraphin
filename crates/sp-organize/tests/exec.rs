@@ -427,7 +427,7 @@ fn unzip(zip: &Path, into: &Path) -> Vec<PathBuf> {
     (0..archive.len())
         .map(|i| {
             let mut entry = archive.by_index(i).unwrap();
-            let path = into.join(entry.name());
+            let path = into.join(entry.name().unwrap().as_ref());
             let mut bytes = Vec::new();
             entry.read_to_end(&mut bytes).unwrap();
             fs::write(&path, bytes).unwrap();

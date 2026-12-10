@@ -78,7 +78,7 @@ fn entry(path: &Path, name: &str) -> Option<String> {
 
 fn names(path: &Path) -> Vec<String> {
     let z = zip::ZipArchive::new(std::fs::File::open(path).unwrap()).unwrap();
-    z.file_names().map(str::to_string).collect()
+    z.file_names().map(|n| n.unwrap().into_owned()).collect()
 }
 
 /// Nodo XML mínimo para consultar la salida.

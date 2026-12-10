@@ -39,7 +39,7 @@ sp-reflow = { path = "../../crates/sp-reflow" }
 # La contraseña del certificado (`Password`, que se borra al soltarse) para la firma digital.
 sp-sign = { path = "../../crates/sp-sign" }
 crossbeam-channel = "0.5"
-lru = "0.16"
+lru = "0.19"
 uuid = { version = "1", features = ["v4"] }
 dunce = "1"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "gif", "bmp", "tiff", "webp"] }

@@ -502,7 +502,7 @@ fn assert_well_formed(path: &Path) {
     let mut z = zip::ZipArchive::new(std::fs::File::open(path).unwrap()).unwrap();
     for i in 0..z.len() {
         let mut f = z.by_index(i).unwrap();
-        let name = f.name().to_string();
+        let name = f.name().unwrap().to_string();
         if !name.ends_with(".xml") && !name.ends_with(".rels") {
             continue;
         }

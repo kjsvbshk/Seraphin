@@ -192,6 +192,7 @@ fn ppt_pdf_becomes_a_valid_presentation_with_one_slide_per_page() {
     let z = zip::ZipArchive::new(std::fs::File::open(&out[0]).unwrap()).unwrap();
     let slides = z
         .file_names()
+        .filter_map(Result::ok)
         .filter(|n| n.starts_with("ppt/slides/slide") && n.ends_with(".xml"))
         .count();
     assert_eq!(slides, 16);

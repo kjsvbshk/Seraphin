@@ -119,7 +119,13 @@ pub(crate) fn extract_zip(
         }
         let (raw_name, is_dir) = {
             let e = zip.by_index_raw(i).map_err(|_| damaged(label))?;
-            (e.name().to_owned(), e.is_dir())
+            (
+                e.name().map_or_else(
+                    |_| String::from_utf8_lossy(e.name_raw()).into_owned(),
+                    |n| n.into_owned(),
+                ),
+                e.is_dir(),
+            )
         };
         let Some(rel) = safe_entry_path(&raw_name) else {
             if lenient {

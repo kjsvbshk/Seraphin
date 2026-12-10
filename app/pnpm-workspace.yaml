@@ -1,0 +1,14 @@
+# Ajustes de pnpm 11 (protección de la cadena de suministro). Sin `packages`: proyecto único.
+
+# Al añadir dependencias se guarda la versión exacta (sin ^ ni ~).
+savePrefix: ''
+# Solo se instalan versiones publicadas hace al menos 7 días (minutos).
+minimumReleaseAge: 10080
+# Falla si una versión pierde garantías de confianza (provenance/publisher) respecto a las anteriores.
+trustPolicy: no-downgrade
+# Las dependencias transitivas no pueden venir de git/tarballs externos.
+blockExoticSubdeps: true
+# Falla la instalación si un paquete con scripts de build no está decidido en allowBuilds.
+strictDepBuilds: true
+# Lista blanca de scripts de instalación (postinstall, etc.). Vacía: ninguno se ejecuta.
+allowBuilds: {}

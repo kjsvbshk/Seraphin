@@ -18,7 +18,7 @@ sp-reflow = { path = "../sp-reflow" }
 rust_xlsxwriter = { version = "0.102", default-features = false }
 # Contenedor del escritor pptx propio (ruling P22: la misma versión que sp-convert, sin features
 # por defecto). MIT.
-zip = { version = "2", default-features = false, features = ["deflate"] }
+zip = { version = "9", default-features = false, features = ["deflate"] }
 # PNG del fondo de las diapositivas (ya en el árbol por sp-pdf/sp-convert). MIT OR Apache-2.0.
 image = { version = "0.25", default-features = false, features = ["png"] }
 
@@ -27,7 +27,7 @@ image = { version = "0.25", default-features = false, features = ["png"] }
 sp-examples = { path = "../sp-examples" }
 sp-pdf = { path = "../sp-pdf", features = ["test-util"] }
 # Leer la salida en los tests (MIT; solo pruebas).
-calamine = { version = "0.38", default-features = false }
+calamine = { version = "0.39", default-features = false }
 # Leer styles.xml / sheetN.xml / slideN.xml de la salida (ya en el lockfile).
 quick-xml = "0.42"
 tempfile = "3"

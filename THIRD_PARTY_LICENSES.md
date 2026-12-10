@@ -226,7 +226,7 @@ según sus términos: https://learn.microsoft.com/visualstudio/releases/2022/red
 
 ## Solo para pruebas (no se distribuyen)
 
-- `calamine` 0.38 (MIT, https://github.com/tafia/calamine): lee los `.xlsx` generados en los tests
+- `calamine` 0.39 (MIT, https://github.com/tafia/calamine): lee los `.xlsx` generados en los tests
   de `sp-ooxml` (dev-dependency; cargo-about ignora las dependencias de desarrollo).
 - **veraPDF** 1.28.2 (https://verapdf.org; artefacto `org.verapdf.apps:greenfield-apps` de Maven
   Central, SHA-256 fijado en `scripts/fetch-verapdf.ps1`): valida como PDF/A-2b las copias de las
@@ -2259,7 +2259,6 @@ DEALINGS IN THE SOFTWARE.
 ### MIT License
 
 Usada por:
-- hashbrown 0.16.1 (https://github.com/rust-lang/hashbrown)
 - hashbrown 0.17.2 (https://github.com/rust-lang/hashbrown)
 
 <details><summary>Texto de la licencia</summary>
@@ -4119,7 +4118,7 @@ THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR I
 ### MIT License
 
 Usada por:
-- lru 0.16.4 (https://github.com/jeromefroe/lru-rs.git)
+- lru 0.19.2 (https://github.com/jeromefroe/lru-rs.git)
 
 <details><summary>Texto de la licencia</summary>
 
@@ -4294,6 +4293,7 @@ SOFTWARE.
 
 Usada por:
 - cfb 0.14.0 (https://github.com/mdsteele/rust-cfb)
+- cfb 0.16.0 (https://github.com/mdsteele/rust-cfb)
 
 <details><summary>Texto de la licencia</summary>
 
@@ -5444,7 +5444,7 @@ Usada por:
 - serde_core 1.0.229 (https://github.com/serde-rs/serde)
 - serde_derive 1.0.229 (https://github.com/serde-rs/serde)
 - serde_derive_internals 0.29.1 (https://github.com/serde-rs/serde)
-- serde_json 1.0.154 (https://github.com/serde-rs/json)
+- serde_json 1.0.157 (https://github.com/serde-rs/json)
 - serde_repr 0.1.21 (https://github.com/dtolnay/serde-repr)
 - servo_arc 0.4.3 (https://github.com/servo/stylo)
 - syn 2.0.119 (https://github.com/dtolnay/syn)
@@ -5455,42 +5455,6 @@ Usada por:
 - typeid 1.0.3 (https://github.com/dtolnay/typeid)
 - unicode-ident 1.0.27 (https://github.com/dtolnay/unicode-ident)
 - zmij 1.0.23 (https://github.com/dtolnay/zmij)
-
-<details><summary>Texto de la licencia</summary>
-
-```
-Permission is hereby granted, free of charge, to any
-person obtaining a copy of this software and associated
-documentation files (the "Software"), to deal in the
-Software without restriction, including without
-limitation the rights to use, copy, modify, merge,
-publish, distribute, sublicense, and/or sell copies of
-the Software, and to permit persons to whom the Software
-is furnished to do so, subject to the following
-conditions:
-
-The above copyright notice and this permission notice
-shall be included in all copies or substantial portions
-of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
-ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
-TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
-PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
-SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
-CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
-OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
-IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
-DEALINGS IN THE SOFTWARE.
-
-```
-
-</details>
-
-### MIT License
-
-Usada por:
-- allocator-api2 0.2.22 (https://github.com/zakarumych/allocator-api2)
 
 <details><summary>Texto de la licencia</summary>
 
@@ -5623,7 +5587,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 Usada por:
 - tracing-core 0.1.36 (https://github.com/tokio-rs/tracing)
-- zip 9.5.1 (https://github.com/zip-rs/zip2)
+- zip 9.9.0 (https://github.com/zip-rs/zip2)
 
 <details><summary>Texto de la licencia</summary>
 
@@ -5650,42 +5614,6 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-```
-
-</details>
-
-### MIT License
-
-Usada por:
-- zip 2.6.1 (https://github.com/zip-rs/zip2.git)
-
-<details><summary>Texto de la licencia</summary>
-
-```
-The MIT License (MIT)
-
-Copyright (c) 2014 Mathijs van de Nes
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
-Some files in the "tests/data" subdirectory of this repository are under other
-licences; see files named LICENSE.*.txt for details.
 ```
 
 </details>

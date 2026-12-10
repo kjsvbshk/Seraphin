@@ -18,7 +18,7 @@ cfb = "0.14"
 # Reescritura de los `.rels` de OOXML antes de dárselos a Office (MIT/Apache-2.0; ya lo usa
 # sp-convert).
 roxmltree = "0.21"
-zip = { version = "2", default-features = false, features = ["deflate"] }
+zip = { version = "9", default-features = false, features = ["deflate"] }
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = [

@@ -16,7 +16,7 @@ serde_json = "1"
 # Generar la página en blanco; mismo lopdf que sp-pdf (MIT).
 lopdf = { version = "0.47.0", default-features = false }
 # ZIP con las partes de una división; mismo zip que sp-convert (MIT).
-zip = { version = "2", default-features = false, features = ["deflate"] }
+zip = { version = "9", default-features = false, features = ["deflate"] }
 # Quitar la marca PDF/A del XMP de una copia sin romper el XML; mismo roxmltree que sp-docops
 # (MIT/Apache-2.0).
 roxmltree = "0.21"
