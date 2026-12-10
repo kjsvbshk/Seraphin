@@ -17,6 +17,8 @@ pub mod organize;
 pub mod pdf_actor;
 #[cfg(windows)]
 pub mod print_to_pdf;
+#[cfg(target_os = "macos")]
+pub mod print_to_pdf_mac;
 pub mod protocol;
 pub mod signature;
 pub mod thumbnail;
@@ -26,7 +28,7 @@ use docops::DocopsRunner;
 use events::{JOB_EVENT, log_job_event, pump};
 use organize::{OrganizeRunner, RoutingRunner};
 use pdf_actor::PdfHandle;
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "macos"))]
 use sp_convert::WebViewEngine;
 use sp_convert::{ConvertRunner, ImageEngine, OcrEngine, ReflowEngine, Registry};
 use sp_core::{JobEvent, JobQueue};
@@ -197,12 +199,16 @@ fn start(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         .and_then(|root| locate_soffice(Some(root)));
     tracing::info!(found = soffice.is_some(), "LibreOffice");
     registry.register(Arc::new(LibreOfficeEngine::new(soffice)));
-    // HTML y EPUB → PDF con una ventana WebView2 oculta y sin red (único motor de HTML). Fuera
-    // de Windows aún no hay impresora sin red: el motor no se registra y la interfaz no ofrece
-    // esos pares (las capacidades no los incluyen).
+    // HTML y EPUB → PDF con una ventana oculta y sin red (único motor de HTML): WebView2 en
+    // Windows, WKWebView en macOS. En otros sistemas el motor no se registra y la interfaz no
+    // ofrece esos pares (las capacidades no los incluyen).
     #[cfg(windows)]
     registry.register(Arc::new(WebViewEngine::new(Arc::new(
         print_to_pdf::WebView2Printer::new(app.handle().clone()),
+    ))));
+    #[cfg(target_os = "macos")]
+    registry.register(Arc::new(WebViewEngine::new(Arc::new(
+        print_to_pdf_mac::WkWebViewPrinter::new(app.handle().clone()),
     ))));
     // Microsoft Office (solo Windows): solo si está instalado y con licencia activa (el sondeo,
     // que puede tardar unos segundos la primera vez, se guarda en `<config>/office-probe.json`).

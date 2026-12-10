@@ -84,6 +84,11 @@ trim() {
         "$m/minidump_upload"
     )
     for f in "${rm_list[@]}"; do rm -rf "$f"; done
+    # Enlaces simbolicos: `tauri build` copia los recursos aplanandolos (los sustituye por copias,
+    # urelibs duplicaria Frameworks) y el sello de este .app anidado dejaria de validar. Ninguno
+    # lo usa la conversion: senddoc/unoinfo (utilidades), urelibs (atajo a Frameworks),
+    # libjava_uno.jnilib (Java, recortado) y fbintl.conf (Firebird/Base).
+    find "$app" -type l -delete
     # Volcados de fallos que pudieran haber quedado (nunca se empaquetan).
     find "$app" -name '*.dmp' -type f -delete
     # Fuentes solo GPL (con excepcion de fuentes) segun LICENSE.html de LibreOffice: Culmus (*CLM*),

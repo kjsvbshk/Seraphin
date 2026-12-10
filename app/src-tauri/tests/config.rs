@@ -373,6 +373,11 @@ fn print_windows_are_in_no_capability() {
         seraphin_pdf_app_lib::print_to_pdf::PRINT_WINDOW_PREFIX,
         PRINT_WINDOW_PREFIX
     );
+    #[cfg(target_os = "macos")]
+    assert_eq!(
+        seraphin_pdf_app_lib::print_to_pdf_mac::PRINT_WINDOW_PREFIX,
+        PRINT_WINDOW_PREFIX
+    );
 }
 
 /// `tauri.macos.conf.json` se fusiona sobre `tauri.conf.json` en macOS (JSON Merge Patch: las
@@ -409,6 +414,9 @@ fn macos_config_only_changes_the_bundle() {
         "en mac no se empaqueta NSIS"
     );
     assert_eq!(mac["bundle"]["macOS"]["signingIdentity"], "-");
+    // Con firma ad hoc el runtime reforzado (validación de bibliotecas) impide cargar PDFium:
+    // «different Team IDs». Al firmar con Developer ID (notarización) se vuelve a activar.
+    assert_eq!(mac["bundle"]["macOS"]["hardenedRuntime"], false);
     assert_eq!(mac["bundle"]["macOS"]["minimumSystemVersion"], "13.0");
     // La asociación de PDF sigue siendo la misma que en Windows, con el UTI de macOS.
     let base = &conf()["bundle"]["fileAssociations"][0];

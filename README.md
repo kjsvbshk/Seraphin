@@ -60,10 +60,15 @@ Los detalles y límites de cada una están más abajo.
 
 ### macOS
 
-Solo Apple Silicon (arm64), macOS 13 o posterior, y **solo se compila desde el código** (todavía no hay
-`.dmg` publicado). Estado: visor, organizar, convertir (PDF ↔ Office, imágenes, HEIC), OCR, comprimir,
-proteger y editar funcionan con los motores de abajo. La firma con certificado (.pfx/.p12) funciona en Rust puro. **Aún no disponibles en macOS:** HTML/EPUB → PDF
-(la impresora con WKWebView está pendiente) y Microsoft Office (no existe en Mac). La app firma ad hoc (sin cuenta de desarrollador): la primera vez, clic derecho → Abrir.
+Solo Apple Silicon (arm64) y macOS 13 o posterior. Funcionan visor, organizar, convertir (PDF ↔ Office,
+imágenes, HEIC, HTML/EPUB → PDF con WKWebView sin red), OCR, comprimir, proteger, editar y firmar con
+certificado (.pfx/.p12, en Rust puro). **Límites en macOS:** no hay Microsoft Office (no existe en Mac):
+Office → PDF lo hace siempre el LibreOffice incluido.
+
+**Instalar sin firma de Apple:** la app va firmada solo ad hoc (aún sin cuenta de desarrollador ni
+notarización). Abre el `.dmg`, arrastra «Seraphin PDF» a Aplicaciones y la primera vez haz clic derecho →
+**Abrir** (o, en Terminal, `xattr -dr com.apple.quarantine "/Applications/Seraphin PDF.app"`).
+Solo hay `.dmg` si lo compilas tú (todavía no hay uno publicado).
 
 Requisitos para compilar: Xcode (o las Command Line Tools), Rust (`rust-toolchain.toml`), Node con
 pnpm, y de Homebrew solo `cmake` y `ninja` (`brew install cmake ninja`). Java 11+ solo si quieres
@@ -82,7 +87,7 @@ scripts/mac/fetch-vendor.sh --vcpkg-root .mac-build/vcpkg
 
 # 2. Frontend y compilación (el .app queda en target/release/bundle/macos/)
 pnpm -C app install --frozen-lockfile
-pnpm -C app tauri build --bundles app
+CI=true pnpm -C app tauri build   # .app y .dmg en target/release/bundle/{macos,dmg}; CI=true omite el AppleScript del Finder del .dmg, que falla sin sesión gráfica
 ```
 
 Pruebas con motores: `SP_REQUIRE_QPDF=1 SP_REQUIRE_TESSERACT=1 SP_REQUIRE_VERAPDF=1 SP_REQUIRE_LIBREOFFICE=1 cargo test -j 1 --workspace`.
