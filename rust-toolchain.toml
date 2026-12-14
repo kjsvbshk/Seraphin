@@ -1,3 +1,5 @@
 [toolchain]
-channel = "stable"
+# Versión fija (AGENTS.md): con «stable» a secas, CI toma cada versión nueva y sus lints de
+# clippy nuevos rompen `-D warnings` sin cambiar el código. Subirla a mano, en un commit propio.
+channel = "1.100.1"
 components = ["rustfmt", "clippy"]
