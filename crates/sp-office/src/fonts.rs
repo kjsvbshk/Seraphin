@@ -124,7 +124,7 @@ fn value_names(root: windows_sys::Win32::System::Registry::HKEY, subkey: &str) -
 
 #[cfg(test)]
 mod tests {
-    use super::{InstalledFonts, installed_fonts};
+    use super::InstalledFonts;
 
     #[test]
     fn entries_are_split_and_matched_by_family() {
@@ -145,7 +145,8 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn this_machine_has_arial() {
-        let f = installed_fonts();
+        // Ruta completa: la prueba solo existe en Windows y un `use` arriba sobraría en macOS.
+        let f = super::installed_fonts();
         assert!(!f.is_unknown());
         assert!(f.has_family("Arial"));
     }
