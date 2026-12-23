@@ -19,6 +19,7 @@ vi.mock("../../ipc/client", async (original) => ({
   revealInFolder: vi.fn(async () => undefined),
   openDocument: vi.fn(),
   closeDocument: vi.fn(async () => undefined),
+  listFormFields: vi.fn(async () => []),
   imageThumbnail: vi.fn(async () => "data:image/png;base64,AAAA"),
 }));
 
@@ -30,6 +31,8 @@ import { handleDrop } from "../home/drop";
 import { useNav } from "../home/nav";
 import { JobsPanel } from "../jobs/JobsPanel";
 import { useJobs } from "../jobs/store";
+import { FormsScreen } from "../editor/FormsScreen";
+import { SplitScreen } from "../organize/SplitScreen";
 import { useOrganize } from "../organize/store";
 import { CompressScreen } from "./CompressScreen";
 import { FlattenScreen } from "./FlattenScreen";
@@ -188,6 +191,20 @@ describe("Desbloquear", () => {
     expect(lastSpec().options).toEqual({ op: "unlock", password: "abre" });
   });
 
+  it("tras la contraseña correcta enseña la página", async () => {
+    vi.mocked(openDocument).mockImplementation(async (p, pw) => {
+      if (pw !== "abre") throw new SpError({ code: "password", message: "Contraseña.", detail: null });
+      return doc(p);
+    });
+    useNav.setState({ screen: "unlock" });
+    render(<UnlockScreen />);
+    await drop(["C:/a.pdf"]);
+    type("Introduce la contraseña", "abre");
+    await click("Abrir");
+    expect(screen.getByRole("img", { name: "Página 1 de 5" })).toHaveAttribute("src", expect.stringContaining("/page/doc-1/0"));
+    expect(screen.queryByText("Cargando la página…")).toBeNull();
+  });
+
   it("un error con detalle para el usuario lo muestra", async () => {
     useNav.setState({ screen: "unlock" });
     render(<UnlockScreen />);
@@ -196,6 +213,23 @@ describe("Desbloquear", () => {
     expect(lastSpec().options).toEqual({ op: "unlock" });
     fail("job-1", { code: "unsupported", message: "Este formato no está soportado.", detail: "Este PDF no está protegido.", user_detail: true });
     expect(screen.getByRole("alert")).toHaveTextContent("Este PDF no está protegido.");
+  });
+});
+
+describe("Vista previa del documento", () => {
+  it.each([
+    ["protect", ProtectScreen],
+    ["flatten", FlattenScreen],
+    ["compress", CompressScreen],
+    ["pdf-to-pdfa", PdfAScreen],
+    ["split", SplitScreen],
+    ["forms", FormsScreen],
+  ] as const)("%s enseña la página del PDF elegido", async (list, Screen) => {
+    useNav.setState({ screen: list });
+    render(<Screen />);
+    await drop(["C:/a.pdf"]);
+    expect(screen.getByRole("img", { name: "Página 1 de 5" })).toHaveAttribute("src", expect.stringContaining("/page/doc-1/0"));
+    expect(screen.queryByText("Cargando la página…")).toBeNull();
   });
 });
 

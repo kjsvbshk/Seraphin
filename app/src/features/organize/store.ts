@@ -36,23 +36,23 @@ export type ListId =
   | "redact"
   | "annotate";
 
-/** Qué listas admiten varios archivos y cuáles necesitan el documento abierto (miniaturas). */
+/** Qué listas admiten varios archivos y cuáles necesitan el documento abierto (vista previa y miniaturas). */
 const LISTS: Record<ListId, { multiple: boolean; keepOpen: boolean }> = {
   merge: { multiple: true, keepOpen: false },
-  split: { multiple: false, keepOpen: false },
+  split: { multiple: false, keepOpen: true },
   "extract-pages": { multiple: false, keepOpen: true },
   "delete-pages": { multiple: false, keepOpen: true },
   rotate: { multiple: false, keepOpen: true },
   organize: { multiple: true, keepOpen: true },
-  protect: { multiple: false, keepOpen: false },
-  unlock: { multiple: false, keepOpen: false },
-  flatten: { multiple: false, keepOpen: false },
-  compress: { multiple: false, keepOpen: false },
+  protect: { multiple: false, keepOpen: true },
+  unlock: { multiple: false, keepOpen: true },
+  flatten: { multiple: false, keepOpen: true },
+  compress: { multiple: false, keepOpen: true },
   "page-numbers": { multiple: false, keepOpen: true },
   watermark: { multiple: false, keepOpen: true },
   crop: { multiple: false, keepOpen: true },
-  forms: { multiple: false, keepOpen: false },
-  "pdf-to-pdfa": { multiple: false, keepOpen: false },
+  forms: { multiple: false, keepOpen: true },
+  "pdf-to-pdfa": { multiple: false, keepOpen: true },
   // Coloca el recuadro de la firma sobre la página.
   "digital-sign": { multiple: false, keepOpen: true },
   edit: { multiple: false, keepOpen: true },
