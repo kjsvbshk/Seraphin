@@ -4,10 +4,10 @@ import { CATEGORIAS, TOOLS, acceptedFormats, toolAvailable } from "./tools";
 const SPEC_6 = [
   "Imágenes a PDF", "Documento a PDF", "Hoja de cálculo a PDF", "Presentación a PDF", "Web a PDF",
   "PDF a Word", "PDF a Excel", "PDF a PowerPoint", "PDF a JPG", "PDF a PNG", "PDF a PDF/A", "PDF con OCR",
-  "Unir", "Dividir", "Extraer páginas", "Borrar páginas", "Rotar", "Organizar",
+  "Unir PDF", "Dividir PDF", "Extraer páginas", "Borrar páginas", "Rotar", "Organizar",
   "Editar PDF", "Anotar", "Ver PDF", "Rellenar formularios", "Recortar", "Redactar", "Marca de agua", "Numerar páginas",
   "Firmar", "Firmar con certificado", "Proteger con contraseña", "Desbloquear", "Aplanar",
-  "Comprimir",
+  "Comprimir PDF",
 ];
 
 describe("TOOLS", () => {

@@ -9,7 +9,7 @@ import { Switch } from "../../ui/Switch";
 import { imageExtensions, useCapabilities } from "../capabilities/store";
 import { fileName, useNav } from "../home/nav";
 import { runJob } from "../jobs/run";
-import { useViewer } from "../viewer/store";
+import { showInViewer } from "../viewer/openFiles";
 import { useImages, type ImageItem } from "./store";
 import { ToolWorkspace, WorkspaceAction, WorkspacePane, WorkspaceStatus } from "../workspace/Workspace";
 
@@ -79,7 +79,7 @@ export function ImagesToPdf() {
         (outputs) => {
           // Un único PDF: se abre en una pestaña junto al original.
           if (outputs.length === 1 && outputs[0].toLowerCase().endsWith(".pdf")) {
-            useNav.getState().go("viewer", () => void useViewer.getState().openPath(outputs[0]));
+            showInViewer(outputs);
           }
         },
       );

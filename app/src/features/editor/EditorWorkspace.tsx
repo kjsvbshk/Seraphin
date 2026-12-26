@@ -38,9 +38,11 @@ import { fileName, useNav } from "../home/nav";
 import { errorText } from "../ocr/store";
 import { addPdfs, itemStatus, PasswordGate } from "../organize/parts";
 import { useOrganize, type PdfItem } from "../organize/store";
+import { useSession } from "../session/store";
 import { selectedRects } from "../text/selection";
 import { usePageText } from "../text/usePageText";
-import { pathKey, useViewer, type Zoom } from "../viewer/store";
+import { showInViewer } from "../viewer/openFiles";
+import { pathKey, type Zoom } from "../viewer/store";
 import { stepZoom } from "../viewer/Toolbar";
 import { DEFAULT_FONT, fontOf, withFont, type Font } from "./font";
 import { type Geometry } from "./geometry";
@@ -93,12 +95,17 @@ async function choosePdf(item: PdfItem | undefined): Promise<void> {
 export function EditorWorkspace({ item }: { item: PdfItem | undefined }) {
   const inSession = item?.path.startsWith("sp-session://");
   const panelId = useId();
-  const [page, setPage] = useState(1);
+  // Cada revisión de la sesión remonta el editor: se sigue donde se estaba.
+  const [kept] = useState(() => (inSession ? useSession.getState().view : null));
+  const [page, setPage] = useState(kept?.page ?? 1);
   const [tool, setTool] = useState<Tool>("select");
-  const [tab, setTab] = useState("home");
-  const [zoom, setZoom] = useState<Zoom>("fit");
-  const [thumbs, setThumbs] = useState(true);
-  const [props, setProps] = useState(true);
+  const [tab, setTab] = useState(kept?.tab ?? "home");
+  const [zoom, setZoom] = useState<Zoom>(kept?.zoom ?? "fit");
+  const [thumbs, setThumbs] = useState(kept?.thumbs ?? true);
+  const [props, setProps] = useState(kept?.props ?? true);
+  useEffect(() => {
+    if (inSession) useSession.setState({ view: { page, zoom, tab, thumbs, props } });
+  }, [inSession, page, zoom, tab, thumbs, props]);
   /** Qué enseña el panel de la derecha. */
   const [side, setSide] = useState<"element" | "watermark" | "numbers">("element");
   const marks = useEditor((s) => s.marks);
@@ -139,9 +146,11 @@ export function EditorWorkspace({ item }: { item: PdfItem | undefined }) {
   }
 
   // Un resultado visible es el de lo que se ve (si se cambia algo, deja de mostrarse).
+  // En la sesión, redactar exporta una copia aparte: aquí lo pendiente sigue sin aplicar.
+  const exporting = useRef(false);
   useEffect(() => {
-    if (state === "hecho") useEditor.getState().markApplied(useEditor.getState().revision);
-  }, [state]);
+    if (state === "hecho" && !(inSession && exporting.current)) useEditor.getState().markApplied(useEditor.getState().revision);
+  }, [state, inSession]);
 
   const itemPages = item?.status === "ready" ? item.pages : undefined;
   const layout = useEditor((s) => s.layout);
@@ -301,6 +310,7 @@ export function EditorWorkspace({ item }: { item: PdfItem | undefined }) {
 
   const save = async (folder: string | null) => {
     if (!item || reason !== null || busy) return;
+    exporting.current = false;
     setPreparing(true);
     try {
       const now = useEditor.getState();
@@ -329,6 +339,7 @@ export function EditorWorkspace({ item }: { item: PdfItem | undefined }) {
       useNav.getState().setNotice(applyReason ?? "No se ha aplicado la redacción: hay otra tarea en marcha. Vuelve a intentarlo cuando termine.");
       return;
     }
+    exporting.current = true;
     setPreparing(true);
     try {
       const now = useEditor.getState();
@@ -390,7 +401,7 @@ export function EditorWorkspace({ item }: { item: PdfItem | undefined }) {
 
   const open = () => {
     const first = task.job?.outputs[0];
-    if (first) useNav.getState().go("viewer", () => void useViewer.getState().openPath(first));
+    if (first) showInViewer([first]);
   };
   const fail = (e: unknown) => useNav.getState().setNotice(errorText(e, "No se pudo completar la acción."));
   const output = task.job?.outputs[0];

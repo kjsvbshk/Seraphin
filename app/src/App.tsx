@@ -3,9 +3,10 @@ import { useEffect, useState } from "react";
 import { onFileDrop } from "./ipc/native";
 import { Home, openPdfDialog } from "./features/home/Home";
 import { SessionBar } from "./features/session/SessionBar";
-import { useSession } from "./features/session/store";
+import { resumeSession, useSession } from "./features/session/store";
 import { MixedDropDialog } from "./features/home/MixedDropDialog";
 import { handleDrop } from "./features/home/drop";
+import { officeModeNotice } from "./features/convert/settings";
 import { SettingsScreen } from "./features/convert/SettingsScreen";
 import { FromPdf } from "./features/convert/FromPdf";
 import { ToPdf } from "./features/convert/ToPdf";
@@ -43,7 +44,7 @@ import { useJobs } from "./features/jobs/store";
 import { Viewer } from "./features/viewer/Viewer";
 import { listenOpenFiles } from "./features/viewer/openFiles";
 import { useViewer } from "./features/viewer/store";
-import { AppHeader } from "./ui/AppHeader";
+import { AppHeader, HeaderButton } from "./ui/AppHeader";
 import { Button } from "./ui/Button";
 
 // Solo en desarrollo: abrir un PDF desde la consola (`__spdf.getState().openPath("C:\\...")`).
@@ -118,6 +119,10 @@ export default function App() {
         else offOpen = un;
       })
       .catch(() => setNotice("No se pudieron recibir los archivos para abrir."));
+    // Si solo se recargó la interfaz, la sesión sigue abierta en Rust.
+    void resumeSession();
+    const office = officeModeNotice();
+    if (office) setNotice(office);
     // La animación de inicio espera a que todo esto termine (bien o con aviso).
     void settleStartup([jobs, caps, drop, open]);
     return () => {
@@ -151,48 +156,46 @@ export default function App() {
         actions={
           <>
             {!session && <>
-            <Button size="sm" aria-pressed={view === "home"} onClick={() => go("home")}>
-              <HomeIcon size={14} aria-hidden="true" />
+            <HeaderButton aria-pressed={view === "home"} onClick={() => go("home")}>
+              <HomeIcon size={16} aria-hidden="true" />
               Inicio
-            </Button>
+            </HeaderButton>
             {hasTabs && (
-              <Button size="sm" aria-pressed={view === "viewer"} onClick={() => go("viewer")}>
-                <Files size={14} aria-hidden="true" />
+              <HeaderButton aria-pressed={view === "viewer"} onClick={() => go("viewer")}>
+                <Files size={16} aria-hidden="true" />
                 Documentos ({tabCount})
-              </Button>
+              </HeaderButton>
             )}
-            <Button
-              size="sm"
+            <HeaderButton
               data-tour="app-open"
               onClick={() => void openPdfDialog().catch(() => setNotice("No se pudo abrir el selector de archivos."))}
             >
-              <FolderOpen size={14} aria-hidden="true" />
+              <FolderOpen size={16} aria-hidden="true" />
               Abrir PDF
-            </Button>
+            </HeaderButton>
             {office && office.availability !== "disabled" && (
               <span className="text-xs text-brand-cream" title="Microsoft Office puede descargar contenido vinculado. Cambia el permiso en Ajustes.">
                 Office permitido
               </span>
             )}
-            <Button size="sm" data-tour="app-settings" aria-pressed={view === "settings"} onClick={() => go("settings")}>
-              <SettingsIcon size={14} aria-hidden="true" />
+            <HeaderButton data-tour="app-settings" aria-pressed={view === "settings"} onClick={() => go("settings")}>
+              <SettingsIcon size={16} aria-hidden="true" />
               Ajustes
-            </Button>
+            </HeaderButton>
             </>}
-            <Button size="sm" data-tour="app-jobs" aria-pressed={jobsOpen} aria-controls="jobs-panel" onClick={toggleJobs}>
-              <ListChecks size={14} aria-hidden="true" />
+            <HeaderButton data-tour="app-jobs" aria-pressed={jobsOpen} aria-controls="jobs-panel" onClick={toggleJobs}>
+              <ListChecks size={16} aria-hidden="true" />
               Tareas{running > 0 ? ` (${running})` : ""}
-            </Button>
-            <Button
-              size="sm"
+            </HeaderButton>
+            <HeaderButton
               data-tour="app-guide"
               disabled={!guide}
               title={guide ? `Guía de ${guide.name}` : "Esta pantalla no tiene guía"}
               onClick={() => guide && useTour.getState().start(guide)}
             >
-              <Compass size={14} aria-hidden="true" />
+              <Compass size={16} aria-hidden="true" />
               Guía
-            </Button>
+            </HeaderButton>
           </>
         }
       />

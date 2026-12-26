@@ -94,6 +94,8 @@ export interface SessionCursor {
 const identity = ({ session, revision }: SessionCursor) => ({ session, revision });
 
 export const sessionOpen = (path: string) => call<SessionCursor>("session_open", { path });
+/** La sesión que Rust conserva abierta (p. ej. tras recargar la interfaz); `null` si no hay. */
+export const sessionCurrent = () => call<SessionCursor | null>("session_current");
 export const sessionStatus = (session: string) => call<SessionCursor>("session_status", { session });
 export const sessionUndo = (cursor: SessionCursor) => call<SessionCursor>("session_undo", identity(cursor));
 export const sessionRedo = (cursor: SessionCursor) => call<SessionCursor>("session_redo", identity(cursor));

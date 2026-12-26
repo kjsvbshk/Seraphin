@@ -5,6 +5,7 @@ import { Button } from "../../ui/Button";
 import { Card } from "../../ui/Card";
 import { Field } from "../../ui/Field";
 import { Segmented } from "../../ui/Segmented";
+import { useTheme, type Theme } from "../../ui/theme";
 import { useCapabilities } from "../capabilities/store";
 import { engineLabel } from "../jobs/store";
 import { LanguagesCard } from "../ocr/LanguagesCard";
@@ -103,6 +104,8 @@ export function SettingsScreen() {
     }
   };
 
+  const { theme, toggle } = useTheme();
+
   const redetect = async () => {
     setDetecting(true);
     setDetectError(false);
@@ -137,6 +140,18 @@ export function SettingsScreen() {
         <h1 className="font-display text-2xl font-extrabold tracking-[-0.035em]">
           <span className="font-serif font-medium italic text-brand-cream">Ajustes</span>
         </h1>
+
+        <Card title="Apariencia">
+          <Segmented<Theme>
+            label="Tema"
+            value={theme}
+            onChange={(next) => next !== theme && toggle()}
+            options={[
+              { value: "dark", label: "Oscuro" },
+              { value: "light", label: "Claro" },
+            ]}
+          />
+        </Card>
 
         {office && (
           <Card title="Privacidad de las conversiones">

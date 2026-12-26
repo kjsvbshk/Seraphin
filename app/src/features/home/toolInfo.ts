@@ -42,7 +42,7 @@ export interface ToolInfo {
 }
 
 const INFO: Record<string, ToolInfo> = {
-  "images-to-pdf": { icono: Images, descripcion: "Junta fotos e imágenes en un PDF." },
+  "images-to-pdf": { icono: Images, descripcion: "Convierte fotos en un documento." },
   "doc-to-pdf": { icono: FileText, descripcion: "Word, texto o EPUB, guardados como PDF." },
   "sheet-to-pdf": { icono: FileSpreadsheet, descripcion: "Excel u hojas de cálculo, como PDF." },
   "slides-to-pdf": { icono: Presentation, descripcion: "PowerPoint o diapositivas, como PDF." },
@@ -53,14 +53,14 @@ const INFO: Record<string, ToolInfo> = {
   "pdf-to-jpg": { icono: FileImage, descripcion: "Cada página, una imagen JPG." },
   "pdf-to-png": { icono: Image, descripcion: "Cada página, una imagen PNG." },
   "pdf-to-pdfa": { icono: Archive, descripcion: "Una copia para archivar a largo plazo." },
-  "pdf-ocr": { icono: ScanText, descripcion: "Reconoce el texto de un PDF escaneado." },
-  merge: { icono: Combine, descripcion: "Une varios PDF en uno, en el orden que elijas." },
-  split: { icono: Split, descripcion: "Parte un PDF en varios archivos." },
+  "pdf-ocr": { icono: ScanText, descripcion: "Reconoce texto en documentos escaneados." },
+  merge: { icono: Combine, descripcion: "Combina varios archivos en uno." },
+  split: { icono: Split, descripcion: "Separa páginas en varios archivos." },
   "extract-pages": { icono: FileOutput, descripcion: "Saca las páginas que elijas a un PDF nuevo." },
   "delete-pages": { icono: FileX, descripcion: "Quita las páginas que sobran." },
   rotate: { icono: RotateCw, descripcion: "Gira las páginas que estén de lado." },
   organize: { icono: LayoutGrid, descripcion: "Reordena las páginas arrastrándolas." },
-  edit: { icono: FilePen, descripcion: "Texto, imágenes, formas, páginas y más, en una copia." },
+  edit: { icono: FilePen, descripcion: "Modifica texto, imágenes y páginas." },
   annotate: { icono: Highlighter, descripcion: "Resalta, subraya y deja notas." },
   "view-pdf": { icono: Eye, descripcion: "Abre un PDF para leerlo y elegir qué hacer." },
   forms: { icono: ClipboardList, descripcion: "Escribe en los campos de un formulario." },
@@ -73,7 +73,7 @@ const INFO: Record<string, ToolInfo> = {
   protect: { icono: Lock, descripcion: "Una copia cifrada que pide contraseña." },
   unlock: { icono: LockOpen, descripcion: "Una copia sin contraseña ni restricciones." },
   flatten: { icono: Layers, descripcion: "Fija formularios y anotaciones en la página." },
-  compress: { icono: Minimize2, descripcion: "Una copia que pesa menos." },
+  compress: { icono: Minimize2, descripcion: "Reduce el tamaño de un archivo." },
 };
 
 const FALLBACK: ToolInfo = { icono: Wrench, descripcion: "Herramienta de Seraphin PDF." };

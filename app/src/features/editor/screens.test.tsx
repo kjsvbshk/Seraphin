@@ -17,6 +17,10 @@ vi.mock("../../ipc/client", async (original) => ({
     return () => {};
   }),
   submitJob: vi.fn(async () => `job-${++nextJob}`),
+  sessionOpen: vi.fn(),
+  sessionApply: vi.fn(async () => `job-${++nextJob}`),
+  sessionStatus: vi.fn(),
+  sessionClose: vi.fn(async () => undefined),
   pageText: vi.fn(async () => ({ lines: [], truncated: false })),
   pageBlocks: vi.fn(async () => ({ blocks: [], truncated: false, rotated: false })),
   openPath: vi.fn(async () => undefined),
@@ -39,8 +43,8 @@ vi.mock("./images", () => ({
   loadImage: vi.fn(async () => ({ url: "data:image/png;base64,VISTA", width: 400, height: 200 })),
 }));
 
-import { cleanSignaturePhoto, closeDiscardingChanges, listAnnotations, openDocument, pageBlocks, pageText, saveSignatureImage, setUnsavedChanges, submitJob } from "../../ipc/client";
-import { pickFiles, pickPdfs } from "../../ipc/native";
+import { cleanSignaturePhoto, closeDiscardingChanges, listAnnotations, openDocument, pageBlocks, pageText, saveSignatureImage, sessionOpen, sessionStatus, setUnsavedChanges, submitJob } from "../../ipc/client";
+import { pickFiles, pickFolder, pickPdfs } from "../../ipc/native";
 import type { DocInfo } from "../../ipc/types";
 import { useCapabilities } from "../capabilities/store";
 import { handleDrop } from "../home/drop";
@@ -49,6 +53,8 @@ import { useJobs } from "../jobs/store";
 import { openFromSystem } from "../viewer/openFiles";
 import { useViewer } from "../viewer/store";
 import { useOrganize } from "../organize/store";
+import { SessionBar } from "../session/SessionBar";
+import { endSession, startSession, useSession } from "../session/store";
 import { loadImage } from "./images";
 import { EditScreen } from "./EditScreen";
 import { SignScreen } from "./SignScreen";
@@ -1550,6 +1556,64 @@ describe("Editar: redactar en tres niveles", () => {
       fireEvent.click(within(dialog).getByRole("button", { name: "Eliminar para siempre" }));
     });
     expect(sent()).toEqual({ op: "compose", steps: [{ op: "apply_redactions", areas: [], keep_text: false }] });
+  });
+
+  describe("en una sesión", () => {
+    const cursor = {
+      name: "a.pdf", handle: "sp-session://s/r1/a.pdf", session: "s", revision: "r1",
+      busy: false, dirty: false, can_undo: false, can_redo: false,
+    };
+    beforeEach(async () => {
+      vi.mocked(pageText).mockResolvedValue(WORDS);
+      vi.mocked(pickPdfs).mockResolvedValue(["C:/a.pdf"]);
+      vi.mocked(pickFolder).mockResolvedValue("C:/destino");
+      // jsdom no implementa <dialog>.
+      HTMLDialogElement.prototype.close ??= () => undefined;
+      vi.mocked(sessionOpen).mockResolvedValue(cursor);
+      vi.mocked(sessionStatus).mockResolvedValue(cursor);
+      await startSession();
+    });
+    afterEach(async () => {
+      cleanup();
+      await endSession(true);
+    });
+
+    it("redactar exporta una copia: lo pendiente no se da por aplicado ni se puede finalizar sin ello", async () => {
+      render(<><SessionBar /><EditScreen /></>);
+      await flush();
+      expect(button("Finalizar")).toBeEnabled();
+      await waitFor(() => expect(words()).toHaveLength(2));
+      await tab("Proteger");
+      selectAll();
+      await click("Marcar para redactar");
+      await click("Aplicar redacción");
+      await act(async () => {
+        fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Eliminar para siempre" }));
+      });
+      await flush();
+      done("job-1");
+      await waitFor(() => expect(useSession.getState().waiting).toBe(false));
+      expect(marks()).toHaveLength(1);
+      expect(button("Finalizar")).toBeDisabled();
+      expect(screen.getByText(/sin esa redacción, con los datos visibles/)).toBeInTheDocument();
+    });
+
+    it("una revisión nueva conserva la página, el zoom y la pestaña", async () => {
+      const first = render(<EditScreen />);
+      await flush();
+      await click("Página siguiente");
+      await click("Aumentar zoom");
+      const zoom = useSession.getState().view.zoom;
+      expect(zoom).not.toBe("fit");
+      await tab("Vista");
+      // La app remonta el editor con cada revisión.
+      first.unmount();
+      render(<EditScreen />);
+      await flush();
+      expect(useSession.getState().view).toMatchObject({ page: 2, zoom });
+      expect(screen.getByRole("tab", { name: "Vista" })).toHaveAttribute("aria-selected", "true");
+      expect(screen.getByRole("group", { name: /^Página 2 de/ })).toBeInTheDocument();
+    });
   });
 });
 

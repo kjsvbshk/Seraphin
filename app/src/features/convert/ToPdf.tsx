@@ -7,7 +7,7 @@ import { FOCUS_RING } from "../../ui/focus";
 import { useCapabilities } from "../capabilities/store";
 import { fileName, useNav } from "../home/nav";
 import { runJob } from "../jobs/run";
-import { useViewer } from "../viewer/store";
+import { showInViewer } from "../viewer/openFiles";
 import { docExtensions, docSources } from "./formats";
 import { convertOptions } from "./settings";
 import { useToPdf } from "./store";
@@ -57,7 +57,7 @@ export function ToPdf() {
               outputs.length === 1 &&
               outputs[0].toLowerCase().endsWith(".pdf")
             ) {
-              useNav.getState().go("viewer", () => void useViewer.getState().openPath(outputs[0]));
+              showInViewer(outputs);
             }
           },
         );

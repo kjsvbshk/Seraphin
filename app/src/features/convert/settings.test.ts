@@ -72,4 +72,13 @@ describe("useSettings", () => {
     useSettings.getState().setOcrLangs(["a", "b", "c", "d"]);
     expect(useSettings.getState().ocrLangs).toEqual(["a", "b", "c"]);
   });
+
+  it("quien usaba Office recibe un único aviso del cambio", async () => {
+    localStorage.setItem("sp-settings", JSON.stringify({ engineMode: "ms_office", timeoutSec: 240 }));
+    vi.resetModules();
+    const { officeModeNotice } = await import("./settings");
+    expect(officeModeNotice()).toMatch(/Microsoft Office/);
+    expect(officeModeNotice()).toBeNull();
+    expect(JSON.parse(localStorage.getItem("sp-settings") ?? "{}")).toMatchObject({ engineMode: "auto", timeoutSec: 240 });
+  });
 });

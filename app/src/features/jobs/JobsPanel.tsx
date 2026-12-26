@@ -2,7 +2,7 @@ import { Ban, CheckCircle2, CircleAlert, Loader2 } from "lucide-react";
 import { cancelJob, openPath, revealInFolder } from "../../ipc/client";
 import { Button } from "../../ui/Button";
 import { fileName, useNav } from "../home/nav";
-import { useViewer } from "../viewer/store";
+import { showInViewer } from "../viewer/openFiles";
 import { retry, retryWith } from "./run";
 import { engineLabel, useJobs, type JobView } from "./store";
 
@@ -45,8 +45,6 @@ function targetOf(job: JobView): string {
 
 function Job({ job }: { job: JobView }) {
   const setNotice = useNav((s) => s.setNotice);
-  const go = useNav((s) => s.go);
-  const openInViewer = useViewer((s) => s.openPath);
   const running = job.estado === "en-cola" || job.estado === "en-curso";
   const first = job.outputs[0];
   const engineIds = job.engines.length > 0 ? job.engines : job.engine ? [job.engine] : [];
@@ -69,7 +67,7 @@ function Job({ job }: { job: JobView }) {
   const open = () => {
     if (!first) return;
     if (isPdf(first)) {
-      go("viewer", () => void openInViewer(first));
+      showInViewer([first]);
     } else {
       openPath(first).catch(fail);
     }

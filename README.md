@@ -34,7 +34,9 @@ Los detalles y límites de cada una están más abajo.
 
 ## Trabajar sin copias intermedias
 
-En Inicio puedes marcar herramientas como favoritas y buscarlas por tarea, por ejemplo
+En Inicio, suelta archivos en la zona grande o pulsa **Seleccionar archivos**: los PDF se abren en el
+visor y lo demás va a su herramienta. **Principales** reúne las seis herramientas más usadas. Puedes marcar
+herramientas como favoritas y buscarlas por tarea, por ejemplo
 «reducir peso» o «juntar documentos». Las favoritas guardan solo identificadores de herramientas.
 Al soltar varios tipos de archivo, elige el grupo con el que quieres empezar. Los PDF se abren
 en el visor y los demás archivos compatibles se añaden a sus herramientas. Puedes cancelar
@@ -44,13 +46,15 @@ En **Inicio → Trabajar en sesión** abre un PDF una sola vez. Cambia de herram
 barra superior, ajusta sus opciones y pulsa **Aplicar a la sesión** (en el editor, **Aplicar
 cambios**). Cada paso vuelve al editor con el resultado. Puedes deshacer y rehacer pasos.
 Pulsa **Finalizar** en la barra de la sesión y elige una carpeta para crear una copia sin
-reemplazar el original. Si la unidad no admite enlaces físicos, elige una carpeta local NTFS.
+reemplazar el original. También sirve una memoria USB en exFAT o FAT32.
 
-La sesión mantiene una copia temporal local y hasta 32 cambios, con un total de 2 GiB de
-historial. Cierra la sesión para descartar los temporales. No se recuperan al reiniciar.
+La sesión mantiene una copia temporal local y recuerda hasta 32 cambios, con un total de 2 GiB de
+historial. Al llegar al límite olvida los pasos más antiguos y avisa. Cierra la sesión para
+descartar los temporales. No se recuperan al reiniciar.
 Si el PDF requiere contraseña de apertura, usa primero **Desbloquear**. Proteger, firmar con
 certificado, aplicar una redacción permanente, dividir y convertir a PDF/A, Office o imágenes
-exportan copias independientes. La sesión conserva la versión previa a esa exportación.
+exportan copias independientes. La sesión conserva la versión previa a esa exportación:
+si exportas una copia redactada, **Finalizar** guarda el documento sin esa redacción.
 
 En **Editar PDF** fuera de una sesión, organiza las páginas, añade texto, marcas o números y elige en **Finalizar**
 si quieres comprimir la copia. Puedes cambiar de pestaña y deshacer los cambios antes de pulsar
@@ -76,7 +80,7 @@ Este borrador se limita al editor. Al salir, atiende el aviso de cambios pendien
    `SHA256SUMS.txt`:
 
    ```powershell
-   Get-FileHash .\Seraphin-PDF_1.4.1_x64-setup.exe -Algorithm SHA256
+   Get-FileHash .\Seraphin-PDF_1.4.2_x64-setup.exe -Algorithm SHA256
    ```
 
 3. Ejecuta el instalador. **Aún no está firmado**, así que Windows SmartScreen puede decir que

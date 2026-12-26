@@ -1,19 +1,29 @@
 import { create } from "zustand";
 import {
-  sessionApply, sessionClose, sessionOpen, sessionRedo, sessionStatus, sessionUndo,
+  sessionApply, sessionClose, sessionCurrent, sessionOpen, sessionRedo, sessionStatus, sessionUndo,
   type SessionCursor,
 } from "../../ipc/client";
 import { pickFolder, pickPdfs } from "../../ipc/native";
 import type { JobSpec } from "../../ipc/types";
 import { useNav } from "../home/nav";
-import { useJobs } from "../jobs/store";
+import { useJobs, type JobExtras } from "../jobs/store";
 import { errorText } from "../ocr/store";
 import { useOrganize, type ListId, type PdfItem } from "../organize/store";
+import type { Zoom } from "../viewer/store";
 
 export type Tool = ListId | "ocr-pdf" | "from-pdf" | "pdf-to-images";
 
 export const exportsCopy = (tool: Tool) =>
   ["pdf-to-pdfa", "protect", "digital-sign", "redact", "split", "from-pdf", "pdf-to-images"].includes(tool);
+
+/** Cómo se estaba viendo el documento en el editor: se conserva de una revisión a otra. */
+export interface EditorView {
+  page: number;
+  zoom: Zoom;
+  tab: string;
+  thumbs: boolean;
+  props: boolean;
+}
 
 interface Workspace {
   cursor: SessionCursor | null;
@@ -23,10 +33,14 @@ interface Workspace {
   output: string | null;
   message: string;
   error: string;
+  view: EditorView;
+  /** Se exportó una copia redactada: el documento de la sesión conserva los datos. */
+  redactedCopy: boolean;
 }
 
 const initial: Workspace = {
   cursor: null, tool: "edit", waiting: false, jobId: null, output: null, message: "", error: "",
+  view: { page: 1, zoom: "fit", tab: "home", thumbs: true, props: true }, redactedCopy: false,
 };
 export const useSession = create<Workspace>(() => initial);
 const update = useSession.setState;
@@ -92,6 +106,28 @@ export async function startSession() {
   }
 }
 
+/** Tras recargar la interfaz, Rust sigue teniendo la sesión: se vuelve a ella en vez de perderla. */
+export async function resumeSession() {
+  if (useSession.getState().waiting || useSession.getState().cursor) return;
+  update({ waiting: true });
+  try {
+    let cursor = await sessionCurrent();
+    // Una tarea en marcha ya no se puede seguir desde aquí: se espera a que acabe.
+    while (cursor?.busy) {
+      await new Promise((done) => setTimeout(done, 500));
+      cursor = await sessionCurrent();
+    }
+    if (cursor) {
+      show(cursor, "edit");
+      update({ message: "Se recuperó la sesión abierta." });
+    }
+  } catch (e) {
+    report(e);
+  } finally {
+    update({ waiting: false });
+  }
+}
+
 export async function historyStep(direction: "undo" | "redo") {
   const { cursor, waiting } = useSession.getState();
   if (!cursor || waiting) return;
@@ -123,14 +159,18 @@ export async function endSession(discard: boolean): Promise<boolean> {
   }
 }
 
-async function completed(cursor: SessionCursor, outputs: string[], notices: string[]) {
+async function completed(cursor: SessionCursor, outputs: string[], notices: string[], exported: boolean) {
   try {
     const next = await sessionStatus(cursor.session);
     if (useSession.getState().cursor?.session !== cursor.session) return;
     if (next.revision !== cursor.revision) show(next, "edit");
     update({
       cursor: next, waiting: false, jobId: null, error: "", output: outputs[0] ?? null,
-      message: [outputs.length ? "Copia guardada." : "Cambio aplicado. Puedes seguir trabajando.", ...notices].join(" "),
+      message: [
+        exported ? "Copia exportada. El documento de la sesión sigue como estaba."
+          : outputs.length ? "Copia guardada." : "Cambio aplicado. Puedes seguir trabajando.",
+        ...notices,
+      ].join(" "),
     });
   } catch (e) {
     report(e);
@@ -139,20 +179,32 @@ async function completed(cursor: SessionCursor, outputs: string[], notices: stri
 }
 
 /** También cubre el caso en que la cola termina antes de la respuesta IPC. */
-export async function track(cursor: SessionCursor, title: string, submit: () => Promise<string>) {
+export async function track(
+  cursor: SessionCursor,
+  title: string,
+  submit: () => Promise<string>,
+  { onDone, exported = false, redacted = false, ...extras }: JobExtras & {
+    onDone?: (outputs: string[]) => void;
+    /** El resultado es una copia aparte: la sesión no cambia. */
+    exported?: boolean;
+    redacted?: boolean;
+  } = {},
+) {
   if (useSession.getState().waiting) throw new Error("Hay una tarea en curso.");
   update({ waiting: true, error: "", output: null, message: "" });
   try {
     const id = await submit();
     update({ jobId: id });
     const jobs = useJobs.getState();
-    jobs.register(id, title);
+    jobs.register(id, title, onDone, extras);
     const inspect = () => {
       const job = useJobs.getState().jobs.find((j) => j.id === id);
       if (!job || job.estado === "en-curso" || job.estado === "en-cola") return;
       off();
-      if (job.estado === "hecho") void completed(cursor, job.outputs, job.notices);
-      else update({
+      if (job.estado === "hecho") {
+        if (redacted) update({ redactedCopy: true });
+        void completed(cursor, job.outputs, job.notices, exported);
+      } else update({
         waiting: false, jobId: null,
         error: job.estado === "cancelado" ? "Tarea cancelada. Se conserva la versión anterior." :
           job.error ? errorText(job.error, "No se pudo aplicar el cambio.") : "No se pudo aplicar el cambio.",
@@ -168,18 +220,30 @@ export async function track(cursor: SessionCursor, title: string, submit: () => 
   }
 }
 
-export async function applySession(spec: JobSpec, title: string) {
+const REDACTIONS = ["redact", "apply_redactions"];
+
+/** ¿Elimina contenido para siempre? Su resultado es siempre una copia aparte. */
+function redacts(spec: JobSpec): boolean {
+  const { op, steps } = spec.options ?? {};
+  return REDACTIONS.includes(String(op)) || (Array.isArray(steps) && steps.some((step: unknown) =>
+    typeof step === "object" && step !== null && "op" in step && REDACTIONS.includes(String(step.op))));
+}
+
+export async function applySession(
+  spec: JobSpec,
+  title: string,
+  extras: Omit<JobExtras, "spec"> & { onDone?: (outputs: string[]) => void } = {},
+) {
   const { cursor, tool } = useSession.getState();
   if (!cursor || !spec.inputs.includes(cursor.handle)) {
     throw new Error("El documento ya no es el de esta sesión.");
   }
-  const steps = spec.options?.steps;
-  const permanent = Array.isArray(steps) && steps.some((step: unknown) =>
-    typeof step === "object" && step !== null && "op" in step && step.op === "apply_redactions");
-  if ((exportsCopy(tool) || permanent) && spec.output === "next_to_input") {
+  const redacted = redacts(spec);
+  const exported = exportsCopy(tool) || redacted;
+  if (exported && spec.output === "next_to_input") {
     const folder = await pickFolder();
     if (!folder) throw new Error("Se canceló la elección de carpeta.");
     spec = { ...spec, output: { folder } };
   }
-  return track(cursor, title, () => sessionApply(cursor, spec));
+  return track(cursor, title, () => sessionApply(cursor, spec), { ...extras, spec, exported, redacted });
 }

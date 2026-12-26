@@ -52,7 +52,7 @@ const panel = () => screen.getByRole("complementary", { name: "Qué quieres hace
 describe("Visor con herramientas", () => {
   it("ofrece lo que se puede hacer con el PDF abierto, y solo eso", () => {
     render(<Viewer />);
-    for (const name of ["Comprimir", "Unir", "Editar PDF", "Firmar", "PDF a Word", "Proteger con contraseña"]) {
+    for (const name of ["Comprimir PDF", "Unir PDF", "Editar PDF", "Firmar", "PDF a Word", "Proteger con contraseña"]) {
       expect(within(panel()).getByRole("button", { name })).toBeInTheDocument();
     }
     // Lo que no parte de un PDF, y el propio visor, no tienen sentido aquí.
@@ -62,7 +62,7 @@ describe("Visor con herramientas", () => {
 
   it("elegir una herramienta la abre con ese PDF ya cargado", async () => {
     render(<Viewer />);
-    fireEvent.click(within(panel()).getByRole("button", { name: "Comprimir" }));
+    fireEvent.click(within(panel()).getByRole("button", { name: "Comprimir PDF" }));
     expect(useNav.getState().screen).toBe("compress");
     expect(useOrganize.getState().lists.compress.map((i) => i.path)).toEqual([TAB.path]);
     await waitFor(() => expect(openDocument).toHaveBeenCalledWith(TAB.path, undefined));
@@ -88,7 +88,7 @@ describe("Visor con herramientas", () => {
     render(<Viewer />);
     fireEvent.change(within(panel()).getByRole("searchbox", { name: "Buscar una herramienta" }), { target: { value: "firm" } });
     expect(within(panel()).getByRole("button", { name: "Firmar" })).toBeInTheDocument();
-    expect(within(panel()).queryByRole("button", { name: "Comprimir" })).not.toBeInTheDocument();
+    expect(within(panel()).queryByRole("button", { name: "Comprimir PDF" })).not.toBeInTheDocument();
   });
 
   it("tiene miniaturas, y el panel se puede plegar", () => {

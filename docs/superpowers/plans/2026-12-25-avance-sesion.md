@@ -1,6 +1,6 @@
 # Sesión documental · Primer incremento
 
-Estado de desarrollo del [plan aprobado](2026-12-25-sesion-documental-y-editor.md). Las fases siguen abiertas. El alcance visible de la copia única se limita a Editar PDF.
+Estado de desarrollo del [plan aprobado](2026-12-25-sesion-documental-y-editor.md). Las fases siguen abiertas. Este documento describe el primer incremento; lo que cambió después está en «Estado en 1.4.2».
 
 ## Inventario inicial de las 32 entradas
 
@@ -29,7 +29,7 @@ El catálogo se encuentra en `app/src/features/home/tools.ts`. `home/Home.tsx` d
 - `tools/catalog.ts` y `tools/labels.ts` agrupan descriptores y mensajes. Las opciones de letra, marcado, redacción y entrega están en `tools/text/FontGroup.tsx`, `tools/marks/MarkGroup.tsx`, `tools/redaction/RedactionGroup.tsx` y `tools/FinishGroup.tsx`.
 - `properties/PropertiesPanel.tsx`, `properties/ElementFields.tsx` y `text/InlineText.tsx` controlan el panel lateral y la escritura.
 - `elements/` contiene la creación, el pegado y la adaptación al lienzo. `hooks/useEditorShortcuts.ts` mantiene un solo oyente de teclado. `composition/buildCompose.ts` prepara los pasos tipados. Rust valida su orden y limita la composición a 16 pasos.
-- `sp-core/src/session.rs` aporta el modelo de revisión, reserva de escritura, cancelación, historial limitado y lectores compartidos. Falta enlazarlo con el almacenamiento temporal, la cola de trabajos, la ventana propietaria, IPC y React. Sus pruebas unitarias no demuestran persistencia ni recuperación ante caída.
+- `sp-core/src/session.rs` aporta el modelo de revisión, reserva de escritura, cancelación, historial limitado y lectores compartidos. Desde 1.4.0 está conectado al almacenamiento temporal (`session/document.rs`), la cola, IPC y React (`features/session`). No hay recuperación ante caída.
 
 ## Verificación reproducible
 
@@ -64,3 +64,15 @@ El arnés de desarrollo del corpus requiere binario y argumentos explícitos. En
 ## Límites de esta entrega
 
 Quedan pendientes mediciones repetidas de rendimiento de la versión instalada, capturas en ambos temas, revisión con Narrador y escalado, comprobación de conexiones externas por proceso y DNS, pruebas de caída y la matriz de instalación. Los adjuntos de prueba y las rutas privadas no se versionan. No hay cambios de licencia ni dependencias nuevas.
+
+## Estado en 1.4.2
+
+- La sesión ya está conectada (1.4.0) y tiene permisos en la ventana principal (1.4.1).
+- Redactar dentro de una sesión exporta una copia y no da por aplicado lo pendiente. La barra avisa de que el documento de la sesión conserva los datos.
+- La copia privada conserva el nombre del documento. Al llegar al límite del historial se olvidan los pasos más antiguos.
+- Finalizar funciona en unidades sin enlaces físicos, con una copia a un nombre reservado en exclusiva.
+- Recargar la interfaz recupera la sesión. Cada revisión conserva página, zoom y pestaña.
+- Abrir otro PDF durante la sesión lo deja en Documentos. Los reintentos con otro motor funcionan.
+- La pantalla de inicio tiene una zona grande para soltar o elegir archivos y el filtro Principales. El tema se cambia en Ajustes.
+
+Siguen pendientes las fases 6 a 8, «Convertir y unir», los perfiles y atajos, y lo indicado en «Límites de esta entrega».

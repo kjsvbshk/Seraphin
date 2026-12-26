@@ -27,7 +27,7 @@ const groups: [string, [Tool, string][]][] = [
 ];
 
 export function SessionBar() {
-  const { cursor, tool, waiting, jobId, output, message, error } = useSession();
+  const { cursor, tool, waiting, jobId, output, message, error, redactedCopy } = useSession();
   const dirty = useEditor(isDirty);
   const job = useJobs((s) => s.jobs.find((j) => j.id === jobId));
   const [closing, setClosing] = useState<"window" | "document" | null>(null);
@@ -112,7 +112,7 @@ export function SessionBar() {
         {error && <span role="alert" className="text-app-danger">{error}</span>}
         {!error && <span role="status" className="max-h-16 overflow-y-auto">
           {waiting ? `Procesando… ${Math.round((job?.fraction ?? 0) * 100)} %`
-            : dirty ? "Aplica los cambios pendientes antes de finalizar o cambiar de herramienta."
+            : dirty ? `${output ? `${message} ` : ""}Aplica los cambios pendientes antes de finalizar o cambiar de herramienta.`
             : message || (exportsCopy(tool)
               ? "Exporta una copia independiente. Vuelve a Editar PDF para finalizar la sesión."
               : tool === "edit" ? "Elige otra herramienta o finaliza para guardar el PDF."
@@ -120,6 +120,11 @@ export function SessionBar() {
         </span>}
         {output && <Button size="sm" onClick={() => void revealInFolder(output).catch(report)}>Mostrar en carpeta</Button>}
       </div>
+      {redactedCopy && (
+        <p className="mt-1 text-xs text-brand-cream">
+          La copia redactada es un archivo aparte. Finalizar guarda este documento sin esa redacción, con los datos visibles.
+        </p>
+      )}
       <dialog ref={dialog} onCancel={() => setClosing(null)} aria-labelledby="session-close-title"
         onKeyDown={(e) => e.stopPropagation()}
         className="m-auto max-w-md rounded-lg border border-app-line bg-app-panel p-5 text-app-text backdrop:bg-app-bg/80">

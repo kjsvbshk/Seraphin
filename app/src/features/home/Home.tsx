@@ -1,8 +1,8 @@
-import { FileOutput, FileText, Images, Search, Star } from "lucide-react";
+import { File, FileUp, FolderOpen, Image, Layers, Search, ShieldCheck, Sparkles, Star } from "lucide-react";
 import { useId, useState } from "react";
-import { pickPdfs } from "../../ipc/native";
-import { Button } from "../../ui/Button";
-import { useCapabilities } from "../capabilities/store";
+import { pickFiles, pickPdfs } from "../../ipc/native";
+import { imageExtensions, useCapabilities } from "../capabilities/store";
+import { docExtensions } from "../convert/formats";
 import { FOCUS_RING } from "../../ui/focus";
 import { rememberPassword } from "../organize/store";
 import { useViewer } from "../viewer/store";
@@ -21,7 +21,20 @@ export async function openPdfDialog(): Promise<void> {
   });
 }
 
-const VIEW_PDF_TOOL: ToolDef = TOOLS.find((t) => t.id === "view-pdf") ?? TOOLS[0];
+/** Lo mismo que soltarlos: los PDF van al visor y el resto, a su herramienta. */
+async function selectFiles(): Promise<void> {
+  try {
+    const { caps } = useCapabilities.getState();
+    const paths = await pickFiles({
+      title: "Seleccionar archivos",
+      filterName: "PDF, imágenes y documentos",
+      extensions: [...new Set(["pdf", ...imageExtensions(caps), ...docExtensions(caps)])],
+    });
+    if (paths.length) handleDrop(paths);
+  } catch {
+    useNav.getState().setNotice("No se pudo abrir el selector de archivos.");
+  }
+}
 
 const OFFICE_TARGET: Record<string, OfficeTarget> = {
   "pdf-to-word": "docx",
@@ -130,23 +143,23 @@ export function ToolCard({
       aria-describedby={hintId}
       onClick={() => ready && onLaunch(tool)}
       className={
-        `group flex min-w-0 flex-1 min-h-16 items-center gap-3 rounded-lg border border-app-line bg-app-card py-2 pl-3 pr-11 text-left ${FOCUS_RING} ` +
+        `group flex min-w-0 flex-1 min-h-[78px] items-center gap-[11px] rounded-[10px] border border-app-text/15 bg-app-card py-2 pl-[11px] pr-7 text-left ${FOCUS_RING} ` +
         (ready ? "hover:border-brand-wine-hi focus-visible:border-brand-wine-hi" : "cursor-not-allowed")
       }
     >
       <span
         aria-hidden="true"
         className={
-          "flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-app-line bg-app-panel " +
+          "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-brand-wine/40 bg-brand-wine/15 " +
           (ready ? "text-brand-cream group-hover:border-brand-wine-hi" : "text-app-muted")
         }
       >
-        <Icon size={18} strokeWidth={1.75} />
+        <Icon size={16} strokeWidth={1.75} />
       </span>
       <span className="min-w-0 flex-1">
-        <span className={`block text-sm font-semibold ${ready ? "text-app-text" : "text-app-muted"}`}>{tool.nombre}</span>
+        <span className={`block text-[13px] font-bold ${ready ? "text-app-text" : "text-app-muted"}`}>{tool.nombre}</span>
         {/* Fuera del nombre accesible: es su descripción. */}
-        <span id={hintId} aria-hidden="true" className="block text-[13px] leading-snug text-app-muted">
+        <span id={hintId} aria-hidden="true" className="mt-0.5 block text-xs leading-snug text-app-text/70">
           {hint}
         </span>
       </span>
@@ -159,11 +172,12 @@ export function ToolCard({
   );
 }
 
-const GRID = "grid grid-cols-[repeat(auto-fill,minmax(17rem,1fr))] gap-3";
-
-type Shown = Categoria | "Todas" | "Favoritas";
+type Shown = Categoria | "Principales" | "Todas" | "Favoritas";
+const FILTERS: readonly Shown[] = ["Principales", "Todas", "Favoritas", ...CATEGORIAS];
 const FAVORITES = "sp-favorite-tools";
-const QUICK = ["merge", "compress", "sign", "pdf-ocr"];
+const DEFAULT_FAVORITES = ["merge", "pdf-ocr"];
+/** Las de «Principales», en su orden. */
+const MAIN = ["merge", "compress", "edit", "split", "images-to-pdf", "pdf-ocr"];
 
 function readFavorites(): string[] {
   try {
@@ -174,13 +188,75 @@ function readFavorites(): string[] {
   } catch {
     // Almacenamiento deshabilitado o ilegible.
   }
-  return QUICK;
+  return DEFAULT_FAVORITES;
 }
 
-export function Home() {
-  const go = useNav((s) => s.go);
+const ACTION = `inline-flex h-10 items-center gap-2.5 rounded-lg border px-[17px] text-[13px] font-bold ${FOCUS_RING}`;
+const SHEET = "absolute flex h-14 w-[42px] items-center justify-center rounded-[7px] border border-brand-cream-lo/70 bg-brand-wine/15 text-brand-cream-lo";
+
+/** Tres hojas en abanico: adorno de la zona para soltar. */
+function Sheets() {
+  return (
+    <div aria-hidden="true" className="relative flex h-[68px] w-[100px] items-center justify-center">
+      <span className={`${SHEET} left-[7px] top-[9px] -rotate-[15deg]`}>
+        <Image size={14} strokeWidth={1.5} />
+      </span>
+      <span className={`${SHEET} right-[7px] top-[9px] rotate-[15deg]`}>
+        <File size={14} strokeWidth={1.5} />
+      </span>
+      <span className="relative flex h-16 w-[51px] items-center justify-center rounded-lg border border-brand-wine-hi bg-brand-wine text-brand-onwine shadow-lg">
+        <FileUp size={16} strokeWidth={1.75} />
+      </span>
+    </div>
+  );
+}
+
+function DropZone() {
   const office = useCapabilities((s) => s.caps?.engines.find((e) => e.id === "ms_office"));
-  const [shown, setShown] = useState<Shown>("Todas");
+  return (
+    <section
+      aria-label="Zona para soltar archivos"
+      data-tour="home-drop"
+      // Con el ratón vale toda la zona; con el teclado, el botón.
+      onClick={(e) => {
+        if (!(e.target as HTMLElement).closest("button")) void selectFiles();
+      }}
+      className="flex min-h-[287px] shrink-0 cursor-pointer flex-col items-center justify-center rounded-2xl border border-dashed border-brand-wine-hi/80 bg-app-card/50 bg-[radial-gradient(ellipse_65%_100%_at_50%_0%,color-mix(in_srgb,var(--color-brand-wine)_32%,transparent),transparent)] px-4 py-6 text-center"
+    >
+      <Sheets />
+      <h1 className="mt-6 text-[25px] font-bold leading-8 tracking-[-0.03em]">
+        Arrastra y suelta tus archivos <span className="ml-0.5 font-serif text-[27px] tracking-normal font-medium italic text-brand-cream">aquí</span>
+      </h1>
+      <p className="mt-2 text-[13px] text-app-text/70">PDF, imágenes y documentos. Selecciona qué hacer después.</p>
+      <div className="mt-4 flex flex-wrap justify-center gap-2.5">
+        <button type="button" onClick={() => void selectFiles()} className={`${ACTION} border-brand-cream-lo/25 bg-brand-wine-hi text-brand-onwine shadow-md hover:border-brand-cream-lo/60 active:bg-brand-wine`}>
+          <FolderOpen size={16} aria-hidden="true" />
+          Seleccionar archivos
+        </button>
+        <button
+          type="button"
+          title="Combina varias herramientas y guarda al final"
+          onClick={() => void startSession()}
+          className={`${ACTION} border-app-text/20 bg-app-card text-app-text hover:border-brand-wine-hi`}
+        >
+          <Layers size={16} aria-hidden="true" />
+          Trabajar en sesión
+        </button>
+      </div>
+      <p className="mt-3.5 flex items-center gap-2 text-xs text-app-text/70">
+        <ShieldCheck size={15} className="shrink-0 text-brand-cream" aria-hidden="true" />
+        {office && office.availability !== "disabled"
+          ? "Office puede descargar recursos vinculados. Revisa el permiso en Ajustes."
+          : "Procesamiento local · Tus archivos permanecen en tu equipo"}
+      </p>
+    </section>
+  );
+}
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+export function Home() {
+  const [shown, setShown] = useState<Shown>("Principales");
   const [favorites, setFavorites] = useState(readFavorites);
   const [query, setQuery] = useState("");
   const searching = query.trim() !== "";
@@ -193,141 +269,116 @@ export function Home() {
       // El cambio se mantiene en esta vista aunque no haya almacenamiento local.
     }
   };
-  const all = !searching && shown === "Todas";
-  const onlyFavorites = !searching && shown === "Favoritas";
-  const categories: readonly Shown[] = onlyFavorites ? ["Favoritas"] : searching || all ? CATEGORIAS : [shown];
-  const sections = categories
-    .map((cat) => ({
-      cat,
-      tools: TOOLS.filter((tool) =>
-        cat === "Favoritas" ? favorites.includes(tool.id) : tool.categoria === cat && matchesTool(tool, query),
-      ),
-    }))
-    .filter((group) => group.tools.length > 0);
-  const several = sections.length > 1 || searching || all;
+  const several = searching || shown === "Todas";
+  const inGroup = (group: Shown): ToolDef[] => {
+    if (group === "Principales") return MAIN.flatMap((id) => TOOLS.find((tool) => tool.id === id) ?? []);
+    if (group === "Favoritas") return TOOLS.filter((tool) => favorites.includes(tool.id));
+    return TOOLS.filter((tool) => tool.categoria === group && matchesTool(tool, query));
+  };
+  const sections = (several ? CATEGORIAS : [shown])
+    .map((group) => ({ group, tools: inGroup(group) }))
+    .filter(({ tools }) => tools.length > 0);
+  const count = sections.reduce((sum, { tools }) => sum + tools.length, 0);
+  const summary = searching
+    ? plural(count, "resultado", "resultados")
+    : shown === "Principales"
+      ? plural(count, "herramienta principal", "herramientas principales")
+      : shown === "Favoritas"
+        ? plural(count, "herramienta favorita", "herramientas favoritas")
+        : plural(count, "herramienta", "herramientas");
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-3 p-4">
-      <section
-        aria-label="Zona para soltar archivos"
-        data-tour="home-drop"
-        className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-dashed border-app-line bg-app-panel px-4 py-3"
-      >
-        <FileText size={22} className="shrink-0 text-brand-cream-lo" aria-hidden="true" />
-        <div className="min-w-0 flex-1">
-          <h1 className="font-display text-xl font-extrabold tracking-[-0.035em]">
-            Suelta tus archivos <span className="font-serif font-medium italic text-brand-cream">aquí</span>
-          </h1>
-          <p className="text-sm text-app-muted">
-            {office && office.availability !== "disabled"
-              ? "Office puede descargar recursos vinculados. Revisa el permiso en Ajustes."
-              : "Elige una herramienta para trabajar en tu equipo."}
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Button variant="primary" title="Combina varias herramientas y guarda al final" onClick={() => void startSession()}>
-            Trabajar en sesión
-          </Button>
-          <Button onClick={() => launch(VIEW_PDF_TOOL)}>
-            <FileText size={14} aria-hidden="true" />
-            Abrir PDF
-          </Button>
-          <Button onClick={() => go("images-to-pdf")}>
-            <Images size={14} aria-hidden="true" />
-            Imágenes a PDF
-          </Button>
-          <Button onClick={() => go("to-pdf")}>
-            <FileOutput size={14} aria-hidden="true" />
-            Convertir a PDF
-          </Button>
-        </div>
-      </section>
+    <div className="scroll-thin h-full overflow-y-auto bg-app-panel">
+      <div className="mx-auto flex min-h-full max-w-[1180px] flex-col px-[18px] pt-[18px]">
+        <DropZone />
 
-      <div className="flex min-h-0 flex-1 gap-3">
-        <nav
-          aria-label="Categorías"
-          data-tour="home-categories"
-          className="scroll-thin flex w-48 shrink-0 flex-col gap-1 overflow-y-auto rounded-lg border border-app-line bg-app-panel p-2"
-        >
-          {(["Todas", "Favoritas", ...CATEGORIAS] as Shown[]).map((cat) => {
-            const active = !searching && shown === cat;
-            return (
-              <button
-                key={cat}
-                type="button"
-                aria-pressed={active}
-                onClick={() => {
-                  setShown(cat);
-                  setQuery("");
+        <section aria-label="Herramientas" data-tour="home-tools" className="flex flex-1 flex-col pt-6">
+          <div className="flex items-center justify-between gap-4">
+            <h2 className="text-lg font-bold tracking-[-0.02em]">Herramientas</h2>
+            <label className="relative block w-[290px]">
+              <Search size={15} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-app-muted" />
+              <input
+                type="search"
+                aria-label="Buscar una herramienta"
+                placeholder="Buscar herramienta..."
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape" && query) {
+                    e.preventDefault();
+                    setQuery("");
+                  }
                 }}
-                className={
-                  `rounded-md px-2.5 py-1.5 text-left text-sm ${FOCUS_RING} ` +
-                  (active ? "bg-brand-wine text-brand-onwine" : "text-app-muted hover:text-app-text")
-                }
-              >
-                {cat}
-              </button>
-            );
-          })}
-        </nav>
+                className="h-9 w-full rounded-md border border-app-text/15 bg-app-card pl-9 pr-2.5 text-[13px] text-app-text outline-none placeholder:text-app-muted focus:border-brand-wine-hi"
+              />
+            </label>
+          </div>
 
-        <section
-          aria-label="Herramientas"
-          data-tour="home-tools"
-          className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 rounded-lg border border-app-line bg-app-panel p-3"
-        >
-          <label className="relative block shrink-0">
-            <Search size={14} aria-hidden="true" className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-app-muted" />
-            <input
-              type="search"
-              aria-label="Buscar una herramienta"
-              placeholder="Buscar por herramienta o tarea, como reducir peso…"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Escape" && query) {
-                  e.preventDefault();
-                  setQuery("");
-                }
-              }}
-              className="w-full rounded-md border border-app-line bg-app-card py-1.5 pl-8 pr-2.5 text-sm text-app-text outline-none focus:border-brand-wine-hi"
-            />
-          </label>
-          <div className="scroll-thin flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto">
+          <nav aria-label="Categorías" data-tour="home-categories" className="mt-3 flex flex-wrap gap-1.5 border-b border-app-line pb-3">
+            {FILTERS.map((filter) => {
+              const active = !searching && shown === filter;
+              return (
+                <button
+                  key={filter}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => {
+                    setShown(filter);
+                    setQuery("");
+                  }}
+                  className={
+                    `h-[33px] rounded-md border px-2.5 text-[12.5px] ${FOCUS_RING} ` +
+                    (active
+                      ? "border-brand-wine-hi/70 bg-brand-wine/35 font-bold text-brand-cream"
+                      : "border-transparent text-app-text/70 hover:text-app-text")
+                  }
+                >
+                  {filter}
+                </button>
+              );
+            })}
+          </nav>
+
+          <div className="mt-3.5 flex flex-col gap-4">
             {sections.length === 0 && (
               <p role="status" className="text-sm text-app-muted">
                 {searching ? `Ninguna herramienta coincide con «${query.trim()}».` : "Marca la estrella de una herramienta en Todas para añadirla aquí."}
               </p>
             )}
-            {sections.map(({ cat, tools }) => (
-              <div key={cat}>
-                <h2
-                  className={
-                    several ? "mb-2 text-xs font-bold uppercase tracking-[0.14em] text-brand-cream-lo" : "sr-only"
-                  }
-                >
-                  {cat}
-                </h2>
-                <div className={GRID}>
-                  {tools.map((t) => (
-                    <div key={t.id} className="relative flex min-w-0">
-                      <ToolCard tool={t} />
-                      <button
-                        type="button"
-                        className={`absolute right-1 top-1 rounded-md p-2 hover:bg-app-panel hover:text-brand-cream ${FOCUS_RING} ${favorites.includes(t.id) ? "text-brand-cream" : "text-app-muted"}`}
-                        aria-label={`Favorita, ${t.nombre}`}
-                        aria-pressed={favorites.includes(t.id)}
-                        title={favorites.includes(t.id) ? "Quitar de favoritas" : "Añadir a favoritas"}
-                        onClick={() => toggleFavorite(t.id)}
-                      >
-                        <Star size={16} fill={favorites.includes(t.id) ? "currentColor" : "none"} aria-hidden="true" />
-                      </button>
-                    </div>
-                  ))}
+            {sections.map(({ group, tools }) => (
+              <div key={group}>
+                <h3 className={several ? "mb-2 text-xs font-bold uppercase tracking-[0.14em] text-brand-cream-lo" : "sr-only"}>{group}</h3>
+                <div className="grid grid-cols-2 gap-2">
+                  {tools.map((t) => {
+                    const favorite = favorites.includes(t.id);
+                    return (
+                      <div key={t.id} className="relative flex min-w-0">
+                        <ToolCard tool={t} />
+                        <button
+                          type="button"
+                          className={`absolute right-[5px] top-[7px] rounded-md p-1.5 hover:text-brand-cream ${FOCUS_RING} ${favorite ? "text-brand-cream" : "text-app-muted"}`}
+                          aria-label={`Favorita, ${t.nombre}`}
+                          aria-pressed={favorite}
+                          title={favorite ? "Quitar de favoritas" : "Añadir a favoritas"}
+                          onClick={() => toggleFavorite(t.id)}
+                        >
+                          <Star size={16} strokeWidth={1.5} fill={favorite ? "currentColor" : "none"} aria-hidden="true" />
+                        </button>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             ))}
           </div>
+
+          <footer className="mt-auto flex items-center justify-between py-3.5 text-[11.5px] text-app-muted">
+            <span className="flex items-center gap-1.5">
+              <Sparkles size={15} strokeWidth={1.5} aria-hidden="true" />
+              {summary}
+            </span>
+            <span>Seraphin PDF</span>
+          </footer>
         </section>
       </div>
     </div>

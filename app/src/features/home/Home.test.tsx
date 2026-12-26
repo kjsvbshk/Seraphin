@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 
-vi.mock("../../ipc/native", () => ({ pickPdfs: vi.fn(async () => []) }));
+vi.mock("../../ipc/native", () => ({ pickPdfs: vi.fn(async () => []), pickFiles: vi.fn(async () => []) }));
 vi.mock("../../ipc/client", () => ({
   onJobEvent: vi.fn(async () => () => {}),
   submitJob: vi.fn(async () => "job-new"),
@@ -14,7 +14,8 @@ vi.mock("../../ipc/client", () => ({
   closeDocument: vi.fn(),
 }));
 
-import { cancelJob, revealInFolder, submitJob } from "../../ipc/client";
+import { cancelJob, openDocument, revealInFolder, submitJob } from "../../ipc/client";
+import { pickFiles } from "../../ipc/native";
 import { useCapabilities } from "../capabilities/store";
 import { JobsPanel } from "../jobs/JobsPanel";
 import { useJobs } from "../jobs/store";
@@ -29,24 +30,29 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-const todas = () => fireEvent.click(screen.getByRole("button", { name: "Todas" }));
+const filtro = (name: string) =>
+  fireEvent.click(within(screen.getByRole("navigation", { name: "Categorías" })).getByRole("button", { name }));
+const todas = () => filtro("Todas");
+const visibles = () => [...document.querySelectorAll<HTMLElement>("[data-tool]")].map((c) => c.dataset.tool);
 
 describe("Home", () => {
-  it("empieza en Todas con favoritas y permite elegir una categoría", () => {
+  it("empieza en Principales, con sus seis herramientas, y permite elegir otro filtro", () => {
     render(<Home />);
     const nav = screen.getByRole("navigation", { name: "Categorías" });
     const names = [...nav.querySelectorAll("button")].map((b) => b.textContent);
-    expect(names).toEqual(["Todas", "Favoritas", "Convertir", "Organizar", "Editar", "Firmar y seguridad", "Comprimir"]);
-    expect(screen.getByRole("button", { name: "Todas" })).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByRole("button", { name: "PDF a Word" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Unir" })).toBeInTheDocument();
+    expect(names).toEqual(["Principales", "Todas", "Favoritas", "Convertir", "Organizar", "Editar", "Firmar y seguridad", "Comprimir"]);
+    expect(screen.getByRole("button", { name: "Principales" })).toHaveAttribute("aria-pressed", "true");
+    expect(visibles()).toEqual(["merge", "compress", "edit", "split", "images-to-pdf", "pdf-ocr"]);
+    expect(screen.getByText("6 herramientas principales")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Favorita, Unir PDF" })).toHaveAttribute("aria-pressed", "true");
     fireEvent.click(within(nav).getByRole("button", { name: "Organizar" }));
-    expect(screen.getByRole("button", { name: "Unir" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Unir PDF" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "PDF a Word" })).not.toBeInTheDocument();
   });
 
   it("la estrella pertenece a su tarjeta y marcarla no abre la herramienta", () => {
     render(<Home />);
+    todas();
     const card = screen.getByRole("button", { name: "PDF a Word" });
     const star = within(card.parentElement!).getByRole("button", { name: "Favorita, PDF a Word" });
     expect(card).not.toContainElement(star);
@@ -60,6 +66,7 @@ describe("Home", () => {
 
   it("guarda solo identificadores de favoritas y permite recuperarlas al volver", () => {
     const first = render(<Home />);
+    todas();
     fireEvent.click(screen.getByRole("button", { name: "Favorita, PDF a Word" }));
     expect(JSON.parse(localStorage.getItem("sp-favorite-tools") ?? "[]")).toContain("pdf-to-word");
     first.unmount();
@@ -90,7 +97,7 @@ describe("Home", () => {
       const described = document.getElementById(card.getAttribute("aria-describedby") ?? "");
       expect(described?.textContent?.length ?? 0, card.dataset.tool).toBeGreaterThan(10);
     }
-    expect(screen.getByRole("button", { name: "Unir" })).toHaveAccessibleDescription(/varios PDF/);
+    expect(screen.getByRole("button", { name: "Unir PDF" })).toHaveAccessibleDescription(/varios archivos/);
   });
 
   it("el buscador encuentra herramientas de cualquier categoría, sin acentos ni mayúsculas", () => {
@@ -112,8 +119,8 @@ describe("Home", () => {
     ["Rellenar formularios", "forms"],
     ["Redactar", "redact"],
     ["Anotar", "annotate"],
-    ["Unir", "merge"],
-    ["Dividir", "split"],
+    ["Unir PDF", "merge"],
+    ["Dividir PDF", "split"],
     ["Extraer páginas", "extract-pages"],
     ["Borrar páginas", "delete-pages"],
     ["Rotar", "rotate"],
@@ -121,19 +128,20 @@ describe("Home", () => {
     ["Proteger con contraseña", "protect"],
     ["Desbloquear", "unlock"],
     ["Aplanar", "flatten"],
-    ["Comprimir", "compress"],
+    ["Comprimir PDF", "compress"],
     ["Numerar páginas", "page-numbers"],
     ["Marca de agua", "watermark"],
   ])("«%s» lleva a su pantalla", (nombre, pantalla) => {
     render(<Home />);
     todas();
-    const grid = screen.getByRole("region", { name: "Herramientas" });
-    fireEvent.click(within(grid).getByRole("button", { name: nombre }));
+    const card = screen.getAllByRole("button", { name: nombre }).find((b) => b.dataset.tool);
+    fireEvent.click(card!);
     expect(useNav.getState().screen).toBe(pantalla);
   });
 
   it("una herramienta disponible lleva a su pantalla", () => {
     render(<Home />);
+    todas();
     fireEvent.click(screen.getByRole("button", { name: "PDF a PNG" }));
     expect(useNav.getState().screen).toBe("pdf-to-images");
     expect(useNav.getState().imageFormat).toBe("png");
@@ -142,8 +150,26 @@ describe("Home", () => {
   it("la franja de soltar explica el procesamiento local", () => {
     render(<Home />);
     const zone = screen.getByRole("region", { name: "Zona para soltar archivos" });
-    expect(zone).toHaveTextContent(/trabajar en tu equipo/);
-    expect(zone.textContent?.length ?? 0).toBeLessThan(200);
+    expect(zone).toHaveTextContent(/permanecen en tu equipo/);
+  });
+
+  it.each(["el botón", "cualquier punto de la zona"])("elegir archivos con %s hace lo mismo que soltarlos", async (donde) => {
+    vi.mocked(pickFiles).mockResolvedValueOnce(["C:/a.jpg"]);
+    render(<Home />);
+    const zone = screen.getByRole("region", { name: "Zona para soltar archivos" });
+    fireEvent.click(donde === "el botón" ? within(zone).getByRole("button", { name: "Seleccionar archivos" }) : zone);
+    await vi.waitFor(() => expect(useNav.getState().screen).toBe("images-to-pdf"));
+    const { extensions } = vi.mocked(pickFiles).mock.lastCall![0];
+    expect(extensions).toEqual(expect.arrayContaining(["pdf", "jpg", "docx"]));
+  });
+
+  it("los PDF elegidos se abren en el visor", async () => {
+    vi.mocked(openDocument).mockReturnValue(new Promise(() => {}));
+    vi.mocked(pickFiles).mockResolvedValueOnce(["C:/a.pdf"]);
+    render(<Home />);
+    fireEvent.click(screen.getByRole("button", { name: "Seleccionar archivos" }));
+    await vi.waitFor(() => expect(useNav.getState().screen).toBe("viewer"));
+    expect(openDocument).toHaveBeenCalledWith("C:/a.pdf", undefined);
   });
 
   it("«PDF con OCR» está disponible y lleva a su pantalla", () => {
@@ -154,6 +180,7 @@ describe("Home", () => {
 
   it("PDF a Excel lleva a «Desde PDF» con Excel preseleccionado", () => {
     render(<Home />);
+    todas();
     fireEvent.click(screen.getByRole("button", { name: "PDF a Excel" }));
     expect(useNav.getState().screen).toBe("from-pdf");
     expect(useNav.getState().officeTarget).toBe("xlsx");
@@ -196,6 +223,7 @@ describe("Home y capacidades", () => {
       { from: "pdf", to: "png", available: true, engine: "image", reason: null },
     ], engines: [] } });
     render(<Home />);
+    todas();
     const tool = document.querySelector<HTMLButtonElement>('[data-tool="images-to-pdf"]');
     expect(tool).toHaveAttribute("aria-disabled", "true");
     expect(tool).toHaveAccessibleDescription(/motor compatible/);

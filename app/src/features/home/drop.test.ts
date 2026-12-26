@@ -1,13 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const openPath = vi.fn();
-vi.mock("../../ipc/client", () => ({ imageThumbnail: vi.fn(async () => "none") }));
+vi.mock("../../ipc/client", () => ({ imageThumbnail: vi.fn(async () => "none"), openDocument: vi.fn(() => new Promise(() => {})), closeDocument: vi.fn(async () => undefined) }));
 vi.mock("../viewer/store", () => ({
   useViewer: { getState: () => ({ openPath }) },
   pathKey: (p: string) => p.toLowerCase(),
 }));
 
 import { useImages } from "../images/store";
+import { useOrganize } from "../organize/store";
 import { useToPdf } from "../convert/store";
 import { handleDrop, resolveMixedDrop, useMixedDrop } from "./drop";
 import { useNav } from "./nav";
@@ -84,6 +85,18 @@ describe("handleDrop", () => {
     expect(openPath).not.toHaveBeenCalled();
     expect(useImages.getState().items).toHaveLength(0);
     expect(useToPdf.getState().items).toHaveLength(0);
+  });
+
+  it("en Unir, los PDF van a su lista aunque lleguen con imágenes o documentos", () => {
+    useNav.setState({ screen: "merge" });
+    handleDrop(["a.pdf", "foto.png", "b.pdf", "c.docx"]);
+    expect(useOrganize.getState().lists.merge.map((i) => i.path)).toEqual(["a.pdf", "b.pdf"]);
+    expect(useMixedDrop.getState().paths).toEqual([]);
+    expect(useNav.getState().screen).toBe("merge");
+    expect(useImages.getState().items.map((i) => i.path)).toEqual(["foto.png"]);
+    expect(useToPdf.getState().items.map((i) => i.path)).toEqual(["c.docx"]);
+    expect(useNav.getState().notice).toMatch(/Imágenes a PDF.*Convertir a PDF/);
+    useOrganize.getState().reset();
   });
 
   it("no soportado: aviso", () => {

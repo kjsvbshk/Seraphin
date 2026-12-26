@@ -7,6 +7,7 @@ import { chooseStamp, useEditor } from "../editor/store";
 import { useImages } from "../images/store";
 import { addPdfs, addToList } from "../organize/parts";
 import { acceptsMany, useOrganize } from "../organize/store";
+import { showInViewer } from "../viewer/openFiles";
 import { pathKey, useViewer } from "../viewer/store";
 import { isEditorScreen, isPdfListScreen, useNav } from "./nav";
 import { routeDrop, type DropAction } from "./route";
@@ -76,8 +77,11 @@ export function handleDrop(paths: string[]): void {
     nav.setNotice("Usa Unir u Organizar para añadir otros PDF a esta sesión.");
     return;
   }
+  // En una pantalla que trabaja con PDF, los PDF son para ella: el resto espera en su herramienta.
+  const here = isPdfListScreen(nav.screen) || ["pdf-to-images", "ocr-pdf", "from-pdf"].includes(nav.screen);
+  const aside = here && actions.some((action) => action.kind === "open-pdf");
   // Una imagen de sello o marca no cuenta como otra herramienta de destino.
-  if (actions.filter((action) => destination(action) !== null).length > 1) {
+  if (!aside && actions.filter((action) => destination(action) !== null).length > 1) {
     useMixedDrop.setState({ paths, actions: routeDrop(paths, useCapabilities.getState().caps) });
     return;
   }
@@ -109,13 +113,19 @@ export function handleDrop(paths: string[]): void {
           nav.setPdfForOffice(action.paths[0]);
           if (action.paths.length > 1) notices.push("Solo se convierte un PDF a la vez; se usó el primero.");
         } else {
-          nav.go("viewer", () => {
-            for (const p of action.paths) void useViewer.getState().openPath(p);
-          });
+          showInViewer(action.paths);
         }
         break;
       case "tool":
-        if (action.toolId === "to-pdf") {
+        if (aside) {
+          if (action.toolId === "to-pdf") {
+            useToPdf.getState().add(action.paths);
+            notices.push("Los documentos que no son PDF te esperan en «Convertir a PDF».");
+          } else {
+            useImages.getState().add(action.paths);
+            notices.push("Las imágenes te esperan en «Imágenes a PDF».");
+          }
+        } else if (action.toolId === "to-pdf") {
           nav.go("to-pdf", () => useToPdf.getState().add(action.paths));
         } else {
           nav.go("images-to-pdf", () => useImages.getState().add(action.paths));

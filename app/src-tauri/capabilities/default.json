@@ -5,6 +5,7 @@
   "windows": ["main"],
   "permissions": [
     "allow-session-open",
+    "allow-session-current",
     "allow-session-status",
     "allow-session-undo",
     "allow-session-redo",

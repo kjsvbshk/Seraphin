@@ -98,6 +98,14 @@ pub async fn session_open(
     Ok(cursor)
 }
 
+/// La sesión que ya estaba abierta, para recuperarla si se recarga la interfaz.
+#[tauri::command]
+pub fn session_current(window: Window, state: State<'_, AppState>) -> SpResult<Option<Cursor>> {
+    main_window(&window)?;
+    let doc = lock(&state.documents.0).clone();
+    Ok(doc.map(|doc| lock(&doc).cursor()))
+}
+
 #[tauri::command]
 pub fn session_status(
     window: Window,

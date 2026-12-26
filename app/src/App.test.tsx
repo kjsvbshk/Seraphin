@@ -20,6 +20,7 @@ vi.mock("./ipc/client", () => ({
   setUnsavedChanges: vi.fn(async () => undefined),
   closeDiscardingChanges: vi.fn(async () => undefined),
   takePendingFiles: vi.fn(async () => ({ files: [], notices: [] })),
+  sessionCurrent: vi.fn(async () => null),
   getCapabilities: vi.fn(async () => ({ sources: [], targets: [], pairs: [], engines: [] })),
 }));
 
@@ -66,6 +67,17 @@ describe("App", () => {
     useNav.setState({ screen: pantalla });
     render(<App />);
     expect(screen.getByRole("button", { name: boton })).toBeDisabled();
+  });
+
+  it("el tema se cambia en Ajustes y se guarda", () => {
+    useNav.setState({ screen: "settings" });
+    render(<App />);
+    fireEvent.click(screen.getByRole("radio", { name: "Claro" }));
+    expect(document.documentElement.dataset.theme).toBe("light");
+    expect(localStorage.getItem("sp-theme")).toBe("light");
+    fireEvent.click(screen.getByRole("radio", { name: "Oscuro" }));
+    expect(document.documentElement.dataset.theme).toBeUndefined();
+    expect(localStorage.getItem("sp-theme")).toBe("dark");
   });
 
   it("notice_clears_on_navigation", () => {

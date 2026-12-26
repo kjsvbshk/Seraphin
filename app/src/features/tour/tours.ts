@@ -32,12 +32,12 @@ export const GENERAL: TourDef = {
     {
       target: "home-drop",
       title: "Suelta tus archivos",
-      text: "Arrastra un PDF, imágenes o documentos a cualquier parte de la ventana y la app los lleva a donde toca. También puedes abrirlos con estos botones.",
+      text: "Arrastra un PDF, imágenes o documentos a cualquier parte de la ventana y la app los lleva a donde toca. También puedes elegirlos con «Seleccionar archivos», o usar «Trabajar en sesión» para encadenar varias herramientas y guardar al final.",
     },
     {
       target: "home-categories",
       title: "Categorías",
-      text: "Las herramientas están agrupadas por lo que hacen. Elige una categoría para ver las suyas, o «Todas» para verlas juntas.",
+      text: "Las herramientas están agrupadas por lo que hacen. «Principales» reúne las más usadas; elige una categoría para ver las suyas, o «Todas» para verlas juntas.",
     },
     {
       target: "home-tools",
@@ -57,7 +57,7 @@ export const GENERAL: TourDef = {
     {
       target: "app-settings",
       title: "Ajustes",
-      text: "Los motores de conversión, los idiomas del OCR y el registro local de la app.",
+      text: "El tema claro u oscuro, los motores de conversión, los idiomas del OCR y el registro local de la app.",
     },
     {
       target: "app-guide",

@@ -5,14 +5,17 @@ import { useNav } from "../home/nav";
 import { useJobs } from "../jobs/store";
 import { runJob } from "../jobs/run";
 import { useOrganize } from "../organize/store";
-import { changeTool, endSession, historyStep, startSession, useSession } from "./store";
+import { retryWith } from "../jobs/run";
+import { showInViewer } from "../viewer/openFiles";
+import { useViewer } from "../viewer/store";
+import { changeTool, endSession, historyStep, resumeSession, startSession, useSession } from "./store";
 
 vi.mock("../../ipc/client", async (importOriginal) => ({
   ...await importOriginal<typeof ipc>(),
   onJobEvent: vi.fn(async () => () => {}),
   openDocument: vi.fn(async () => ({ doc_id: "doc", page_count: 1, pages: [{ width: 200, height: 300 }] })),
   closeDocument: vi.fn(async () => {}),
-  sessionOpen: vi.fn(), sessionApply: vi.fn(), sessionStatus: vi.fn(),
+  sessionOpen: vi.fn(), sessionCurrent: vi.fn(), sessionApply: vi.fn(), sessionStatus: vi.fn(),
   sessionClose: vi.fn(), sessionUndo: vi.fn(), sessionRedo: vi.fn(), submitJob: vi.fn(),
 }));
 vi.mock("../../ipc/native", () => ({ pickFolder: vi.fn(), pickPdfs: vi.fn() }));
@@ -56,7 +59,7 @@ it("encadena cambios sin publicar temporales y recupera la lista al cerrar", asy
   expect(ipc.sessionApply).toHaveBeenCalledWith(cursor, spec);
   expect(ipc.submitJob).not.toHaveBeenCalled();
   expect(pickFolder).not.toHaveBeenCalled();
-  expect(useJobs.getState().jobs[0].spec).toBeNull();
+  expect(useJobs.getState().jobs[0].spec).toEqual(spec);
   expect(useOrganize.getState().lists.edit[0].path).toBe(next.handle);
   await expect(runJob(spec, "Obsoleto")).rejects.toThrow();
   changeTool("ocr-pdf");
@@ -95,4 +98,57 @@ it("requiere un destino para exportar y conserva el PDF activo", async () => {
   await vi.waitFor(() => expect(state().waiting).toBe(false));
   expect(state()).toMatchObject({ cursor, output: "protegido.pdf" });
   expect(JSON.stringify(useJobs.getState().jobs)).not.toContain("prueba");
+});
+
+it("un reintento con otro motor vuelve a la sesión y a la carpeta ya elegida", async () => {
+  changeTool("from-pdf");
+  vi.mocked(pickFolder).mockResolvedValue("destino");
+  vi.mocked(ipc.sessionApply).mockResolvedValueOnce("w1").mockResolvedValueOnce("w2");
+  const failed = vi.fn();
+  await runJob({ ...base, tool: "convert", options: { to: "docx", engine_mode: "auto" } }, "PDF a Word", undefined, failed);
+  const error = { code: "engine_failed" as const, message: "Falló.", detail: null };
+  useJobs.getState().apply({ kind: "failed", id: "w1", error });
+  expect(failed).toHaveBeenCalledWith(error);
+  expect(await retryWith("w1", "ms_office")).toBe("w2");
+  expect(pickFolder).toHaveBeenCalledTimes(1);
+  expect(ipc.sessionApply).toHaveBeenLastCalledWith(cursor, expect.objectContaining({
+    options: { to: "docx", engine_mode: "ms_office" }, output: { folder: "destino" },
+  }));
+  useJobs.getState().apply({ kind: "cancelled", id: "w2" });
+});
+
+it("exportar una copia redactada deja dicho que la sesión conserva los datos", async () => {
+  vi.mocked(pickFolder).mockResolvedValue("destino");
+  vi.mocked(ipc.sessionApply).mockResolvedValue("red");
+  vi.mocked(ipc.sessionStatus).mockResolvedValue(cursor);
+  await runJob({ ...base, options: { op: "compose", steps: [{ op: "apply_redactions", areas: [] }] } }, "Redactar");
+  expect(state().redactedCopy).toBe(false);
+  done("red", ["redactado.pdf"]);
+  await vi.waitFor(() => expect(state().waiting).toBe(false));
+  expect(state().message).toContain("sigue como estaba");
+  changeTool("rotate");
+  expect(state().redactedCopy).toBe(true);
+});
+
+it("tras recargar la interfaz recupera la sesión, y espera si había una tarea", async () => {
+  await endSession(true);
+  vi.mocked(ipc.sessionCurrent).mockResolvedValueOnce({ ...next, busy: true }).mockResolvedValueOnce(next);
+  await resumeSession();
+  expect(state()).toMatchObject({ cursor: next, tool: "edit", waiting: false });
+  expect(useOrganize.getState().lists.edit[0].path).toBe(next.handle);
+});
+
+it("sin sesión en Rust, arrancar no cambia nada", async () => {
+  await endSession(true);
+  vi.mocked(ipc.sessionCurrent).mockResolvedValue(null);
+  await resumeSession();
+  expect(state()).toMatchObject({ cursor: null, waiting: false });
+});
+
+it("abrir un PDF durante la sesión no sale de ella: queda en Documentos", () => {
+  showInViewer(["otro.pdf"]);
+  expect(useNav.getState().screen).toBe("edit");
+  expect(useNav.getState().notice).toContain("al cerrar la sesión");
+  expect(useViewer.getState().tabs.map((t) => t.path)).toContain("otro.pdf");
+  useViewer.getState().reset();
 });

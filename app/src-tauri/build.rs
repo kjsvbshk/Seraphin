@@ -2,6 +2,7 @@
 /// capability (sin esto, Tauri permite todos los comandos de la app a cualquier ventana).
 const COMMANDS: &[&str] = &[
     "session_open",
+    "session_current",
     "session_status",
     "session_undo",
     "session_redo",

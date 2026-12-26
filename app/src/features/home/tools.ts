@@ -71,8 +71,8 @@ export const TOOLS: ToolDef[] = [
   conQpdf("pdf-to-pdfa", "PDF a PDF/A", "Convertir"),
   { ...t("pdf-ocr", "PDF con OCR", "Convertir", PDF, true, "pdf"), motor: "tesseract" },
   // Organizar
-  conQpdf("merge", "Unir"),
-  conQpdf("split", "Dividir"),
+  conQpdf("merge", "Unir PDF"),
+  conQpdf("split", "Dividir PDF"),
   conQpdf("extract-pages", "Extraer páginas"),
   conQpdf("delete-pages", "Borrar páginas"),
   conQpdf("rotate", "Rotar"),
@@ -93,5 +93,5 @@ export const TOOLS: ToolDef[] = [
   conQpdf("unlock", "Desbloquear", "Firmar y seguridad"),
   conQpdf("flatten", "Aplanar", "Firmar y seguridad"),
   // Comprimir
-  conQpdf("compress", "Comprimir", "Comprimir"),
+  conQpdf("compress", "Comprimir PDF", "Comprimir"),
 ];

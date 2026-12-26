@@ -17,7 +17,8 @@ import { useLatestJob } from "../jobs/useLatestJob";
 import { errorText } from "../ocr/store";
 import { PasswordPrompt } from "../viewer/PasswordPrompt";
 import { ToolWorkspace, WorkspaceAction, WorkspaceCenter, WorkspaceFile, WorkspaceOutput, WorkspaceStatus, useWorkspace, type WorkspaceDoc } from "../workspace/Workspace";
-import { pathKey, useViewer } from "../viewer/store";
+import { showInViewer } from "../viewer/openFiles";
+import { pathKey } from "../viewer/store";
 import { buildSpec, type OrganizeInput } from "./operation";
 import { acceptsMany, useOrganize, type ListId, type PdfItem } from "./store";
 
@@ -274,7 +275,7 @@ function ResultCard({ job, inline = false }: { job: JobView; inline?: boolean })
   const open = () => {
     if (!first) return;
     if (first.toLowerCase().endsWith(".pdf")) {
-      useNav.getState().go("viewer", () => void useViewer.getState().openPath(first));
+      showInViewer([first]);
     } else {
       openPath(first).catch(fail);
     }

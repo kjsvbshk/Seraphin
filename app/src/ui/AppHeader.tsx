@@ -1,28 +1,29 @@
-import { Moon, Sun } from "lucide-react";
-import type { ReactNode } from "react";
-import { useTheme } from "./theme";
+import type { ButtonHTMLAttributes, ReactNode } from "react";
+import { FOCUS_RING } from "./focus";
+
+/** Botón de la cabecera: sin caja hasta que está activo (`aria-pressed`). */
+export function HeaderButton({ className = "", ...rest }: ButtonHTMLAttributes<HTMLButtonElement>) {
+  return (
+    <button
+      type="button"
+      className={
+        `inline-flex h-8 shrink-0 items-center gap-2 whitespace-nowrap rounded-md border border-transparent px-2.5 text-[13px] font-semibold text-app-text/70 hover:text-app-text ` +
+        "aria-pressed:border-app-text/15 aria-pressed:bg-app-card aria-pressed:text-brand-cream " +
+        `disabled:pointer-events-none disabled:opacity-40 ${FOCUS_RING} ${className}`
+      }
+      {...rest}
+    />
+  );
+}
 
 /** `actions`: navegación y herramientas de la app, a la derecha del título. */
 export function AppHeader({ actions }: { actions?: ReactNode }) {
-  const { theme, toggle } = useTheme();
-
-  const label = theme === "dark" ? "Cambiar a tema claro" : "Cambiar a tema oscuro";
-
   return (
-    <header className="flex items-center gap-2.5 border-b border-app-line bg-app-panel px-4 py-2">
-      <img data-splash-target="" src="/favicon.svg" className="h-6 w-6 rounded-[5px]" alt="" />
-      <span className="text-base font-bold tracking-tight text-brand-cream">Seraphin</span>
-      <span className="text-[10px] uppercase tracking-[0.18em] text-app-muted">PDF</span>
-      <div className="ml-auto flex items-center gap-2">{actions}</div>
-      <button
-        type="button"
-        onClick={toggle}
-        aria-label={label}
-        title={label}
-        className="rounded border border-app-line bg-app-card px-1.5 py-1 text-app-text hover:border-brand-wine-hi focus:border-brand-wine-hi"
-      >
-        {theme === "dark" ? <Sun size={14} aria-hidden="true" /> : <Moon size={14} aria-hidden="true" />}
-      </button>
+    <header className="flex h-[54px] shrink-0 items-center gap-2.5 border-b border-app-line bg-app-panel px-4">
+      <img data-splash-target="" src="/favicon.svg" className="h-8 w-8 shrink-0 rounded-[7px]" alt="" />
+      <span className="text-[19px] font-bold tracking-[-0.03em] text-brand-cream">Seraphin</span>
+      <span className="ml-0.5 text-[10px] uppercase tracking-[0.28em] text-app-muted">PDF</span>
+      <div className="ml-auto flex items-center gap-1.5">{actions}</div>
     </header>
   );
 }

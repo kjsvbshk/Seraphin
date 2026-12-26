@@ -312,6 +312,7 @@ pub fn run() {
         .setup(setup)
         .invoke_handler(tauri::generate_handler![
             session::session_open,
+            session::session_current,
             session::session_status,
             session::session_undo,
             session::session_redo,

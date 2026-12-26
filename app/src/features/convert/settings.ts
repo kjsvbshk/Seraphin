@@ -53,6 +53,21 @@ export function readSettings(): Settings {
   return out;
 }
 
+/**
+ * Quien tenía Microsoft Office como motor pasa a «Automático»: se le dice una vez. Devuelve el
+ * aviso, o `null` si no hay nada que contar.
+ */
+export function officeModeNotice(): string | null {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null") as { engineMode?: unknown } | null;
+    if (saved?.engineMode !== "ms_office") return null;
+  } catch {
+    return null;
+  }
+  persist(useSettings.getState());
+  return "Microsoft Office ya no se activa solo, porque puede descargar contenido de internet. Se usará «Automático». Si lo necesitas, permítelo en Ajustes cada vez que abras Seraphin.";
+}
+
 function persist(s: Settings): void {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({ engineMode: s.engineMode === "ms_office" ? "auto" : s.engineMode, timeoutSec: s.timeoutSec, ocrLangs: s.ocrLangs }));

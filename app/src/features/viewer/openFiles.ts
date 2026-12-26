@@ -1,6 +1,29 @@
 import { onOpenFiles, onOpenNotice, takePendingFiles } from "../../ipc/client";
 import { useNav } from "../home/nav";
+import { useSession } from "../session/store";
 import { useViewer } from "./store";
+
+/**
+ * Abre PDF en pestañas y va al visor. Con una sesión abierta no se sale de ella: las pestañas
+ * quedan listas para cuando se cierre.
+ */
+export function showInViewer(paths: string[]): void {
+  const open = () => {
+    for (const p of paths) void useViewer.getState().openPath(p);
+  };
+  const { go, setNotice } = useNav.getState();
+  if (!useSession.getState().cursor) {
+    // Las pestañas, solo si se llega al visor: con cambios sin aplicar, el usuario puede quedarse.
+    go("viewer", open);
+    return;
+  }
+  open();
+  setNotice(
+    paths.length === 1
+      ? "El PDF está abierto en Documentos. Lo verás al cerrar la sesión."
+      : "Los PDF están abiertos en Documentos. Los verás al cerrar la sesión.",
+  );
+}
 
 /**
  * Rust emite el aviso de una apertura justo antes que sus archivos; pasado este margen, un aviso
@@ -14,12 +37,8 @@ const SAME_OPENING_MS = 1000;
  */
 export function openFromSystem(paths: string[], notice?: string): void {
   if (paths.length === 0) return;
-  const { go, setNotice } = useNav.getState();
-  // Las pestañas, solo si se llega al visor: con cambios sin aplicar, el usuario puede quedarse.
-  go("viewer", () => {
-    for (const p of paths) void useViewer.getState().openPath(p);
-  });
-  if (notice) setNotice(notice);
+  showInViewer(paths);
+  if (notice) useNav.getState().setNotice(notice);
 }
 
 /**

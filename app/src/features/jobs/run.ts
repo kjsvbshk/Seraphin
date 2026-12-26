@@ -24,7 +24,7 @@ export async function runJob(
   retryOf?: string,
 ): Promise<string> {
   await ensureJobsListener();
-  if (spec.inputs.some(isSession)) return applySession(spec, titulo);
+  if (spec.inputs.some(isSession)) return applySession(spec, titulo, { onDone, onFailed, retryOf });
   if (!retryOf && useSession.getState().cursor) throw new Error("Incluye el PDF de la sesión para continuar.");
   const id = await submitJob(spec);
   useJobs.getState().register(id, titulo, onDone, { spec, onFailed, retryOf });
