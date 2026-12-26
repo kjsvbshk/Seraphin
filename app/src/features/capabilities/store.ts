@@ -1,22 +1,34 @@
 import { create } from "zustand";
-import { getCapabilities, refreshEngines } from "../../ipc/client";
+import { getCapabilities, refreshEngines, setOfficeAccess } from "../../ipc/client";
 import type { Capabilities, Format } from "../../ipc/types";
 
 interface CapsState {
   /** `null` mientras no se ha cargado (o si Rust no respondió): se usan los valores por defecto. */
   caps: Capabilities | null;
+  allowOffice: (enabled: boolean) => Promise<void>;
   load: () => Promise<void>;
   /** Vuelve a detectar los motores y actualiza las capacidades. */
   refresh: () => Promise<void>;
 }
 
+// Una respuesta de arranque tardía nunca debe restaurar capacidades anteriores.
+let generation = 0;
 export const useCapabilities = create<CapsState>((set) => ({
   caps: null,
   async load() {
-    set({ caps: await getCapabilities() });
+    const start = generation;
+    const caps = await getCapabilities();
+    if (start === generation) set({ caps });
+  },
+  async allowOffice(enabled) {
+    const caps = await setOfficeAccess(enabled);
+    generation++;
+    set({ caps });
   },
   async refresh() {
-    set({ caps: await refreshEngines() });
+    const start = generation;
+    const caps = await refreshEngines();
+    if (start === generation) set({ caps });
   },
 }));
 

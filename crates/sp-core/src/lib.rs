@@ -6,6 +6,7 @@ mod jobs;
 mod localpath;
 mod paths;
 mod process;
+pub mod session;
 mod workspace;
 
 pub use cancel::CancelToken;

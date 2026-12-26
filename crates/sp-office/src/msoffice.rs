@@ -482,6 +482,100 @@ fn needs_rels_strip(from: Format, input: &Path) -> bool {
         && magic == *b"PK"
 }
 
+/// La app empieza sin detectar Office, incluso si existe un sondeo guardado.
+/// Cada uso conserva un permiso de lectura. Desactivar espera al último uso y
+/// descarta el motor, también para referencias antiguas del registro.
+#[derive(Default)]
+pub struct SessionOffice(std::sync::RwLock<Option<MsOfficeEngine>>);
+
+impl SessionOffice {
+    pub fn enabled(&self) -> bool {
+        self.0
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .is_some()
+    }
+
+    pub fn set_enabled(&self, enabled: bool) {
+        let mut slot = self.0.write().unwrap_or_else(PoisonError::into_inner);
+        if enabled != slot.is_some() {
+            // No reutilizar una licencia en disco de otra sesión.
+            *slot = enabled.then(|| MsOfficeEngine::detect(None));
+        }
+    }
+
+    pub fn refresh_if_enabled(&self) {
+        if let Some(engine) = self
+            .0
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .as_ref()
+        {
+            engine.probe_forced();
+        }
+    }
+}
+
+impl ConversionEngine for SessionOffice {
+    fn id(&self) -> EngineId {
+        EngineId::MsOffice
+    }
+
+    fn supports(&self, from: Format, to: Format) -> bool {
+        app_for(from, to).is_some()
+    }
+
+    fn probe(&self) -> Availability {
+        self.0
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .as_ref()
+            .map_or_else(
+                || Availability::Missing("Office desactivado".into()),
+                ConversionEngine::probe,
+            )
+    }
+
+    fn convert(&self, req: &ConvertRequest, ctx: &JobCtx) -> SpResult<Vec<PathBuf>> {
+        self.0
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .as_ref()
+            .ok_or_else(|| {
+                SpError::with_user_detail(
+                    ErrorCode::EngineUnavailable,
+                    "Activa Microsoft Office en Ajustes para usar este motor.",
+                )
+            })?
+            .convert(req, ctx)
+    }
+}
+
+#[test]
+fn office_requires_consent_for_each_session() {
+    let engine = SessionOffice::default();
+    assert!(!engine.enabled());
+    engine.refresh_if_enabled();
+    assert!(matches!(engine.probe(), Availability::Missing(_)));
+    engine.set_enabled(true);
+    assert!(engine.enabled());
+    engine.set_enabled(false);
+    assert!(!engine.enabled());
+    let ctx = JobCtx::for_test(sp_core::CancelToken::new());
+    let request = ConvertRequest {
+        input: "sin-abrir.pdf".into(),
+        from: Format::Pdf,
+        to: Format::Docx,
+        options: serde_json::Value::Null,
+        output: sp_core::OutputTarget::NextToInput,
+    };
+    assert_eq!(
+        engine.convert(&request, &ctx).map_err(|e| e.code),
+        Err(ErrorCode::EngineUnavailable)
+    );
+    assert!(matches!(engine.probe(), Availability::Missing(_)));
+}
+
 impl ConversionEngine for MsOfficeEngine {
     fn id(&self) -> EngineId {
         EngineId::MsOffice

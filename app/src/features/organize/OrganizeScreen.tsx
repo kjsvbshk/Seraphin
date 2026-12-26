@@ -1,3 +1,4 @@
+import { isSession } from "../session/store";
 import { CircleAlert, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Button } from "../../ui/Button";
@@ -72,7 +73,7 @@ export function OrganizeScreen() {
                     {f.status === "error" && <CircleAlert size={14} className="shrink-0" aria-hidden="true" />}
                     {itemStatus(f)}
                   </span>
-                  <Button size="sm" aria-label={`Quitar ${name}`} title="Quitar" onClick={() => remove("organize", f.id)}>
+                  <Button size="sm" aria-label={`Quitar ${name}`} title="Quitar" disabled={isSession(f.path)} onClick={() => remove("organize", f.id)}>
                     <Trash2 size={14} aria-hidden="true" />
                   </Button>
                 </li>
@@ -82,7 +83,7 @@ export function OrganizeScreen() {
         )}
         <div className="mt-3 flex gap-2">
           <Button onClick={() => void addFromDialog("organize", true)}>Añadir PDF</Button>
-          {files.length > 0 && <Button onClick={() => clear("organize")}>Vaciar lista</Button>}
+          {files.length > 0 && !files.some((item) => isSession(item.path)) && <Button onClick={() => clear("organize")}>Vaciar lista</Button>}
         </div>
       </Card>
       <WorkspacePane>

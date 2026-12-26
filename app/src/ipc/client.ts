@@ -80,6 +80,30 @@ export function pageBlocks(docId: string, page: number): Promise<EditableText> {
   return call("page_blocks", { docId, page });
 }
 
+export interface SessionCursor {
+  session: string;
+  revision: string;
+  handle: string;
+  name: string;
+  busy: boolean;
+  dirty: boolean;
+  can_undo: boolean;
+  can_redo: boolean;
+}
+
+const identity = ({ session, revision }: SessionCursor) => ({ session, revision });
+
+export const sessionOpen = (path: string) => call<SessionCursor>("session_open", { path });
+export const sessionStatus = (session: string) => call<SessionCursor>("session_status", { session });
+export const sessionUndo = (cursor: SessionCursor) => call<SessionCursor>("session_undo", identity(cursor));
+export const sessionRedo = (cursor: SessionCursor) => call<SessionCursor>("session_redo", identity(cursor));
+export const sessionApply = (cursor: SessionCursor, spec: JobSpec) =>
+  call<string>("session_apply", { ...identity(cursor), spec });
+export const sessionFinalize = (cursor: SessionCursor, folder: string) =>
+  call<string>("session_finalize", { ...identity(cursor), folder });
+export const sessionClose = (cursor: SessionCursor, discard: boolean) =>
+  call<void>("session_close", { ...identity(cursor), discard });
+
 export function submitJob(spec: JobSpec): Promise<string> {
   return call("submit_job", { spec });
 }
@@ -144,7 +168,12 @@ export function getCapabilities(): Promise<Capabilities> {
   return call("get_capabilities");
 }
 
-/** Vuelve a detectar los motores (p. ej. tras instalar LibreOffice) y devuelve las capacidades nuevas. */
+/** Autoriza o revoca Microsoft Office hasta que termine el proceso. */
+export function setOfficeAccess(enabled: boolean): Promise<Capabilities> {
+  return call("set_office_access", { enabled });
+}
+
+/** Vuelve a detectar los motores habilitados y devuelve las capacidades nuevas. */
 export function refreshEngines(): Promise<Capabilities> {
   return call("refresh_engines");
 }

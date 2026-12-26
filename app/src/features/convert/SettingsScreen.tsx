@@ -12,6 +12,7 @@ import { loadLicenses } from "./licenses";
 import { TIMEOUT_MAX_SEC, TIMEOUT_MIN_SEC, clampTimeout, useSettings } from "./settings";
 
 const AVAILABILITY: Record<EngineStatus["availability"], string> = {
+  disabled: "Desactivado por privacidad",
   ready: "Listo",
   missing: "No instalado",
   unlicensed: "Sin licencia activa",
@@ -77,15 +78,30 @@ export function SettingsScreen() {
   const setTimeoutSec = useSettings((s) => s.setTimeoutSec);
   const caps = useCapabilities((s) => s.caps);
   const refresh = useCapabilities((s) => s.refresh);
+  const allowOffice = useCapabilities((s) => s.allowOffice);
+  const [accessError, setAccessError] = useState(false);
   const [detecting, setDetecting] = useState(false);
   const [detectError, setDetectError] = useState(false);
   const [draft, setDraft] = useState(String(timeoutSec));
 
   const engines = caps?.engines ?? [];
   const office = engines.find((e) => e.id === "ms_office");
-  // Sin capacidades cargadas no se sabe nada del motor: no se bloquea la opción.
-  const officeBlocked = caps !== null && office?.availability !== "ready";
+  const officeBlocked = office?.availability !== "ready";
   const officeHint = officeBlocked ? availabilityText(office?.availability ?? "missing") : undefined;
+
+  const changeAccess = async (enabled: boolean) => {
+    setDetecting(true);
+    setAccessError(false);
+    setDetectError(false);
+    try {
+      await allowOffice(enabled);
+      if (!enabled && useSettings.getState().engineMode === "ms_office") setEngineMode("auto");
+    } catch {
+      setAccessError(true);
+    } finally {
+      setDetecting(false);
+    }
+  };
 
   const redetect = async () => {
     setDetecting(true);
@@ -122,6 +138,28 @@ export function SettingsScreen() {
           <span className="font-serif font-medium italic text-brand-cream">Ajustes</span>
         </h1>
 
+        {office && (
+          <Card title="Privacidad de las conversiones">
+            <p className="mb-2 text-sm" role="status">
+              {office.availability === "disabled"
+                ? "Microsoft Office está desactivado. Seraphin usa sus motores locales."
+                : "Has permitido Microsoft Office hasta cerrar Seraphin. También puede usarse en modo automático."}
+            </p>
+            <p className="mb-3 text-sm text-app-muted">
+              Microsoft Office puede descargar contenido vinculado de internet al abrir un documento.
+              Al permitirlo, Seraphin comprobará la instalación y la licencia.
+            </p>
+            <Button disabled={detecting} onClick={() => void changeAccess(office.availability === "disabled")}>
+              {office.availability === "disabled" ? "Permitir Office durante esta sesión" : "Desactivar Microsoft Office"}
+            </Button>
+            {accessError && (
+              <p role="alert" className="mt-2 text-sm text-app-danger">
+                No se pudo cambiar el permiso. Espera a que terminen las tareas o cancélalas e inténtalo de nuevo.
+              </p>
+            )}
+          </Card>
+        )}
+
         <Card title="Motor de conversión">
           <p className="mb-2 text-sm text-app-muted">
             Con «Automático», Seraphin elige el mejor motor disponible para cada archivo.
@@ -136,7 +174,6 @@ export function SettingsScreen() {
               { value: "ms_office", label: "Microsoft Office", disabled: officeBlocked, hint: officeHint },
             ]}
           />
-          <p className="mt-2 text-xs text-app-muted">Office puede descargar contenido vinculado de internet; LibreOffice no.</p>
           {engineMode === "ms_office" && officeBlocked && (
             <p role="alert" className="mt-2 text-xs text-app-danger">
               Las conversiones fallarán hasta que Office tenga licencia; elige Automático o LibreOffice.

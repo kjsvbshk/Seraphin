@@ -81,8 +81,12 @@ pub(crate) fn check(plan: &Compose) -> SpResult<()> {
     }
     let last = plan.steps.len().saturating_sub(1);
     for (i, step) in plan.steps.iter().enumerate() {
-        // Aplicar la redacción rehace el documento: solo puede ir al final.
-        let closes = i == last && matches!(step.op, DocOp::ApplyRedactions { .. });
+        // La compresión y la redacción solo pueden cerrar una copia, nunca combinarse.
+        let closes = i == last
+            && matches!(
+                step.op,
+                DocOp::ApplyRedactions { .. } | DocOp::Compress { .. }
+            );
         if !closes
             && !matches!(
                 step.op,
@@ -225,6 +229,17 @@ mod tests {
         // Redactar a secas (sin las marcas del PDF) no se encadena.
         let redact = r#"{"op":"redact","areas":[{"page":1,"at":{"x":1,"y":2,"w":3,"h":4}}]}"#;
         assert!(check(&plan(redact)).is_err());
+    }
+
+    #[test]
+    fn compression_can_only_finish_a_copy() {
+        let compression = serde_json::json!({"op":"compress","level":"normal"});
+        let edit = serde_json::json!({"op":"edit","items":[]});
+        let plan =
+            |steps| serde_json::from_value::<Compose>(serde_json::json!({"steps": steps})).unwrap();
+        assert!(check(&plan(vec![edit.clone(), compression.clone()])).is_ok());
+        assert!(check(&plan(vec![compression.clone(), edit])).is_err());
+        assert!(check(&plan(vec![compression.clone(), compression])).is_err());
     }
 
     #[test]

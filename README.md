@@ -7,8 +7,7 @@
 <p align="center"><em>Tus PDF, en tu equipo.</em></p>
 
 App de escritorio para Windows para trabajar con tus PDF: verlos, convertirlos, leer escaneos con
-OCR, organizarlos, editarlos, firmarlos, protegerlos, comprimirlos y archivarlos en PDF/A. Todo se
-procesa en tu equipo: ningún archivo ni dato de uso sale del dispositivo.
+OCR, organizarlos, editarlos, firmarlos, protegerlos, comprimirlos y archivarlos en PDF/A. El procesamiento es local. Microsoft Office está desactivado al iniciar la app.
 
 ## Herramientas
 
@@ -22,13 +21,39 @@ procesa en tu equipo: ningún archivo ni dato de uso sale del dispositivo.
 
 Los detalles y límites de cada una están más abajo.
 
+## Trabajar sin copias intermedias
+
+En Inicio puedes marcar herramientas como favoritas y buscarlas por tarea, por ejemplo
+«reducir peso» o «juntar documentos». Las favoritas guardan solo identificadores de herramientas.
+Al soltar varios tipos de archivo, elige el grupo con el que quieres empezar. Los PDF se abren
+en el visor y los demás archivos compatibles se añaden a sus herramientas. Puedes cancelar
+antes de cargarlos. El cuadro de revisión no convierte ni une automáticamente el lote.
+
+En **Inicio → Trabajar en sesión** abre un PDF una sola vez. Cambia de herramienta en la
+barra superior, ajusta sus opciones y pulsa **Aplicar a la sesión** (en el editor, **Aplicar
+cambios**). Cada paso vuelve al editor con el resultado. Puedes deshacer y rehacer pasos.
+Pulsa **Finalizar** en la barra de la sesión y elige una carpeta para crear una copia sin
+reemplazar el original. Si la unidad no admite enlaces físicos, elige una carpeta local NTFS.
+
+La sesión mantiene una copia temporal local y hasta 32 cambios, con un total de 2 GiB de
+historial. Cierra la sesión para descartar los temporales. No se recuperan al reiniciar.
+Si el PDF requiere contraseña de apertura, usa primero **Desbloquear**. Proteger, firmar con
+certificado, aplicar una redacción permanente, dividir y convertir a PDF/A, Office o imágenes
+exportan copias independientes. La sesión conserva la versión previa a esa exportación.
+
+En **Editar PDF** fuera de una sesión, organiza las páginas, añade texto, marcas o números y elige en **Finalizar**
+si quieres comprimir la copia. Puedes cambiar de pestaña y deshacer los cambios antes de pulsar
+**Guardar copia**. Si la compresión no reduce el tamaño, quítala y vuelve a guardar sin perder
+los demás cambios. La redacción permanente se aplica por separado de la compresión.
+Este borrador se limita al editor. Al salir, atiende el aviso de cambios pendientes.
+
 ## Privacidad
 
-- **100 % local.** Los archivos se procesan en tu equipo con motores incluidos en la app (PDFium,
-  LibreOffice, qpdf, Tesseract, libheif). Nada se sube a ningún servidor.
-- **Sin red.** La app no tiene telemetría, ni fuentes web, ni comprobación de actualizaciones, ni
-  descarga nada (tampoco idiomas de OCR: si quieres otro, lo añades tú). Detalles técnicos en
-  [«Sin red»](#sin-red).
+- **Motores locales por defecto.** Los archivos se procesan en tu equipo con motores incluidos en la app (PDFium,
+  LibreOffice, qpdf, Tesseract, libheif). Seraphin no sube documentos a un servidor. Si permites Microsoft Office en Ajustes, ese programa puede solicitar recursos vinculados a internet. El permiso termina al cerrar la app.
+- **Sin telemetría.** Seraphin incluye las fuentes y no comprueba actualizaciones. Los idiomas
+  adicionales del OCR se importan desde archivos locales. Consulta las [precauciones de red](#sin-red).
+  Las carpetas de destino sincronizadas dependen de la configuración del sistema.
 - El original nunca se modifica: cada herramienta guarda una copia nueva junto a él (o en la carpeta
   que elijas) sin sobrescribir nada.
 
@@ -40,7 +65,7 @@ Los detalles y límites de cada una están más abajo.
    `SHA256SUMS.txt`:
 
    ```powershell
-   Get-FileHash .\Seraphin-PDF_1.3.1_x64-setup.exe -Algorithm SHA256
+   Get-FileHash .\Seraphin-PDF_1.4.0_x64-setup.exe -Algorithm SHA256
    ```
 
 3. Ejecuta el instalador. **Aún no está firmado**, así que Windows SmartScreen puede decir que
@@ -162,7 +187,7 @@ Notas:
 
 ## Motores
 
-- **Automático:** para Office → PDF manda Microsoft Office si tiene licencia y pasa la prueba;
+- **Automático:** para Office → PDF manda Microsoft Office solo con tu permiso durante la sesión, licencia y prueba satisfactoria,
   si no, **LibreOffice** (empaquetado), que es el motor garantizado. Un `.txt`/`.csv`/`.tsv` que
   empieza por «<» se imprime como texto con LibreOffice.
 - **PDF → Word, Excel y PowerPoint:** con el **motor de Seraphin**, propio (extracción con PDFium y
@@ -170,18 +195,18 @@ Notas:
   solo al pedirlo («Reintentar con Word»); no admite PDF protegidos. LibreOffice no convierte
   PDF → Office (su importador usa Poppler, GPL, que no se empaqueta).
 - **PDF escaneados:** ver «OCR» más abajo.
-- **Microsoft Office** solo se usa si está instalado, hay una licencia activa (que no sea OneNote Free) y
-  una conversión de prueba funciona; el resultado se guarda en `<config>/office-probe.json` (≤ 7 días,
-  por versión de `WINWORD.EXE`; los fallos solo se recuerdan en memoria). Si la caché dice «listo», al
-  arrancar se vuelve a comprobar solo la licencia, en segundo plano; si caducó, pasa a «sin licencia».
-  «Volver a detectar» fuerza un sondeo nuevo. Las pruebas que conducen Office de verdad se saltan (con una línea `SKIP`) si la licencia
+- **Microsoft Office** se activa en Ajustes con «Permitir Office durante esta sesión».
+  Hasta entonces no se comprueba su licencia ni se inicia una conversión de prueba, incluso al
+  volver a detectar los motores. La comprobación se mantiene en memoria. Elige «Desactivar
+  Microsoft Office» tras terminar o cancelar las tareas para revocar el permiso.
+  Las pruebas que conducen Office de verdad se saltan (con una línea `SKIP`) si la licencia
   no está activa; con `SP_REQUIRE_OFFICE=1` fallan en vez de saltarse (igual que `SP_REQUIRE_LIBREOFFICE=1`).
 - **Limitación conocida:** cuando Microsoft Office es el motor activo, puede descargar contenido remoto
   (p. ej. campos `INCLUDEPICTURE`, o vínculos en `.doc`/`.xls`/`.ppt`/ODF). Se mitiga abriendo en solo
   lectura, sin actualizar vínculos (`UpdateLinks=0`), con macros desactivadas (`AutomationSecurity=3`) y,
   en `.docx`/`.xlsx`/`.pptx`, entregando a Office una copia sin relaciones externas (plantilla adjunta,
-  imágenes vinculadas…; los hipervínculos se conservan). Quien necesite garantía de «cero red» debe
-  fijar LibreOffice en Ajustes (lo dice también la pantalla de Ajustes).
+  imágenes vinculadas…; los hipervínculos se conservan). Para evitar esas solicitudes, mantén
+  Microsoft Office desactivado.
 - **Tiempo límite:** es por archivo (180 s por defecto, configurable); en un ZIP, cada entrada tiene el
   suyo y una que lo agota se omite con aviso, sin deshacer las demás. Con OCR el plazo corre para
   cada página.

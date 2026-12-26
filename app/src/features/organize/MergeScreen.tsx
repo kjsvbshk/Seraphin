@@ -1,3 +1,4 @@
+import { isSession } from "../session/store";
 import { ArrowDown, ArrowUp, GripVertical, Trash2 } from "lucide-react";
 import { useEffect, useState, type PointerEvent } from "react";
 import { Button } from "../../ui/Button";
@@ -95,7 +96,7 @@ export function MergeScreen() {
                     >
                       <ArrowDown size={14} aria-hidden="true" />
                     </Button>
-                    <Button size="sm" aria-label={`Quitar ${name}`} title="Quitar" onClick={() => remove("merge", item.id)}>
+                    <Button size="sm" aria-label={`Quitar ${name}`} title="Quitar" disabled={isSession(item.path)} onClick={() => remove("merge", item.id)}>
                       <Trash2 size={14} aria-hidden="true" />
                     </Button>
                   </div>
@@ -109,7 +110,7 @@ export function MergeScreen() {
         </p>
         <div className="mt-3 flex gap-2">
           <Button onClick={() => void addFromDialog("merge", true)}>Añadir PDF</Button>
-          {items.length > 0 && <Button onClick={() => clear("merge")}>Vaciar lista</Button>}
+          {items.length > 0 && !items.some((item) => isSession(item.path)) && <Button onClick={() => clear("merge")}>Vaciar lista</Button>}
         </div>
       </Card>
       </WorkspacePane>

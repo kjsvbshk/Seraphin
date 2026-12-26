@@ -353,8 +353,20 @@ impl JobQueue {
         self.events.subscribe()
     }
 
+    /// Incluye tareas pendientes y en ejecución. Para cambiar políticas, el llamante
+    /// debe serializar esta consulta con las nuevas admisiones.
+    pub fn is_idle(&self) -> bool {
+        lock(&self.jobs).is_empty()
+    }
+
     /// Encola la tarea y emite `Queued`.
     pub fn submit(&self, spec: JobSpec) -> JobId {
+        self.submit_with(spec, Arc::clone(&self.runner))
+    }
+
+    /// La misma cola y cancelación, con un ejecutor que conserva los recursos
+    /// privados de esta tarea hasta su terminación.
+    pub fn submit_with(&self, spec: JobSpec, runner: Arc<dyn JobRunner>) -> JobId {
         let id = JobId::new();
         let cancel = CancelToken::new();
         let wake = Arc::new(Notify::new());
@@ -373,7 +385,7 @@ impl JobQueue {
             spec,
             cancel,
             wake,
-            runner: Arc::clone(&self.runner),
+            runner,
             permits: Arc::clone(&self.permits),
             events: self.events.clone(),
             jobs: Arc::clone(&self.jobs),
@@ -422,6 +434,8 @@ struct Task {
 impl Task {
     async fn drive(self) {
         let event = self.execute().await;
+        // Suelta las reservas incluso en cancelaciones antes de tomar el turno.
+        drop(self.runner);
         lock(&self.jobs).remove(&self.id);
         let _ = self.events.send(event);
     }

@@ -8,11 +8,14 @@ vi.mock("../viewer/store", () => ({
 }));
 
 import { useImages } from "../images/store";
-import { handleDrop } from "./drop";
+import { useToPdf } from "../convert/store";
+import { handleDrop, resolveMixedDrop, useMixedDrop } from "./drop";
 import { useNav } from "./nav";
 
 beforeEach(() => {
   openPath.mockReset();
+  useToPdf.getState().clear();
+  resolveMixedDrop(null);
   useImages.getState().clear();
   useNav.setState({ screen: "home", pdfForImages: null, notice: null });
 });
@@ -55,6 +58,32 @@ describe("handleDrop", () => {
     handleDrop(["a.jpg"]);
     expect(useImages.getState().items.map((i) => i.path)).toEqual(["a.jpg"]);
     expect(useNav.getState().screen).toBe("images-to-pdf");
+  });
+
+  it("un lote mixto espera una decisión, conserva el orden y abre solo una pantalla", () => {
+    const paths = ["b.png", "a.pdf", "c.docx", "a.jpg", "x.exe"];
+    handleDrop(paths);
+    expect(useMixedDrop.getState().paths).toEqual(paths);
+    expect(useNav.getState().screen).toBe("home");
+    expect(openPath).not.toHaveBeenCalled();
+    expect(useImages.getState().items).toHaveLength(0);
+    resolveMixedDrop("to-pdf");
+    expect(useNav.getState().screen).toBe("to-pdf");
+    expect(openPath).toHaveBeenCalledWith("a.pdf");
+    expect(useImages.getState().items.map((i) => i.path)).toEqual(["b.png", "a.jpg"]);
+    expect(useToPdf.getState().items.map((i) => i.path)).toEqual(["c.docx"]);
+    expect(useMixedDrop.getState().paths).toEqual([]);
+  });
+
+  it("cancelar un lote mixto no carga archivos ni retiene rutas", () => {
+    handleDrop(["a.pdf", "b.png"]);
+    handleDrop(["c.docx"]);
+    expect(useMixedDrop.getState().paths).toEqual(["a.pdf", "b.png", "c.docx"]);
+    resolveMixedDrop(null);
+    expect(useMixedDrop.getState()).toEqual({ paths: [], actions: [] });
+    expect(openPath).not.toHaveBeenCalled();
+    expect(useImages.getState().items).toHaveLength(0);
+    expect(useToPdf.getState().items).toHaveLength(0);
   });
 
   it("no soportado: aviso", () => {

@@ -23,6 +23,7 @@ import { useNav } from "./nav";
 import { TOOLS } from "./tools";
 
 beforeEach(() => {
+  localStorage.removeItem("sp-favorite-tools");
   useNav.setState({ screen: "home", notice: null });
   useJobs.getState().reset();
 });
@@ -31,17 +32,28 @@ afterEach(cleanup);
 const todas = () => fireEvent.click(screen.getByRole("button", { name: "Todas" }));
 
 describe("Home", () => {
-  it("empieza en una categoría: sus herramientas caben sin bajar; las demás, a un clic", () => {
+  it("empieza en Todas con favoritas y permite elegir una categoría", () => {
     render(<Home />);
     const nav = screen.getByRole("navigation", { name: "Categorías" });
     const names = [...nav.querySelectorAll("button")].map((b) => b.textContent);
-    expect(names).toEqual(["Todas", "Convertir", "Organizar", "Editar", "Firmar y seguridad", "Comprimir"]);
-    expect(screen.getByRole("button", { name: "Convertir" })).toHaveAttribute("aria-pressed", "true");
+    expect(names).toEqual(["Todas", "Favoritas", "Convertir", "Organizar", "Editar", "Firmar y seguridad", "Comprimir"]);
+    expect(screen.getByRole("button", { name: "Todas" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("button", { name: "PDF a Word" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Unir" })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Organizar" }));
+    expect(screen.getByRole("button", { name: "Unir" })).toBeInTheDocument();
+    fireEvent.click(within(nav).getByRole("button", { name: "Organizar" }));
     expect(screen.getByRole("button", { name: "Unir" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "PDF a Word" })).not.toBeInTheDocument();
+  });
+
+  it("guarda solo identificadores de favoritas y permite recuperarlas al volver", () => {
+    const first = render(<Home />);
+    fireEvent.click(screen.getByRole("button", { name: "Favorita, PDF a Word" }));
+    expect(JSON.parse(localStorage.getItem("sp-favorite-tools") ?? "[]")).toContain("pdf-to-word");
+    first.unmount();
+    render(<Home />);
+    fireEvent.click(screen.getByRole("button", { name: "Favoritas" }));
+    expect(screen.getByRole("button", { name: "PDF a Word" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "PDF a Excel" })).not.toBeInTheDocument();
   });
 
   it("«Todas» muestra las 5 categorías; «PDF a PDF/A» ya está disponible", () => {
@@ -114,10 +126,10 @@ describe("Home", () => {
     expect(useNav.getState().imageFormat).toBe("png");
   });
 
-  it("la franja de soltar es corta y dice que todo se queda en el equipo", () => {
+  it("la franja de soltar explica el procesamiento local", () => {
     render(<Home />);
     const zone = screen.getByRole("region", { name: "Zona para soltar archivos" });
-    expect(zone).toHaveTextContent(/Todo se queda en tu equipo/);
+    expect(zone).toHaveTextContent(/trabajar en tu equipo/);
     expect(zone.textContent?.length ?? 0).toBeLessThan(200);
   });
 
@@ -165,13 +177,19 @@ describe("JobsPanel", () => {
 });
 
 describe("Home y capacidades", () => {
-  it("si ningún motor convierte a PDF desde imágenes, esa herramienta pasa a «Pronto»", () => {
+  it("si falta un motor, la herramienta explica el motivo sin perder el foco", () => {
     useCapabilities.setState({ caps: { sources: ["pdf"], targets: ["jpg", "png"], pairs: [
       { from: "pdf", to: "jpg", available: true, engine: "image", reason: null },
       { from: "pdf", to: "png", available: true, engine: "image", reason: null },
     ], engines: [] } });
     render(<Home />);
-    expect(screen.getByRole("button", { name: /Imágenes a PDF\s*Pronto/ })).toBeDisabled();
+    const tool = document.querySelector<HTMLButtonElement>('[data-tool="images-to-pdf"]');
+    expect(tool).toHaveAttribute("aria-disabled", "true");
+    expect(tool).toHaveAccessibleDescription(/motor compatible/);
+    tool?.focus();
+    expect(tool).toHaveFocus();
+    tool?.click();
+    expect(useNav.getState().screen).toBe("home");
     expect(screen.getByRole("button", { name: "PDF a PNG" })).toBeEnabled();
     useCapabilities.setState({ caps: null });
   });

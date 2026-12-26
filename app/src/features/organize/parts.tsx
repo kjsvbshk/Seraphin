@@ -1,3 +1,4 @@
+import { exportsCopy, isSession, useSession } from "../session/store";
 /** Piezas comunes de las pantallas de Organizar y de seguridad y ajustes. */
 
 import { CheckCircle2, CircleAlert } from "lucide-react";
@@ -105,6 +106,7 @@ export function SingleFileCard({
   guard?: (action: () => void) => void;
 }) {
   const inWorkspace = useWorkspace() !== null;
+  if (isSession(item?.path)) return item?.status === "error" ? <p role="alert">{item.error}</p> : null;
   // Primero se elige: cancelar el selector o elegir el mismo no cambia (ni pierde) nada.
   const choose = async () => {
     try {
@@ -174,6 +176,8 @@ export function OutputCard({
   beside?: string;
 }) {
   const inWorkspace = useWorkspace() !== null;
+  const active = useSession((s) => s.cursor !== null);
+  if (active) return null;
   const choose = async () => {
     try {
       const f = await pickFolder();
@@ -246,7 +250,7 @@ export function useTaskJob(version = "") {
     setSending(true);
     try {
       setSent({ id: await runJob(spec, titulo), version, stale: false });
-      useNav.getState().openJobs();
+      if (!useSession.getState().cursor) useNav.getState().openJobs();
     } catch (e) {
       useNav.getState().setNotice(errorText(e, "No se pudo iniciar la tarea."));
     } finally {
@@ -330,12 +334,13 @@ export function Actions({
   unavailable?: string;
 }) {
   const ready = engineReady(useCapabilities((s) => s.caps?.engines), "qpdf");
+  const tool = useSession((s) => s.cursor && s.tool);
   const why = ready ? reason : unavailable;
   const whyId = useId();
   const inWorkspace = useWorkspace() !== null;
   const button = (
     <Button variant="primary" aria-describedby={why ? whyId : undefined} disabled={why !== null || task.busy} onClick={onRun}>
-      {label}
+      {tool ? exportsCopy(tool) ? "Exportar copia…" : "Aplicar a la sesión" : label}
     </Button>
   );
   const whyText = why && (

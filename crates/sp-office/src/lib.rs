@@ -26,6 +26,6 @@ pub use license::{
 };
 pub use locate::locate_soffice;
 #[cfg(windows)]
-pub use msoffice::{MsOfficeEngine, run_script_for_test};
+pub use msoffice::{MsOfficeEngine, SessionOffice, run_script_for_test};
 pub use profile::write_profile;
 pub use soffice::run_soffice;

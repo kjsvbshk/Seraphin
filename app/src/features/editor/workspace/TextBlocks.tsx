@@ -5,7 +5,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { pageBlocks } from "../../../ipc/client";
-import type { EditableBlock, EditableText, TextEditSpec } from "../../../ipc/types";
+import type { EditableBlock, EditableText } from "../../../ipc/types";
 import { FOCUS_RING } from "../../../ui/focus";
 import { PAPER } from "../signature";
 import type { PlacedTextEdit } from "../store";
@@ -80,26 +80,6 @@ export function TextEditVisual({ edit, scale }: { edit: PlacedTextEdit; scale: n
       {edit.text}
     </div>
   );
-}
-
-/** El párrafo como viaja a Rust. */
-export function toTextEdit({ page, block, text }: PlacedTextEdit): TextEditSpec {
-  return {
-    page,
-    at: { x: block.x, y: block.y, w: block.w, h: block.h },
-    text,
-    glyphs: block.glyphs,
-    size: block.size,
-    color: block.color,
-    family: block.family,
-    bold: block.bold,
-    italic: block.italic,
-    // Justificado: a la izquierda y llenando el ancho.
-    align: block.align === "justify" ? "left" : block.align,
-    justify: block.align === "justify",
-    line_height: block.line_height,
-    baseline: block.baseline,
-  };
 }
 
 const START = 40;

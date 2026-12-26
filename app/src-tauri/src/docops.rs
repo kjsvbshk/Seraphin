@@ -358,13 +358,18 @@ const LIST_TIMEOUT: Duration = Duration::from_secs(120);
 /// Los campos de un formulario con lo que tienen; se lee fuera del hilo de la interfaz.
 #[tauri::command]
 pub async fn list_form_fields(
+    state: State<'_, crate::commands::AppState>,
     runner: State<'_, Arc<DocopsRunner>>,
     path: String,
     password: Option<String>,
 ) -> Result<Vec<Field>, SpError> {
+    let snapshot = state.documents.resolve(&path)?;
     let runner = Arc::clone(&runner);
     tauri::async_runtime::spawn_blocking(move || {
-        runner.form_fields(Path::new(&path), password.as_deref())
+        runner.form_fields(
+            snapshot.as_ref().map_or(Path::new(&path), |s| s.path()),
+            password.as_deref(),
+        )
     })
     .await
     .map_err(|e| SpError::with_detail(ErrorCode::EngineFailed, e.to_string()))?
@@ -373,13 +378,18 @@ pub async fn list_form_fields(
 /// Las anotaciones que se pueden quitar, con dónde se ven; se lee fuera del hilo de la interfaz.
 #[tauri::command]
 pub async fn list_annotations(
+    state: State<'_, crate::commands::AppState>,
     runner: State<'_, Arc<DocopsRunner>>,
     path: String,
     password: Option<String>,
 ) -> Result<Vec<Existing>, SpError> {
+    let snapshot = state.documents.resolve(&path)?;
     let runner = Arc::clone(&runner);
     tauri::async_runtime::spawn_blocking(move || {
-        runner.annotations(Path::new(&path), password.as_deref())
+        runner.annotations(
+            snapshot.as_ref().map_or(Path::new(&path), |s| s.path()),
+            password.as_deref(),
+        )
     })
     .await
     .map_err(|e| SpError::with_detail(ErrorCode::EngineFailed, e.to_string()))?
@@ -388,14 +398,20 @@ pub async fn list_annotations(
 /// Dónde está el texto de una página (líneas de palabras, en puntos del visor), sin el texto.
 #[tauri::command]
 pub async fn page_text_rects(
+    state: State<'_, crate::commands::AppState>,
     runner: State<'_, Arc<DocopsRunner>>,
     path: String,
     password: Option<String>,
     page: u32,
 ) -> Result<Vec<Vec<Box2>>, SpError> {
+    let snapshot = state.documents.resolve(&path)?;
     let runner = Arc::clone(&runner);
     tauri::async_runtime::spawn_blocking(move || {
-        runner.text_lines(Path::new(&path), password.as_deref(), page)
+        runner.text_lines(
+            snapshot.as_ref().map_or(Path::new(&path), |s| s.path()),
+            password.as_deref(),
+            page,
+        )
     })
     .await
     .map_err(|e| SpError::with_detail(ErrorCode::EngineFailed, e.to_string()))?

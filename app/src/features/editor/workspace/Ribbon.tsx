@@ -79,7 +79,7 @@ export function RibbonGroup({ label, children }: { label: string; children: Reac
   return (
     <div role="group" aria-label={label} className="flex shrink-0 flex-col items-center gap-1 border-r border-app-line px-2.5 last:border-r-0">
       <div className="flex h-8 items-center gap-0.5">{children}</div>
-      <span aria-hidden="true" className="text-[9px] font-semibold uppercase leading-none tracking-[0.14em] text-app-muted">
+      <span aria-hidden="true" className="text-xs font-semibold uppercase leading-none tracking-[0.14em] text-app-muted">
         {label}
       </span>
     </div>

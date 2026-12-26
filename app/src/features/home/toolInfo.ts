@@ -65,7 +65,7 @@ const INFO: Record<string, ToolInfo> = {
   "view-pdf": { icono: Eye, descripcion: "Abre un PDF para leerlo y elegir qué hacer." },
   forms: { icono: ClipboardList, descripcion: "Escribe en los campos de un formulario." },
   crop: { icono: Crop, descripcion: "Recorta los márgenes de las páginas." },
-  redact: { icono: EyeOff, descripcion: "Elimina para siempre lo que no debe verse." },
+  redact: { icono: EyeOff, descripcion: "Elimina datos de la copia al aplicar la redacción. Una figura solo los tapa." },
   watermark: { icono: Stamp, descripcion: "Un texto o una imagen sobre cada página." },
   "page-numbers": { icono: Hash, descripcion: "Escribe el número en todas las páginas." },
   sign: { icono: Signature, descripcion: "Dibuja, escribe o fotografía tu firma y colócala." },
@@ -87,9 +87,23 @@ export const plain = (text: string) =>
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase();
 
+/** Expresiones de uso cotidiano. Las coincidencias se buscan también sin acentos. */
+const INTENTIONS: Partial<Record<string, string[]>> = {
+  merge: ["juntar documentos", "juntar pdf", "combinar archivos"],
+  compress: ["reducir peso", "reducir tamaño", "hacer más pequeño", "enviar por correo"],
+  "delete-pages": ["quitar hojas", "eliminar páginas"],
+  split: ["separar hojas", "separar páginas"],
+  "images-to-pdf": ["foto a documento", "fotos a pdf", "convertir foto"],
+  "pdf-to-word": ["hacer editable", "pasar a word"],
+  "pdf-ocr": ["hacer editable", "escanear texto", "reconocer texto"],
+  redact: ["tapar datos", "ocultar información", "borrar datos personales"],
+  protect: ["poner contraseña", "poner clave"],
+};
+
 /** ¿Coincide la herramienta con lo buscado (en su nombre, su categoría o lo que hace)? */
 export function matchesTool(tool: { id: string; nombre: string; categoria: string }, query: string): boolean {
   const q = plain(query.trim());
   if (!q) return true;
-  return plain(`${tool.nombre} ${tool.categoria} ${toolInfo(tool.id).descripcion}`).includes(q);
+  return plain(`${tool.nombre} ${tool.categoria} ${toolInfo(tool.id).descripcion}`).includes(q)
+    || (INTENTIONS[tool.id]?.some((phrase) => plain(phrase).includes(q)) ?? false);
 }

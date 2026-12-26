@@ -182,10 +182,13 @@ fn cancel_running_job_emits_cancelled_not_failed() {
         }),
     );
     let mut rx = q.subscribe();
+    assert!(q.is_idle());
     let id = q.submit(spec("t"));
     started_rx.recv_timeout(WAIT).unwrap();
+    assert!(!q.is_idle());
     q.cancel(&id);
     let last = until_terminal(&mut rx, id).pop().unwrap();
+    assert!(q.is_idle());
     assert!(matches!(last, JobEvent::Cancelled { .. }), "{last:?}");
 }
 

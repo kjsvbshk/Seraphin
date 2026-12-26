@@ -1,3 +1,4 @@
+import { useSession } from "../session/store";
 /** Lo común de las pantallas del editor (Editar, Firmar, Redactar, Rellenar y Anotar). */
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
@@ -108,6 +109,12 @@ function closeWindow() {
 export function EditorGuard() {
   useEffect(() => {
     useNav.setState({ leaveGuard: (leave) => useEditor.getState().guard(leave) });
+    if (useSession.getState().cursor) {
+      return () => {
+        useNav.setState({ leaveGuard: null });
+        useEditor.getState().reset();
+      };
+    }
     let sent = false;
     const send = (unsaved: boolean) => {
       if (unsaved === sent) return;

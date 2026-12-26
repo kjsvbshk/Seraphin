@@ -2,6 +2,9 @@ import { Compass, Files, FolderOpen, Home as HomeIcon, ListChecks, Settings as S
 import { useEffect, useState } from "react";
 import { onFileDrop } from "./ipc/native";
 import { Home, openPdfDialog } from "./features/home/Home";
+import { SessionBar } from "./features/session/SessionBar";
+import { useSession } from "./features/session/store";
+import { MixedDropDialog } from "./features/home/MixedDropDialog";
 import { handleDrop } from "./features/home/drop";
 import { SettingsScreen } from "./features/convert/SettingsScreen";
 import { FromPdf } from "./features/convert/FromPdf";
@@ -125,7 +128,11 @@ export default function App() {
   }, [setNotice]);
 
   // Sin pestañas abiertas, el visor cede su lugar a Inicio.
-  const view = screen === "viewer" && !hasTabs ? "home" : screen;
+  const office = useCapabilities((s) => s.caps?.engines.find((e) => e.id === "ms_office"));
+  const session = useSession((s) => s.cursor);
+  const sessionTool = useSession((s) => s.tool);
+  const waiting = useSession((s) => s.waiting);
+  const view = session ? sessionTool : screen === "viewer" && !hasTabs ? "home" : screen;
   const guide = tourFor(view);
 
   // La primera vez, con la interfaz ya a la vista y en Inicio, la guía general sale sola.
@@ -143,6 +150,7 @@ export default function App() {
       <AppHeader
         actions={
           <>
+            {!session && <>
             <Button size="sm" aria-pressed={view === "home"} onClick={() => go("home")}>
               <HomeIcon size={14} aria-hidden="true" />
               Inicio
@@ -161,10 +169,16 @@ export default function App() {
               <FolderOpen size={14} aria-hidden="true" />
               Abrir PDF
             </Button>
+            {office && office.availability !== "disabled" && (
+              <span className="text-xs text-brand-cream" title="Microsoft Office puede descargar contenido vinculado. Cambia el permiso en Ajustes.">
+                Office permitido
+              </span>
+            )}
             <Button size="sm" data-tour="app-settings" aria-pressed={view === "settings"} onClick={() => go("settings")}>
               <SettingsIcon size={14} aria-hidden="true" />
               Ajustes
             </Button>
+            </>}
             <Button size="sm" data-tour="app-jobs" aria-pressed={jobsOpen} aria-controls="jobs-panel" onClick={toggleJobs}>
               <ListChecks size={14} aria-hidden="true" />
               Tareas{running > 0 ? ` (${running})` : ""}
@@ -182,9 +196,10 @@ export default function App() {
           </>
         }
       />
+      {session && <SessionBar />}
       <div className="flex min-h-0 flex-1">
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-          <main className="min-h-0 flex-1">
+          <main key={session?.revision} inert={waiting} className="min-h-0 flex-1">
             {view === "home" && <Home />}
             {view === "viewer" && <Viewer />}
             {view === "images-to-pdf" && <ImagesToPdf />}
@@ -220,6 +235,7 @@ export default function App() {
       </div>
       {guide && guide.id !== GENERAL.id && <TourOffer key={guide.id} tour={guide} />}
       <Tour />
+      <MixedDropDialog />
       {dragging && <DropOverlay />}
     </div>
   );

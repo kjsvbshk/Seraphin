@@ -1,3 +1,4 @@
+import { isSession } from "../session/store";
 import { CheckCircle2, CircleAlert } from "lucide-react";
 import { useId, useState } from "react";
 import { openPath, revealInFolder } from "../../ipc/client";
@@ -78,7 +79,7 @@ function OcrPdfScreen({ folder, setFolder }: { folder: string | null; setFolder:
         `PDF con OCR · ${fileName(pdf)}`,
       );
       setJobId(id);
-      useNav.getState().openJobs();
+      if (!isSession(pdf)) useNav.getState().openJobs();
     } catch (e) {
       fail(e, "No se pudo iniciar la tarea.");
     } finally {
@@ -103,7 +104,7 @@ function OcrPdfScreen({ folder, setFolder }: { folder: string | null; setFolder:
             <span className="min-w-0 truncate text-sm" title={pdf ?? undefined}>
               {pdf ? fileName(pdf) : <span className="text-app-muted">Suelta un PDF en la ventana o elígelo.</span>}
             </span>
-            <Button onClick={() => void choosePdf()}>Elegir PDF</Button>
+            {!isSession(pdf) && <Button onClick={() => void choosePdf()}>Elegir PDF</Button>}
           </div>
           {pending && <p className="mt-2 text-xs text-brand-cream-lo">{pending}</p>}
           {hasText && <p className="mt-2 text-xs text-brand-cream-lo">{ALREADY_TEXT}</p>}
@@ -118,7 +119,7 @@ function OcrPdfScreen({ folder, setFolder }: { folder: string | null; setFolder:
         <Card title="Opciones">
           <div className="grid gap-4">
             <LanguagePicker value={ocrLangs} onChange={setOcrLangs} />
-            <div className="flex items-center justify-between gap-3">
+            {!isSession(pdf) && <div className="flex items-center justify-between gap-3">
               <span className="min-w-0 truncate text-sm text-app-muted" title={folder ?? undefined}>
                 {folder ? `Guardar en ${folder}` : "Guardar junto al PDF"}
               </span>
@@ -132,7 +133,7 @@ function OcrPdfScreen({ folder, setFolder }: { folder: string | null; setFolder:
                   </Button>
                 )}
               </div>
-            </div>
+            </div>}
           </div>
         </Card>
 
@@ -202,7 +203,7 @@ function OcrPdfScreen({ folder, setFolder }: { folder: string | null; setFolder:
             disabled={!pdf || busy || running || blocked}
             onClick={() => void run()}
           >
-            Hacer OCR
+            {isSession(pdf) ? "Aplicar OCR a la sesión" : "Hacer OCR"}
           </Button>
         </WorkspaceAction>
         <WorkspaceStatus>

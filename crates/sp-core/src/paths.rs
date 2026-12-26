@@ -14,7 +14,7 @@ pub enum OutputTarget {
 }
 
 /// Carpeta, nombre base y generador de candidatos `<stem><suffix>[ (n)].<ext>`.
-fn candidates<'a>(
+pub(crate) fn candidates<'a>(
     input: &Path,
     suffix: &'a str,
     ext: &'a str,

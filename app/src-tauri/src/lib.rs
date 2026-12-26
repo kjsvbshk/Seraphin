@@ -18,6 +18,7 @@ pub mod pdf_actor;
 #[cfg(windows)]
 pub mod print_to_pdf;
 pub mod protocol;
+pub mod session;
 pub mod signature;
 pub mod thumbnail;
 
@@ -32,7 +33,7 @@ use sp_convert::{ConvertRunner, ImageEngine, OcrEngine, ReflowEngine, Registry};
 use sp_core::{JobEvent, JobQueue};
 use sp_ocr::Tesseract;
 #[cfg(windows)]
-use sp_office::MsOfficeEngine;
+use sp_office::SessionOffice;
 use sp_office::{LibreOfficeEngine, locate_soffice};
 use sp_pdf::PdfService;
 use std::path::{Path, PathBuf};
@@ -88,7 +89,7 @@ fn init_logging(app: &tauri::App) {
 /// `sp-heic`), entradas de un ZIP (`sp-zip`), HTML/EPUB (`sp-web`), Pages (`sp-pages`) las partes de documentos de Organizar (`sp-organize`) y las copias de Documento
 /// (`sp-docops`, que pueden ser copias descifradas) y las firmas generadas en la interfaz
 /// (`sp-docops-sig`).
-pub const DOCUMENT_TEMP_PREFIXES: [&str; 12] = [
+pub const DOCUMENT_TEMP_PREFIXES: [&str; 14] = [
     "sp-ocr",
     "sp-ocr-pdf",
     "sp-reflow",
@@ -100,6 +101,8 @@ pub const DOCUMENT_TEMP_PREFIXES: [&str; 12] = [
     "sp-pages",
     "sp-organize",
     "sp-docops",
+    "sp-session",
+    "sp-compose",
     signature::PREFIX,
 ];
 
@@ -204,28 +207,15 @@ fn start(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     registry.register(Arc::new(WebViewEngine::new(Arc::new(
         print_to_pdf::WebView2Printer::new(app.handle().clone()),
     ))));
-    // Microsoft Office (solo Windows): solo si está instalado y con licencia activa (el sondeo,
-    // que puede tardar unos segundos la primera vez, se guarda en `<config>/office-probe.json`).
+    // El registro conoce los formatos de Office, pero no lo detecta sin consentimiento.
     #[cfg(windows)]
-    let ms_office = Arc::new(MsOfficeEngine::detect(app.path().app_config_dir().ok()));
+    let ms_office = Arc::new(SessionOffice::default());
     #[cfg(windows)]
     registry.register(Arc::clone(&ms_office) as Arc<dyn sp_convert::ConversionEngine>);
     let sources = Arc::new(RwLock::new(registry.source_formats()));
     let registry = Arc::new(registry);
-    // Primer sondeo de motores fuera del arranque: la interfaz no espera a OSPP/Word.
-    // Si Office salió «listo» de la caché de otra sesión, se vuelve a mirar solo la licencia
-    // (sin conversión de prueba): si caducó, pasa a «sin licencia» y se refresca el registro.
     let probing = Arc::clone(&registry);
-    #[cfg(windows)]
-    let rechecking = Arc::clone(&ms_office);
-    std::thread::spawn(move || {
-        probing.refresh();
-        #[cfg(windows)]
-        if rechecking.recheck_license() {
-            tracing::info!("la licencia de Microsoft Office ya no está activa");
-            probing.refresh();
-        }
-    });
+    std::thread::spawn(move || probing.refresh());
 
     let convert = ConvertRunner::new(Arc::clone(&registry), Arc::new(pdf.clone()));
     // qpdf (proceso aparte, ruta fija dentro del paquete). Si falta, la app arranca y solo las
@@ -239,7 +229,8 @@ fn start(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let qpdf_ready = organize.available();
     tracing::info!(found = qpdf_ready, "qpdf");
     let runner = RoutingRunner::new(Arc::new(convert), Arc::new(organize), docops);
-    let queue = Arc::new(JobQueue::new(JOB_WORKERS, Arc::new(runner)));
+    let runner: Arc<dyn sp_core::JobRunner> = Arc::new(runner);
+    let queue = Arc::new(JobQueue::new(JOB_WORKERS, runner.clone()));
     let allowed = Arc::new(PathAllowlist::default());
 
     // Suscripción antes de gestionar el estado: ninguna tarea puede encolarse antes.
@@ -266,11 +257,15 @@ fn start(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     }));
 
     app.manage(AppState {
+        runner,
+        documents: session::Documents::default(),
         pdf,
         queue,
         registry,
         #[cfg(windows)]
         ms_office,
+        #[cfg(windows)]
+        admission: Arc::default(),
         sources,
         allowed,
         tess,
@@ -316,6 +311,13 @@ pub fn run() {
         })
         .setup(setup)
         .invoke_handler(tauri::generate_handler![
+            session::session_open,
+            session::session_status,
+            session::session_undo,
+            session::session_redo,
+            session::session_apply,
+            session::session_finalize,
+            session::session_close,
             commands::open_document,
             commands::close_document,
             commands::page_text,
@@ -327,6 +329,7 @@ pub fn run() {
             commands::image_thumbnail,
             commands::get_capabilities,
             commands::refresh_engines,
+            commands::set_office_access,
             ocr_commands::text_status,
             ocr_commands::ocr_languages,
             ocr_commands::import_ocr_language,
@@ -344,6 +347,11 @@ pub fn run() {
         .expect("error while running tauri application")
         .run(|app, event| {
             // Al salir no se sueltan los estados: las firmas temporales se borran aquí.
+            if let tauri::RunEvent::Exit = event
+                && let Some(state) = app.try_state::<AppState>()
+            {
+                state.documents.clear();
+            }
             if let tauri::RunEvent::Exit = event
                 && let Some(store) = app.try_state::<Arc<signature::SignatureStore>>()
             {

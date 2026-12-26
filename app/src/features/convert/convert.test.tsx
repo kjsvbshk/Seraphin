@@ -12,6 +12,7 @@ vi.mock("../../ipc/client", () => ({
   submitJob: vi.fn(async () => "job-new"),
   getCapabilities: vi.fn(),
   refreshEngines: vi.fn(),
+  setOfficeAccess: vi.fn(),
   cancelJob: vi.fn(async () => undefined),
   openPath: vi.fn(async () => undefined),
   revealInFolder: vi.fn(async () => undefined),
@@ -21,7 +22,7 @@ vi.mock("../../ipc/client", () => ({
 }));
 vi.mock("./licenses", () => ({ loadLicenses: vi.fn(async () => "Licencia MIT de ejemplo") }));
 
-import { refreshEngines, submitJob } from "../../ipc/client";
+import { refreshEngines, setOfficeAccess, submitJob } from "../../ipc/client";
 import type { Capabilities } from "../../ipc/types";
 import { useCapabilities } from "../capabilities/store";
 import { useNav } from "../home/nav";
@@ -32,7 +33,7 @@ import { ToPdf } from "./ToPdf";
 import { useSettings } from "./settings";
 import { useToPdf } from "./store";
 
-const caps = (officeAvailability: "ready" | "unlicensed" | "missing"): Capabilities => ({
+const caps = (officeAvailability: "disabled" | "ready" | "unlicensed" | "missing"): Capabilities => ({
   sources: ["docx"],
   targets: ["pdf"],
   pairs: [{ from: "docx", to: "pdf", available: true, engine: "libre_office", reason: null }],
@@ -114,10 +115,10 @@ describe("Ajustes", () => {
     expect(screen.getByRole("radio", { name: "LibreOffice" })).toBeEnabled();
   });
 
-  it("avisa de que Office puede descargar contenido vinculado y LibreOffice no", () => {
+  it("avisa del contenido remoto antes de permitir Office", () => {
     useCapabilities.setState({ caps: caps("ready") });
     render(<SettingsScreen />);
-    expect(screen.getByText("Office puede descargar contenido vinculado de internet; LibreOffice no.")).toBeInTheDocument();
+    expect(screen.getByText(/Microsoft Office puede descargar contenido vinculado/)).toBeInTheDocument();
   });
 
   it("modo ms_office guardado con Office no disponible: avisa bajo la opción", () => {
@@ -127,12 +128,38 @@ describe("Ajustes", () => {
     expect(screen.getByText(/Las conversiones fallarán hasta que Office tenga licencia/)).toBeInTheDocument();
   });
 
-  it("con licencia se puede elegir y el ajuste se guarda", () => {
+  it("con permiso y licencia se puede elegir solo para esta sesión", () => {
     useCapabilities.setState({ caps: caps("ready") });
     render(<SettingsScreen />);
     fireEvent.click(screen.getByRole("radio", { name: "Microsoft Office" }));
     expect(useSettings.getState().engineMode).toBe("ms_office");
-    expect(JSON.parse(localStorage.getItem("sp-settings") ?? "{}")).toMatchObject({ engineMode: "ms_office" });
+    expect(JSON.parse(localStorage.getItem("sp-settings") ?? "{}")).toMatchObject({ engineMode: "auto" });
+  });
+
+  it("activa Office solo tras consentimiento y al revocarlo restaura automático", async () => {
+    useCapabilities.setState({ caps: caps("disabled") });
+    vi.mocked(setOfficeAccess).mockResolvedValueOnce(caps("ready")).mockResolvedValueOnce(caps("disabled"));
+    render(<SettingsScreen />);
+    const choice = screen.getByRole("radio", { name: /Microsoft Office/ });
+    expect(choice).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: /Permitir Office/ }));
+    await waitFor(() => expect(choice).toBeEnabled());
+    fireEvent.click(choice);
+    fireEvent.click(screen.getByRole("button", { name: /Desactivar Microsoft Office/ }));
+    await waitFor(() => expect(choice).toBeDisabled());
+    expect(useSettings.getState().engineMode).toBe("auto");
+    expect(vi.mocked(setOfficeAccess).mock.calls).toEqual([[true], [false]]);
+  });
+
+  it("ignora una detección anterior si se ha revocado el permiso de Office", async () => {
+    let complete!: (result: Capabilities) => void;
+    vi.mocked(refreshEngines).mockReturnValueOnce(new Promise((resolve) => (complete = resolve)));
+    const pending = useCapabilities.getState().refresh();
+    vi.mocked(setOfficeAccess).mockResolvedValueOnce(caps("disabled"));
+    await useCapabilities.getState().allowOffice(false);
+    complete(caps("ready"));
+    await pending;
+    expect(useCapabilities.getState().caps).toEqual(caps("disabled"));
   });
 
   it("«Volver a detectar» muestra carga y luego el estado nuevo", async () => {

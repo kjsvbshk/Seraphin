@@ -1,3 +1,5 @@
+import { useSession } from "../session/store";
+import { create } from "zustand";
 import { useCapabilities } from "../capabilities/store";
 import { useToPdf } from "../convert/store";
 import { isWatermarkImage, useWatermarkImage } from "../docops/options";
@@ -7,11 +9,53 @@ import { addPdfs, addToList } from "../organize/parts";
 import { acceptsMany, useOrganize } from "../organize/store";
 import { pathKey, useViewer } from "../viewer/store";
 import { isEditorScreen, isPdfListScreen, useNav } from "./nav";
-import { routeDrop } from "./route";
+import { routeDrop, type DropAction } from "./route";
+
+type Destination = "viewer" | "images-to-pdf" | "to-pdf";
+
+export function destination(action: DropAction): Destination | null {
+  if (action.kind === "unsupported") return null;
+  if (action.kind === "open-pdf") return "viewer";
+  return action.toolId;
+}
+
+/** Solo memoria y solo hasta resolver la elección. Mantiene el orden de entrada. */
+export const useMixedDrop = create<{ paths: string[]; actions: DropAction[] }>(() => ({ paths: [], actions: [] }));
+
+export function resolveMixedDrop(first: Destination | null): void {
+  const { actions } = useMixedDrop.getState();
+  useMixedDrop.setState({ paths: [], actions: [] });
+  if (!first || !actions.some((action) => destination(action) === first)) return;
+  // Un solo cambio de pantalla. Si el usuario conserva un borrador, no alterar ninguna lista.
+  useNav.getState().go(first, () => {
+    for (const action of actions) {
+      switch (destination(action)) {
+        case "viewer":
+          for (const path of action.paths) void useViewer.getState().openPath(path);
+          break;
+        case "images-to-pdf":
+          useImages.getState().add(action.paths);
+          break;
+        case "to-pdf":
+          useToPdf.getState().add(action.paths);
+          break;
+      }
+    }
+    useNav.getState().setNotice("Cada grupo está en su herramienta. Puedes cambiar de herramienta desde Inicio.");
+  });
+}
 
 /** Aplica el resultado de soltar archivos sobre la ventana, estés en la pantalla que estés. */
 export function handleDrop(paths: string[]): void {
   const nav = useNav.getState();
+  const { cursor, waiting } = useSession.getState();
+  if (waiting) return;
+  const pending = useMixedDrop.getState().paths;
+  if (pending.length) {
+    const combined = [...pending, ...paths];
+    useMixedDrop.setState({ paths: combined, actions: routeDrop(combined, useCapabilities.getState().caps) });
+    return;
+  }
   // Los avisos se ponen al final: cambiar de pantalla cierra el que hubiera.
   const notices: string[] = [];
   let image: string | undefined;
@@ -26,7 +70,18 @@ export function handleDrop(paths: string[]): void {
       rest = paths.filter((p) => !isWatermarkImage(p));
     }
   }
-  for (const action of routeDrop(rest, useCapabilities.getState().caps)) {
+  const actions = routeDrop(rest, useCapabilities.getState().caps);
+  if (cursor && rest.length && (!(nav.screen === "merge" || nav.screen === "organize") ||
+      actions.some((action) => action.kind !== "open-pdf"))) {
+    nav.setNotice("Usa Unir u Organizar para añadir otros PDF a esta sesión.");
+    return;
+  }
+  // Una imagen de sello o marca no cuenta como otra herramienta de destino.
+  if (actions.filter((action) => destination(action) !== null).length > 1) {
+    useMixedDrop.setState({ paths, actions: routeDrop(paths, useCapabilities.getState().caps) });
+    return;
+  }
+  for (const action of actions) {
     switch (action.kind) {
       case "open-pdf":
         if (isEditorScreen(nav.screen) || nav.screen === "forms" || nav.screen === "digital-sign") {
@@ -61,11 +116,9 @@ export function handleDrop(paths: string[]): void {
         break;
       case "tool":
         if (action.toolId === "to-pdf") {
-          useToPdf.getState().add(action.paths);
-          nav.go("to-pdf");
+          nav.go("to-pdf", () => useToPdf.getState().add(action.paths));
         } else {
-          useImages.getState().add(action.paths);
-          nav.go("images-to-pdf");
+          nav.go("images-to-pdf", () => useImages.getState().add(action.paths));
         }
         break;
       case "unsupported":

@@ -6,6 +6,11 @@ beforeEach(() => {
 });
 
 describe("useSettings", () => {
+  it("una preferencia antigua de Office no implica consentimiento", async () => {
+    localStorage.setItem("sp-settings", JSON.stringify({ engineMode: "ms_office", timeoutSec: 240 }));
+    const { readSettings } = await import("./settings");
+    expect(readSettings()).toMatchObject({ engineMode: "auto", timeoutSec: 240 });
+  });
   it("por defecto: automático y 180 s", async () => {
     const { useSettings } = await import("./settings");
     expect(useSettings.getState().engineMode).toBe("auto");

@@ -84,13 +84,16 @@ impl PathAllowlist {
 
 /// Estado gestionado por Tauri.
 pub struct AppState {
+    pub runner: Arc<dyn sp_core::JobRunner>,
+    pub documents: crate::session::Documents,
     pub pdf: PdfHandle,
     pub queue: Arc<JobQueue>,
     pub registry: Arc<Registry>,
-    /// Motor de Microsoft Office (su sondeo guardado se descarta al volver a detectar). Solo
-    /// Windows.
+    /// Serializa admisiones y cambios de consentimiento sin retener el bloqueo al convertir.
     #[cfg(windows)]
-    pub ms_office: Arc<sp_office::MsOfficeEngine>,
+    pub admission: Arc<Mutex<()>>,
+    #[cfg(windows)]
+    pub ms_office: Arc<sp_office::SessionOffice>,
     /// Formatos que algún motor registrado sabe leer; las entradas de `submit_job` deben ser de
     /// estos. Se recalcula en `refresh_engines`.
     pub sources: Arc<RwLock<Vec<Format>>>,
@@ -278,13 +281,19 @@ pub async fn open_document(
     path: String,
     password: Option<String>,
 ) -> Result<DocInfo, SpError> {
-    let canon = validate_input_path(Path::new(&path), &[Format::Pdf])?;
+    let snapshot = state.documents.resolve(&path)?;
+    let canon = validate_input_path(
+        snapshot.as_ref().map_or(Path::new(&path), |s| s.path()),
+        &[Format::Pdf],
+    )?;
     let pdf = state.pdf.clone();
     let target = canon.clone();
     let info = tauri::async_runtime::spawn_blocking(move || pdf.open(&target, password))
         .await
         .map_err(join_err)??;
-    state.allowed.allow_doc(&info.doc_id, canon);
+    if snapshot.is_none() {
+        state.allowed.allow_doc(&info.doc_id, canon);
+    }
     Ok(info)
 }
 
@@ -334,6 +343,17 @@ pub async fn submit_job(
         .map_err(join_err)??;
     // Las imágenes de editar y firmar (las firmas entre ellas) no se borran mientras viva la tarea.
     let images = crate::docops::held_images(&spec);
+    #[cfg(windows)]
+    let _admission = state.admission.try_lock().map_err(|_| office_busy())?;
+    #[cfg(windows)]
+    if spec.options.get("engine_mode").and_then(Value::as_str) == Some("ms_office")
+        && !state.ms_office.enabled()
+    {
+        return Err(SpError::with_user_detail(
+            ErrorCode::EngineUnavailable,
+            "Para utilizar Microsoft Office, actívalo en Ajustes.",
+        ));
+    }
     let id = state.queue.submit(spec).to_string();
     if !images.is_empty() {
         signatures.hold(&id, &images);
@@ -341,34 +361,103 @@ pub async fn submit_job(
     Ok(id)
 }
 
-/// Formatos de origen y destino, y disponibilidad de cada par; la interfaz se construye con esto.
-#[tauri::command]
-pub async fn get_capabilities(state: State<'_, AppState>) -> Result<Capabilities, SpError> {
-    let registry = Arc::clone(&state.registry);
-    let qpdf = state.qpdf_ready;
-    tauri::async_runtime::spawn_blocking(move || {
-        with_digital_sign(with_qpdf(registry.capabilities(), qpdf))
-    })
-    .await
-    .map_err(join_err)
+#[cfg(windows)]
+fn office_busy() -> SpError {
+    SpError::with_user_detail(
+        ErrorCode::EngineUnavailable,
+        "Espera a que terminen las tareas o cancélalas antes de cambiar el acceso a Office.",
+    )
 }
 
-/// Vuelve a detectar los motores (p. ej. tras instalar LibreOffice) y devuelve las capacidades.
-#[tauri::command]
-pub async fn refresh_engines(state: State<'_, AppState>) -> Result<Capabilities, SpError> {
+#[derive(Clone, Copy)]
+enum Probe {
+    Cached,
+    Refresh,
+    #[cfg(windows)]
+    Office(bool),
+}
+
+async fn capabilities(state: State<'_, AppState>, probe: Probe) -> SpResult<Capabilities> {
     let registry = Arc::clone(&state.registry);
     let sources = Arc::clone(&state.sources);
-    #[cfg(windows)]
-    let ms_office = Arc::clone(&state.ms_office);
     let qpdf = state.qpdf_ready;
+    #[cfg(windows)]
+    let (office, admission, queue) = (
+        Arc::clone(&state.ms_office),
+        Arc::clone(&state.admission),
+        Arc::clone(&state.queue),
+    );
     tauri::async_runtime::spawn_blocking(move || {
-        // El usuario pide volver a detectar (p. ej. acaba de activar Office): sondeo forzado.
         #[cfg(windows)]
-        ms_office.probe_forced();
-        with_digital_sign(with_qpdf(refresh_capabilities(&registry, &sources), qpdf))
+        let _guard = if let Probe::Office(enabled) = probe {
+            let guard = admission.try_lock().map_err(|_| office_busy())?;
+            if !queue.is_idle() {
+                return Err(office_busy());
+            }
+            office.set_enabled(enabled);
+            Some(guard)
+        } else {
+            None
+        };
+        #[cfg(windows)]
+        if matches!(probe, Probe::Refresh) {
+            office.refresh_if_enabled();
+        }
+        let mut caps = if matches!(probe, Probe::Cached) {
+            registry.capabilities()
+        } else {
+            refresh_capabilities(&registry, &sources)
+        };
+        mark_office_access(&mut caps, {
+            #[cfg(windows)]
+            {
+                office.enabled()
+            }
+            #[cfg(not(windows))]
+            {
+                false
+            }
+        });
+        Ok(with_digital_sign(with_qpdf(caps, qpdf)))
     })
     .await
-    .map_err(join_err)
+    .map_err(join_err)?
+}
+
+fn mark_office_access(caps: &mut Capabilities, enabled: bool) {
+    if !enabled && let Some(engine) = caps.engines.iter_mut().find(|e| e.id == "ms_office") {
+        engine.availability = "disabled".into();
+        engine.detail = None;
+    }
+}
+
+#[tauri::command]
+pub async fn get_capabilities(state: State<'_, AppState>) -> SpResult<Capabilities> {
+    capabilities(state, Probe::Cached).await
+}
+
+#[tauri::command]
+pub async fn refresh_engines(state: State<'_, AppState>) -> SpResult<Capabilities> {
+    capabilities(state, Probe::Refresh).await
+}
+
+/// Elección explícita para esta ejecución. Nunca se restaura desde preferencias antiguas.
+#[tauri::command]
+pub async fn set_office_access(
+    state: State<'_, AppState>,
+    enabled: bool,
+) -> SpResult<Capabilities> {
+    #[cfg(windows)]
+    {
+        capabilities(state, Probe::Office(enabled)).await
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (state, enabled);
+        Err(unsupported(
+            "Microsoft Office solo está disponible en Windows",
+        ))
+    }
 }
 
 #[tauri::command]

@@ -7,6 +7,7 @@
 import { create } from "zustand";
 import type {
   AnnotationMark,
+  CompressLevel,
   EditableBlock,
   NumberFormat,
   NumberMargin,
@@ -99,6 +100,7 @@ interface Snapshot {
   layout: PageSlot[] | null;
   watermark: WatermarkSettings | null;
   numbers: NumberSettings | null;
+  compression: CompressLevel | null;
 }
 
 const snapshot = (s: Snapshot): Snapshot => ({
@@ -108,6 +110,7 @@ const snapshot = (s: Snapshot): Snapshot => ({
   layout: s.layout,
   watermark: s.watermark,
   numbers: s.numbers,
+  compression: s.compression,
 });
 
 /** Pasos que se pueden deshacer. */
@@ -128,6 +131,7 @@ interface EditorState {
   /** La marca de agua y los números que llevará la copia, si los lleva. */
   watermark: WatermarkSettings | null;
   numbers: NumberSettings | null;
+  compression: CompressLevel | null;
   /** Estados anteriores, del más viejo al más reciente. */
   past: Snapshot[];
   /** Estados deshechos, el siguiente a rehacer al final. */
@@ -158,6 +162,7 @@ interface EditorState {
   setLayout: (layout: PageSlot[], from: number[]) => void;
   /** `typing`: es parte de lo que se está escribiendo (se junta con lo anterior en un solo paso). */
   setWatermark: (watermark: WatermarkSettings | null, typing?: boolean) => void;
+  setCompression: (level: CompressLevel | null) => void;
   setNumbers: (numbers: NumberSettings | null) => void;
   addMark: (page: number, mark: AnnotationMark) => void;
   /** Reescribe un párrafo del PDF; con su mismo texto, deja de estar editado. */
@@ -189,12 +194,12 @@ interface EditorState {
 }
 
 export const isDirty = (
-  s: Pick<EditorState, "items" | "marks" | "textEdits" | "layout" | "watermark" | "numbers" | "revision" | "applied" | "unsaved">,
+  s: Pick<EditorState, "items" | "marks" | "textEdits" | "layout" | "watermark" | "numbers" | "compression" | "revision" | "applied" | "unsaved">,
 ) => s.unsaved || (hasWork(s) && s.revision !== s.applied);
 
 /** Hay algo que llevar a una copia. */
-export const hasWork = (s: Pick<EditorState, "items" | "marks" | "textEdits" | "layout" | "watermark" | "numbers">) =>
-  s.items.length > 0 || s.marks.length > 0 || s.textEdits.length > 0 || s.layout !== null || s.watermark !== null || s.numbers !== null;
+export const hasWork = (s: Pick<EditorState, "items" | "marks" | "textEdits" | "layout" | "watermark" | "numbers" | "compression">) =>
+  s.items.length > 0 || s.marks.length > 0 || s.textEdits.length > 0 || s.layout !== null || s.watermark !== null || s.numbers !== null || s.compression !== null;
 
 const FORM_CHANGES = "escrito en el formulario";
 
@@ -208,6 +213,7 @@ const none = {
   layout: null,
   watermark: null,
   numbers: null,
+  compression: null,
   past: [],
   future: [],
   selectedId: null,
@@ -330,6 +336,10 @@ export const useEditor = create<EditorState>((set, get) => {
     setWatermark(watermark, typing = false) {
       if (same(get().watermark, watermark)) return;
       commit(get().items, { watermark }, typing ? "watermark" : undefined);
+    },
+
+    setCompression(compression) {
+      if (get().compression !== compression) commit(get().items, { compression });
     },
 
     setNumbers(numbers) {

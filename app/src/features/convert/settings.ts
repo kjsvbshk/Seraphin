@@ -17,7 +17,8 @@ export interface Settings {
   ocrLangs: string[];
 }
 
-const MODES: readonly EngineMode[] = ["auto", "libre_office", "ms_office"];
+// El permiso para usar Office termina con el proceso, incluso al migrar preferencias.
+const MODES: readonly EngineMode[] = ["auto", "libre_office"];
 
 /** Acota el tiempo límite al rango que acepta Rust (30–1800 s); no numérico → valor por defecto. */
 export function clampTimeout(value: number): number {
@@ -54,7 +55,7 @@ export function readSettings(): Settings {
 
 function persist(s: Settings): void {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ engineMode: s.engineMode, timeoutSec: s.timeoutSec, ocrLangs: s.ocrLangs }));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ engineMode: s.engineMode === "ms_office" ? "auto" : s.engineMode, timeoutSec: s.timeoutSec, ocrLangs: s.ocrLangs }));
   } catch {
     /* sin almacenamiento: el ajuste solo vale para esta sesión */
   }

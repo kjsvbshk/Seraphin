@@ -1,3 +1,4 @@
+import { isSession } from "../session/store";
 import { CheckCircle2, CircleAlert } from "lucide-react";
 import { useState } from "react";
 import { openPath, revealInFolder } from "../../ipc/client";
@@ -118,7 +119,7 @@ function FromPdfScreen({ folder, setFolder }: FolderProps) {
         },
       );
       setJobId(id);
-      useNav.getState().openJobs();
+      if (!isSession(pdf)) useNav.getState().openJobs();
     } catch (e) {
       fail(e, "No se pudo iniciar la tarea.");
     } finally {
@@ -178,7 +179,7 @@ function FromPdfScreen({ folder, setFolder }: FolderProps) {
             <span className="min-w-0 truncate text-sm" title={pdf ?? undefined}>
               {pdf ? fileName(pdf) : <span className="text-app-muted">Suelta un PDF en la ventana o elígelo.</span>}
             </span>
-            <Button onClick={() => void choosePdf()}>Elegir PDF</Button>
+            {!isSession(pdf) && <Button onClick={() => void choosePdf()}>Elegir PDF</Button>}
           </div>
         </Card>
 
@@ -212,7 +213,7 @@ function FromPdfScreen({ folder, setFolder }: FolderProps) {
             {useOcr && <LanguagePicker value={ocrLangs} onChange={setOcrLangs} />}
             <div className="flex items-center justify-between gap-3">
               <span className="min-w-0 truncate text-sm text-app-muted" title={folder ?? undefined}>
-                {folder ? `Guardar en ${folder}` : "Guardar junto al PDF"}
+                {folder ? `Guardar en ${folder}` : isSession(pdf) ? "Elegir carpeta al exportar" : "Guardar junto al PDF"}
               </span>
               <div className="flex shrink-0 gap-2">
                 <Button size="sm" onClick={() => void chooseFolder()}>
@@ -220,7 +221,7 @@ function FromPdfScreen({ folder, setFolder }: FolderProps) {
                 </Button>
                 {folder && (
                   <Button size="sm" onClick={() => setFolder(null)}>
-                    Junto al original
+                    {isSession(pdf) ? "Preguntar al exportar" : "Junto al original"}
                   </Button>
                 )}
               </div>

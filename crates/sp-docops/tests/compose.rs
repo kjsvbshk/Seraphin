@@ -212,3 +212,84 @@ fn cancelled_leaves_nothing() {
 
     assert_eq!(error.code, ErrorCode::Cancelled);
 }
+
+#[test]
+fn session_keeps_real_pdf_steps_private_until_delivery() {
+    use sp_core::session::document::{Change, CheckPdf, Document};
+    use sp_core::{JobOutcome, JobRunner, JobSpec, OutputTarget, SpResult};
+    use std::sync::{Arc, Mutex};
+
+    struct Engine(sp_organize::Qpdf);
+    impl JobRunner for Engine {
+        fn run(&self, job: &JobSpec, ctx: &JobCtx) -> SpResult<JobOutcome> {
+            let request = sp_docops::Request {
+                input: &job.inputs[0],
+                password: None,
+                images: &[],
+                pdfium: common::pdfium(),
+                certificate: None,
+            };
+            sp_docops::run(
+                &self.0,
+                &compose(job.options.clone()),
+                &request,
+                &job.output,
+                ctx,
+            )
+        }
+    }
+    impl CheckPdf for Engine {
+        fn check(&self, path: &std::path::Path) -> SpResult<()> {
+            assert_eq!(read(path, None).text.len(), 3);
+            Ok(())
+        }
+    }
+    let engine = Arc::new(Engine(qpdf_or_skip!()));
+    let dir = dir();
+    let input = write(&dir.path().join("informe.pdf"), &spec(3));
+    let before = std::fs::read(&input).unwrap();
+    let doc = Arc::new(Mutex::new(Document::open(&input).unwrap()));
+    let mut job = JobSpec {
+        tool: "docops".into(),
+        inputs: vec![],
+        options: json!(null),
+        output: OutputTarget::NextToInput,
+    };
+    let ctx = common::ctx();
+    for op in [
+        json!({"op":"edit", "items":[text(2,"SESION")]}),
+        json!({"op":"page_numbers","position":"bottom_center","margin":"medium","format":"of_total"}),
+    ] {
+        let cursor = doc.lock().unwrap().cursor();
+        job.inputs = vec![
+            doc.lock()
+                .unwrap()
+                .resolve(&cursor.handle)
+                .unwrap()
+                .path()
+                .to_owned(),
+        ];
+        job.options = op;
+        let change = Change::apply(
+            doc.clone(),
+            cursor.status.revision,
+            engine.clone(),
+            engine.clone(),
+        )
+        .unwrap();
+        assert!(change.run(&job, &ctx).unwrap().outputs.is_empty());
+        assert_eq!(common::listing(dir.path()), ["informe.pdf"]);
+        assert!(doc.lock().unwrap().resolve(&cursor.handle).is_err());
+    }
+    let rev = doc.lock().unwrap().cursor().status.revision;
+    let earlier = doc.lock().unwrap().undo(rev).unwrap();
+    assert!(!read(doc.lock().unwrap().current().unwrap().path(), None).text[1].contains("2 de 3"));
+    doc.lock().unwrap().redo(earlier.status.revision).unwrap();
+    let finish = Change::finish(doc.clone(), rev, dir.path().to_owned()).unwrap();
+    let out = finish.run(&job, &ctx).unwrap();
+    assert_eq!(out.outputs.len(), 1);
+    assert_eq!(name(&out.outputs[0]), "informe-final.pdf");
+    let pages = read(&out.outputs[0], None);
+    assert!(pages.text[1].contains("SESION") && pages.text[1].contains("2 de 3"));
+    assert_eq!(std::fs::read(input).unwrap(), before);
+}

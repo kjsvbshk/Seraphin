@@ -626,7 +626,7 @@ describe("Editar: espacio de trabajo", () => {
     await openEdit();
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Editar PDF");
     expect(button("Archivo")).toBeInTheDocument();
-    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Inicio", "Insertar", "Página", "Proteger", "Vista"]);
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Inicio", "Insertar", "Página", "Proteger", "Vista", "Finalizar"]);
     expect(screen.getByRole("group", { name: "Historial" })).toBeInTheDocument();
     expect(screen.getByRole("group", { name: "Vista" })).toBeInTheDocument();
     await tab("Inicio");
@@ -1114,6 +1114,49 @@ describe("Editar: marca de agua y números en la misma copia", () => {
     await click("Marca de agua");
     expect(button("Guardar copia")).toBeDisabled();
     expect(screen.getByText("Escribe el texto de la marca de agua.")).toBeInTheDocument();
+  });
+
+  it("edita, numera y comprime al final sin generar resultados intermedios", async () => {
+    await openEdit();
+    await tab("Finalizar");
+    const level = () => screen.getByRole("combobox", { name: "Compresión" });
+    fireEvent.change(level(), { target: { value: "strong" } });
+    await click("Deshacer");
+    expect(level()).toHaveValue("none");
+    await click("Rehacer");
+    expect(level()).toHaveValue("strong");
+    await tab("Página");
+    await click("Números de página");
+    expect(submitJob).not.toHaveBeenCalled();
+    await click("Guardar copia");
+    expect(sent()).toEqual({ op: "compose", steps: [NUMBERS, { op: "compress", level: "strong" }] });
+    expect(submitJob).toHaveBeenCalledTimes(1);
+  });
+
+  it("Finalizar permite elegir destino y cancelar sin perder el borrador", async () => {
+    const { pickFolder } = await import("../../ipc/native");
+    vi.mocked(pickFolder).mockResolvedValueOnce(null).mockResolvedValueOnce("D:/salida");
+    await openEdit();
+    await tab("Finalizar");
+    fireEvent.change(screen.getByRole("combobox", { name: "Compresión" }), { target: { value: "normal" } });
+    await click("Guardar en otra carpeta…");
+    expect(submitJob).not.toHaveBeenCalled();
+    await click("Guardar en otra carpeta…");
+    expect(lastSpec().output).toEqual({ folder: "D:/salida" });
+    expect(sent()).toEqual({ op: "compose", steps: [{ op: "compress", level: "normal" }] });
+  });
+
+  it("si falla la compresión se puede quitar y volver a guardar la numeración", async () => {
+    await openEdit();
+    await tab("Página");
+    await click("Números de página");
+    await tab("Finalizar");
+    fireEvent.change(screen.getByRole("combobox", { name: "Compresión" }), { target: { value: "normal" } });
+    await click("Guardar copia");
+    act(() => handler?.({ kind: "failed", id: "job-1", error: { code: "unsupported", message: "No se redujo.", detail: null } }));
+    await click("Quitar compresión y conservar los cambios");
+    await click("Guardar copia");
+    expect(sent()).toEqual({ op: "compose", steps: [NUMBERS] });
   });
 
   it("los números de página viajan como paso y se ven en la página", async () => {

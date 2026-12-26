@@ -6,7 +6,7 @@ import { docExtensions } from "../convert/formats";
 
 export type DropAction =
   | { kind: "open-pdf"; paths: string[] }
-  | { kind: "tool"; toolId: string; paths: string[] }
+  | { kind: "tool"; toolId: "to-pdf" | "images-to-pdf"; paths: string[] }
   | { kind: "unsupported"; paths: string[] };
 
 export function extOf(path: string): string {

@@ -1,3 +1,4 @@
+import { isSession } from "../session/store";
 import { useEffect, useState } from "react";
 import type { OutputTarget } from "../../ipc/types";
 import { pickFolder, pickPdfs } from "../../ipc/native";
@@ -72,7 +73,7 @@ export function PdfToImages() {
           }
         },
       );
-      useNav.getState().openJobs();
+      if (!isSession(pdf)) useNav.getState().openJobs();
     } catch (e) {
       setNotice(e instanceof Error ? e.message : "No se pudo iniciar la tarea.");
     } finally {
@@ -101,7 +102,7 @@ export function PdfToImages() {
             <span className="min-w-0 truncate text-sm" title={pdf ?? undefined}>
               {pdf ? fileName(pdf) : <span className="text-app-muted">Suelta un PDF en la ventana o elígelo.</span>}
             </span>
-            <Button onClick={() => void choosePdf()}>Elegir PDF</Button>
+            {!isSession(pdf) && <Button onClick={() => void choosePdf()}>Elegir PDF</Button>}
           </div>
         </Card>
 
@@ -148,7 +149,7 @@ export function PdfToImages() {
             )}
             <div className="flex items-center justify-between gap-3">
               <span className="min-w-0 truncate text-sm text-app-muted" title={folder ?? undefined}>
-                {folder ? `Guardar en ${folder}` : "Guardar junto al PDF"}
+                {folder ? `Guardar en ${folder}` : isSession(pdf) ? "Elegir carpeta al exportar" : "Guardar junto al PDF"}
               </span>
               <div className="flex shrink-0 gap-2">
                 <Button size="sm" onClick={() => void chooseFolder()}>
@@ -156,7 +157,7 @@ export function PdfToImages() {
                 </Button>
                 {folder && (
                   <Button size="sm" onClick={() => setFolder(null)}>
-                    Junto al original
+                    {isSession(pdf) ? "Preguntar al exportar" : "Junto al original"}
                   </Button>
                 )}
               </div>

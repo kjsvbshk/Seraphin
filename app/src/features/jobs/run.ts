@@ -1,6 +1,7 @@
 import type { UnlistenFn } from "@tauri-apps/api/event";
 import { onJobEvent, submitJob } from "../../ipc/client";
 import type { EngineMode, JobSpec, SpErrorPayload } from "../../ipc/types";
+import { applySession, isSession, useSession } from "../session/store";
 import { useJobs } from "./store";
 
 let listening: Promise<UnlistenFn> | null = null;
@@ -23,6 +24,8 @@ export async function runJob(
   retryOf?: string,
 ): Promise<string> {
   await ensureJobsListener();
+  if (spec.inputs.some(isSession)) return applySession(spec, titulo);
+  if (!retryOf && useSession.getState().cursor) throw new Error("Incluye el PDF de la sesión para continuar.");
   const id = await submitJob(spec);
   useJobs.getState().register(id, titulo, onDone, { spec, onFailed, retryOf });
   return id;

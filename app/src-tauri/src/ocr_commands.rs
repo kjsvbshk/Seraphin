@@ -74,7 +74,11 @@ pub async fn text_status(
     path: String,
     password: Option<String>,
 ) -> Result<TextStatus, SpError> {
-    let canon = validate_input_path(Path::new(&path), &[Format::Pdf])?;
+    let snapshot = state.documents.resolve(&path)?;
+    let canon = validate_input_path(
+        snapshot.as_ref().map_or(Path::new(&path), |s| s.path()),
+        &[Format::Pdf],
+    )?;
     let pdf = state.pdf.clone();
     // El turno se reserva aquí, en orden de llegada: las detecciones anteriores se cortan.
     let ticket = pdf.begin_text_status();

@@ -314,7 +314,7 @@ export interface PairCapability {
 /** Estado de un motor de conversión registrado. */
 export interface EngineStatus {
   id: string;
-  availability: "ready" | "missing" | "unlicensed" | "failed";
+  availability: "disabled" | "ready" | "missing" | "unlicensed" | "failed";
   /** Texto técnico (qué falta o por qué falló); no mostrar tal cual. */
   detail: string | null;
 }
@@ -363,5 +363,5 @@ export type SignatureBox =
 /** Un paso de `compose`: una operación de las que se pueden encadenar, con sus imágenes. */
 export type ComposeStep = (
   | { op: "edit"; items: PlacedElement[] }
-  | Extract<DocOperation, { op: "edit_text" | "watermark" | "page_numbers" | "annotate" | "apply_redactions" }>
+  | Extract<DocOperation, { op: "edit_text" | "watermark" | "page_numbers" | "annotate" | "apply_redactions" | "compress" }>
 ) & { images?: number[] };

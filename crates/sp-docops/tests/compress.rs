@@ -317,6 +317,29 @@ fn size(path: &Path) -> u64 {
 // --- Lo que se comprime ------------------------------------------------------------------------
 
 #[test]
+fn editor_numbers_then_compresses_only_the_final_copy() {
+    let q = qpdf_or_skip!();
+    let tmp = tempfile::tempdir().unwrap();
+    let source = one_image(tmp.path(), rgb_flate("foto", 1500, 1500));
+    let original = fs::read(&source).unwrap();
+    let operation: DocOp = serde_json::from_value(serde_json::json!({
+        "op": "compose",
+        "steps": [
+            {"op":"page_numbers","position":"bottom_center","margin":"medium","format":"number","start":1},
+            {"op":"compress","level":"normal"}
+        ]
+    })).unwrap();
+
+    let result = exec(&q, &operation, &source, None).unwrap();
+    let out = output(&result);
+    assert_eq!(result.outputs.len(), 1);
+    assert_eq!(fs::read_dir(tmp.path()).unwrap().count(), 2);
+    assert_eq!(fs::read(&source).unwrap(), original);
+    assert!(size(out) < size(&source));
+    assert!(read(out, None).text[0].contains('1'));
+}
+
+#[test]
 fn large_photo_shrinks_and_keeps_page_count() {
     let q = qpdf_or_skip!();
     for image in [
