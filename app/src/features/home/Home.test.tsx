@@ -45,6 +45,19 @@ describe("Home", () => {
     expect(screen.queryByRole("button", { name: "PDF a Word" })).not.toBeInTheDocument();
   });
 
+  it("la estrella pertenece a su tarjeta y marcarla no abre la herramienta", () => {
+    render(<Home />);
+    const card = screen.getByRole("button", { name: "PDF a Word" });
+    const star = within(card.parentElement!).getByRole("button", { name: "Favorita, PDF a Word" });
+    expect(card).not.toContainElement(star);
+    fireEvent.click(star);
+    expect(star).toHaveAttribute("aria-pressed", "true");
+    expect(useNav.getState().screen).toBe("home");
+    expect(screen.getByRole("button", { name: "Favorita, PDF a Excel" })).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(star);
+    expect(star).toHaveAttribute("aria-pressed", "false");
+  });
+
   it("guarda solo identificadores de favoritas y permite recuperarlas al volver", () => {
     const first = render(<Home />);
     fireEvent.click(screen.getByRole("button", { name: "Favorita, PDF a Word" }));

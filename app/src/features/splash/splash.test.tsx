@@ -9,6 +9,8 @@ beforeEach(() => useStartup.setState({ ready: false }));
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 const splash = () => screen.getByRole("status", { name: "Iniciando Seraphin PDF" });
@@ -66,6 +68,51 @@ describe("SplashScreen", () => {
     rerender(<SplashScreen ready onDone={onDone} />);
     expect(splash().className).toContain("splash--exit");
     expect(screen.queryByText("Preparando…")).toBeNull();
+    endAnimation(splash());
+    expect(onDone).toHaveBeenCalledTimes(1);
+  });
+
+  it("mide el destino al terminar la entrada y corrige el recorrido al redimensionar", () => {
+    let resize = () => {};
+    const disconnect = vi.fn();
+    vi.stubGlobal("ResizeObserver", class {
+      constructor(measure: () => void) { resize = measure; }
+      observe() {}
+      disconnect = disconnect;
+    });
+    vi.stubGlobal("matchMedia", () => ({ matches: false }));
+    const { container, unmount } = render(
+      <>
+        <img data-splash-target="" alt="" />
+        <SplashScreen ready onDone={() => {}} />
+      </>,
+    );
+    const source = container.querySelector(".splash__emblem")!;
+    const target = container.querySelector("img")!;
+    vi.spyOn(source, "getBoundingClientRect").mockReturnValue(new DOMRect(400, 200, 200, 200));
+    vi.spyOn(target, "getBoundingClientRect").mockReturnValue(new DOMRect(16, 8, 24, 24));
+    expect(splash()).not.toHaveAttribute("data-dock");
+    endAnimation(splash());
+    expect(splash()).toHaveAttribute("data-dock");
+    expect(splash().style.getPropertyValue("--dock-x")).toBe("-472px");
+    expect(splash().style.getPropertyValue("--dock-y")).toBe("-280px");
+    expect(splash().style.getPropertyValue("--dock-scale")).toBe("0.12");
+    vi.mocked(source.getBoundingClientRect).mockReturnValue(new DOMRect(600, 200, 200, 200));
+    resize();
+    expect(splash().style.getPropertyValue("--dock-x")).toBe("-672px");
+    unmount();
+    expect(disconnect).toHaveBeenCalled();
+  });
+
+  it("con movimiento reducido conserva la entrada y el fundido sin desplazar el logo", () => {
+    vi.stubGlobal("matchMedia", () => ({ matches: true }));
+    const onDone = vi.fn();
+    const { container } = render(<><img data-splash-target="" alt="" /><SplashScreen ready onDone={onDone} /></>);
+    vi.spyOn(container.querySelector("img")!, "getBoundingClientRect").mockReturnValue(new DOMRect(16, 8, 24, 24));
+    vi.spyOn(container.querySelector(".splash__emblem")!, "getBoundingClientRect").mockReturnValue(new DOMRect(200, 300, 200, 200));
+    endAnimation(splash());
+    expect(splash()).not.toHaveAttribute("data-dock");
+    expect(splash().className).toContain("splash--exit");
     endAnimation(splash());
     expect(onDone).toHaveBeenCalledTimes(1);
   });

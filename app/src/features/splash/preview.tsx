@@ -2,6 +2,7 @@
 // reproducirla, congelarla en un instante y probar la espera y la salida. No necesita Tauri.
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import ReactDOM from "react-dom/client";
+import { AppHeader } from "../../ui/AppHeader";
 import { Button } from "../../ui/Button";
 import { SplashScreen } from "./SplashScreen";
 import "../../styles/tokens.css";
@@ -14,6 +15,7 @@ function Preview() {
   const stage = useRef<HTMLDivElement>(null);
   const [run, setRun] = useState(0);
   const [ready, setReady] = useState(false);
+  const [finished, setFinished] = useState(false);
   const [frozenAt, setFrozenAt] = useState<number | null>(null);
 
   /** Pausa todas las animaciones del telón y las lleva al instante `ms`. */
@@ -27,6 +29,7 @@ function Preview() {
 
   const replay = useCallback((isReady: boolean) => {
     setFrozenAt(null);
+    setFinished(false);
     setReady(isReady);
     setRun((n) => n + 1);
   }, []);
@@ -43,10 +46,11 @@ function Preview() {
       <div ref={stage} className={"relative min-h-0 flex-1 overflow-hidden" + (frozenAt === null ? "" : " preview-frozen")} style={{ transform: "translateZ(0)" }}>
         {/* Congelada, el aviso de espera (que sale por tiempo real) no pinta nada. */}
         <style>{".preview-frozen .splash__status { visibility: hidden; }"}</style>
+        <AppHeader />
         <p className="flex h-full items-center justify-center text-sm text-app-muted">
           Aquí aparece la interfaz al terminar la salida.
         </p>
-        <SplashScreen key={run} ready={ready} onDone={() => undefined} />
+        {!finished && <SplashScreen key={run} ready={ready} onDone={() => setFinished(true)} />}
       </div>
       <div className="flex flex-wrap items-center gap-2 border-t border-app-line bg-app-panel px-4 py-2">
         <Button size="sm" variant="primary" onClick={() => replay(true)}>

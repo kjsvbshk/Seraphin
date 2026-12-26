@@ -6,6 +6,17 @@
 
 <p align="center"><em>Tus PDF, en tu equipo.</em></p>
 
+<p align="center">
+  <a href="#descargar-e-instalar-windows"><img alt="Windows 10 y 11 x64" src="https://img.shields.io/badge/Windows-10%20%7C%2011%20x64-722f38?style=flat-square"></a>
+  <a href="Cargo.toml"><img alt="Rust" src="https://img.shields.io/badge/Rust-efdfbb?style=flat-square&amp;logo=rust&amp;logoColor=5a252c"></a>
+  <a href="app/src-tauri/Cargo.toml"><img alt="Tauri 2" src="https://img.shields.io/badge/Tauri-2-722f38?style=flat-square&amp;logo=tauri&amp;logoColor=efdfbb"></a>
+  <a href="LICENSE"><img alt="Licencia GPL-3.0 o posterior" src="https://img.shields.io/badge/licencia-GPL--3.0%2B-722f38?style=flat-square"></a>
+  <a href="https://github.com/kjsvbshk/Seraphin/releases/latest"><img alt="Descargar la última versión estable" src="https://img.shields.io/github/v/release/kjsvbshk/Seraphin?style=flat-square&amp;label=descargar&amp;color=722f38"></a>
+  <a href="https://github.com/kjsvbshk/Seraphin/actions/workflows/ci.yml"><img alt="Estado de las pruebas" src="https://img.shields.io/github/actions/workflow/status/kjsvbshk/Seraphin/ci.yml?branch=main&amp;style=flat-square&amp;label=pruebas"></a>
+  <a href="#privacidad"><img alt="Procesamiento local" src="https://img.shields.io/badge/procesamiento-local-722f38?style=flat-square"></a>
+  <a href="#descargar-e-instalar-windows"><img alt="Gratis" src="https://img.shields.io/badge/Gratis-efdfbb?style=flat-square"></a>
+</p>
+
 App de escritorio para Windows para trabajar con tus PDF: verlos, convertirlos, leer escaneos con
 OCR, organizarlos, editarlos, firmarlos, protegerlos, comprimirlos y archivarlos en PDF/A. El procesamiento es local. Microsoft Office está desactivado al iniciar la app.
 
@@ -65,7 +76,7 @@ Este borrador se limita al editor. Al salir, atiende el aviso de cambios pendien
    `SHA256SUMS.txt`:
 
    ```powershell
-   Get-FileHash .\Seraphin-PDF_1.4.0_x64-setup.exe -Algorithm SHA256
+   Get-FileHash .\Seraphin-PDF_1.4.1_x64-setup.exe -Algorithm SHA256
    ```
 
 3. Ejecuta el instalador. **Aún no está firmado**, así que Windows SmartScreen puede decir que
@@ -184,6 +195,20 @@ Notas:
   `SP_REQUIRE_LIBREOFFICE=1`. `SP_CORPUS_VERBOSE=1` lista en la consola las palabras que faltan.
   La misma comprobación como test (lento, ~2 min; marcado `#[ignore]`): `cargo test -p sp-corpus -- --ignored`.
 - Licencias de terceros: ver [«Licencias»](#licencias).
+
+### Iconos y arranque
+
+El original es [favicon.svg](seraphin-favicon/favicon.svg). Para regenerar los recursos de
+escritorio desde la raíz, ejecuta `pnpm -C app tauri icon ../seraphin-favicon/favicon.svg --output ../target/seraphin-icons`.
+Copia los archivos de nivel superior a `app/src-tauri/icons/`. El ejecutable de Windows utiliza
+`icon.ico` con varios tamaños y esquinas transparentes.
+
+Para comparar las seis propuestas de inicio, abre [la galería local](docs/inicios-seraphin.html)
+en un navegador desde el repositorio descargado. Las teclas 1 a 6 eligen una propuesta.
+La galería funciona sin conexión. Los enlaces a Mobbin son opcionales.
+La app conserva la animación «El despertar» y termina con la transición 06, «A inicio».
+Cuando la aplicación está lista, el logo se desplaza hasta la cabecera. Con movimiento
+reducido se mantiene el fundido original.
 
 ## Motores
 

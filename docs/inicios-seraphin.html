@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Seis inicios · Seraphin PDF</title>
+<link rel="icon" href="../seraphin-favicon/favicon.svg">
+<style>
+@font-face{font-family:Inter;src:url(../app/src/assets/fonts/inter-latin-400-normal.woff2)}
+@font-face{font-family:Archivo;font-weight:800;src:url(../app/src/assets/fonts/archivo-latin-800-normal.woff2)}
+@font-face{font-family:Mono;font-weight:700;src:url(../app/src/assets/fonts/space-mono-latin-700-normal.woff2)}
+@font-face{font-family:Playfair;font-style:italic;src:url(../app/src/assets/fonts/playfair-display-latin-500-italic.woff2)}
+:root{color-scheme:dark;--wine:#722f38;--deep:#5a252c;--cream:#efdfbb;--ink:#0b0b0d;--muted:#bbafb6;--line:#393139;--paper:#f2e7d0;font:15px Inter,system-ui;color:#ece7ea;background:var(--ink)}
+*{box-sizing:border-box}
+body{max-width:1440px;margin:auto;padding:0 clamp(16px,4vw,72px) 24px}
+header,footer,.controls,.info{display:flex;align-items:center;gap:16px}
+header,footer{justify-content:space-between;padding:20px 0}
+header{border-bottom:1px solid var(--line)}
+header strong{display:flex;align-items:center;gap:12px}
+.mono,.tag,time,header,footer{font:bold 12px Mono,monospace;letter-spacing:.085em}
+.tag,footer,header span{color:var(--muted)}
+h1,h2,p{margin:0}
+h1{font:800 clamp(30px,3.7vw,56px)/1 Archivo,system-ui;letter-spacing:-.045em;margin:26px 0}
+em{font:italic 1.03em Playfair,Georgia;color:var(--cream)}
+main{display:grid;grid-template-columns:minmax(0,1fr) clamp(245px,24vw,325px);gap:clamp(16px,2vw,35px)}
+button,select{background:none;color:inherit;font:inherit;cursor:pointer;border:1px solid var(--line);border-radius:8px;padding:9px 12px}
+button:hover,select:hover{background:#241e24}
+button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid var(--cream);outline-offset:4px}
+button[aria-pressed=true]{background:#301f24;border-color:#a35a64;color:var(--cream)}
+button.primary{background:var(--cream);color:var(--ink);min-width:106px;font:bold 14px Inter,system-ui}
+button.primary:hover{background:#d8c79a}
+select{background:#171419}
+a{color:var(--cream);text-underline-offset:3px}
+.controls{margin:17px 0;gap:12px;flex-wrap:wrap}
+input{accent-color:var(--cream);min-width:70px;flex:1;cursor:pointer}
+time{color:var(--cream);letter-spacing:0;font-variant-numeric:tabular-nums}
+.info{align-items:baseline;border-top:1px solid var(--line);padding:18px 0}
+h2{font:800 24px Archivo,system-ui;letter-spacing:-.02em;white-space:nowrap}
+p{line-height:1.6;color:#c7bbc1;max-width:64ch}
+nav{display:flex;flex-direction:column;gap:8px}
+nav button{display:flex;align-items:center;gap:13px;text-align:left;flex:1 1 auto}
+nav span{display:block}
+nav .tag{font-size:11px;margin-top:5px}
+nav .thumb{position:relative;background:var(--bg);overflow:hidden;width:30%;max-width:86px;aspect-ratio:1.55;border-radius:5px;display:grid;place-items:center}
+.thumb img{width:34%;position:relative}
+.thumb[data-id="2"] img{transform:rotate(-8deg);box-shadow:3px 3px 0 var(--deep)}
+.thumb[data-id="3"] img{transform:translateX(-65%) scale(.65)}
+.thumb[data-id="3"]:after{content:"SERAPHIN";position:absolute;left:43%;font:bold 6px Mono,monospace;color:var(--cream)}
+.thumb[data-id="4"]:before{content:"";width:52%;aspect-ratio:1;position:absolute;border:1px solid #efdfbb88;border-radius:50%}
+.thumb[data-id="5"] img{width:58%}
+.thumb[data-id="6"] img{width:20%;transform:translate(-145%,-65%)}
+.thumb[data-id="6"]:after{content:"";width:61%;height:29%;border:1px dashed var(--cream);position:absolute;bottom:15%}
+footer{border-top:1px solid var(--line);margin-top:8px;flex-wrap:wrap;text-transform:uppercase;font-size:11px}
+#stage{container-type:inline-size;isolation:isolate;overflow:hidden;position:relative;width:100%;aspect-ratio:16/9;border-radius:12px;background:var(--bg);box-shadow:0 0 0 1px #efdfbb26;perspective:1400px}
+#stage:fullscreen{width:100vw;height:100vh;border-radius:0;cursor:pointer}
+#stage:after{position:absolute;content:"";inset:0;pointer-events:none;opacity:.064;background:url("data:image/svg+xml,%3Csvg viewBox='0 0 160 160' width='160' height='160' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='grain'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.78' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23grain)'/%3E%3C/svg%3E")}
+#stage>*{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%)}
+#seal{width:13.5cqw;aspect-ratio:1;filter:drop-shadow(0 1cqw 2cqw #0b0b0d26)}
+#seal>*{transform-box:view-box;transform-origin:center}
+#name{font:700 2.25cqw Mono,monospace;color:var(--cream);letter-spacing:.18em;white-space:nowrap}
+#stage[data-id="2"] #name{color:var(--deep)}
+#stage[data-id="5"] #name{color:var(--ink)}
+.page{border-radius:.65cqw;width:12cqw;height:15cqw;box-shadow:0 .6cqw 2cqw #5a252c33;background:var(--paper);transform-origin:0 50%;border:1px solid #722f3824}
+.ring{border-radius:50%;width:24cqw;aspect-ratio:1;border:1px solid #efdfbb52}
+.ring:after{content:"";position:absolute;top:50%;left:100%;height:.52cqw;width:.52cqw;border-radius:50%;background:var(--cream);transform:translate(-50%,-50%);box-shadow:0 0 1.4cqw var(--cream)}
+#rule{width:1px;height:6.5cqw;background:var(--cream)}
+#home{width:100%;height:100%;padding:2cqw 3cqw;background:var(--ink);color:var(--cream);font:800 2.2cqw Archivo,sans-serif}
+#home .top{border-bottom:1px solid var(--line);padding:0 0 1.5cqw 5cqw}
+#home .drop{border:1px dashed #8f3d47;margin:4cqw 0 2cqw;text-align:center;padding:5cqw 0;font-size:3.1cqw;border-radius:1cqw}
+.drop small{display:block;font:400 1.65cqw Inter,sans-serif;margin-top:.8cqw;color:var(--muted)}
+#home .tools{display:flex;gap:1.1cqw}
+.tools span{font:400 1.65cqw Inter,sans-serif;border:1px solid var(--line);border-radius:.7cqw;padding:1.7cqw;background:#1c191e;flex:1}
+@media(max-width:850px){main{grid-template-columns:1fr}nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}nav button{padding:9px;gap:8px;font-size:14px}.info{flex-wrap:wrap;gap:5px}.controls{gap:7px}.controls button,.controls select{font-size:13px;padding:9px}header,footer{font-size:10px}}
+@media(max-width:540px){#seek{order:-1;flex-basis:100%}time{font-size:11px}nav .tag{font-size:10px}nav button{font-size:13px}.thumb[data-id="3"]:after{font-size:3px}header span{display:none}}
+</style>
+</head>
+<body>
+<header><strong><img src="../seraphin-favicon/favicon.svg" width="32" alt=""> SERAPHIN PDF</strong><span>ESTUDIO DE MOVIMIENTO &nbsp; / &nbsp; 01 — 06</span></header>
+<h1>Seis formas de <em>empezar</em></h1>
+<main>
+<section aria-label="Reproductor de propuestas">
+  <div id="stage" aria-hidden="true">
+    <div id="home"><div class="top">Seraphin PDF</div><div class="drop">Suelta tus archivos <em>aquí</em><small>Elige una herramienta para trabajar en tu equipo.</small></div><div class="tools"><span>Editar PDF</span><span>Unir PDF</span><span>Firmar</span><span>Comprimir</span></div></div>
+    <div class="page"></div><div class="page"></div><div class="page"></div>
+    <div class="ring"></div><div class="ring"></div><div id="rule"></div>
+    <!-- SVG original de seraphin-favicon/favicon.svg. Se anima cada elemento sin cambiar el trazado. -->
+    <svg id="seal" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="Seraphin">
+  <rect width="32" height="32" rx="7" fill="#722f38"/>
+  <!-- simplified seraphim wings -->
+  <path fill="#efdfbb" d="M12.4 15.2C9.8 12.8 6.7 10.6 3.1 10.1c1.1 2.1 2.5 3.8 4.3 5.1-1.8-.2-3.7-.1-5.3.4 1.8 1.5 3.7 2.3 5.8 2.5-1.3.4-2.6 1-3.7 1.9 2.5.7 5 .1 7-1.6.5-.5.9-1 1.2-1.5Z"/>
+  <path fill="#efdfbb" d="M19.6 15.2c2.6-2.4 5.7-4.6 9.3-5.1-1.1 2.1-2.5 3.8-4.3 5.1 1.8-.2 3.7-.1 5.3.4-1.8 1.5-3.7 2.3-5.8 2.5 1.3.4 2.6 1 3.7 1.9-2.5.7-5 .1-7-1.6-.5-.5-.9-1-1.2-1.5Z"/>
+  <!-- eye -->
+  <path fill="#efdfbb" d="M5.9 16c3.1-4 6.6-5.9 10.1-5.9s7 1.9 10.1 5.9c-3.1 4-6.6 5.9-10.1 5.9S9 20 5.9 16Z"/>
+  <circle cx="16" cy="16" r="4.5" fill="#722f38"/>
+  <circle cx="16" cy="16" r="2.2" fill="#efdfbb"/>
+  <circle cx="16.8" cy="15.2" r="0.8" fill="#722f38"/>
+  <!-- subtle celestial points -->
+  <path fill="#efdfbb" d="m16 3.3.55 1.65 1.65.55-1.65.55L16 7.7l-.55-1.65-1.65-.55 1.65-.55Z"/>
+  <path fill="#efdfbb" d="m16 24.3.45 1.35 1.35.45-1.35.45L16 27.9l-.45-1.35-1.35-.45 1.35-.45Z"/>
+</svg>
+    <div id="name">SERAPHIN</div>
+  </div>
+  <div class="controls">
+    <button class="primary" id="play">Reproducir</button>
+    <input type="range" min="0" value="0" step="1" id="seek" aria-label="Posición de la animación">
+    <time id="stamp"></time>
+    <select id="speed" aria-label="Velocidad"><option value="1">1×</option><option value=".5">0,5×</option><option value=".25">0,25×</option></select>
+    <button id="full" aria-label="Pantalla completa" title="Pantalla completa">⛶</button>
+  </div>
+  <div class="info" aria-live="polite"><h2 id="title"></h2><div><p id="description"></p>
+    <p style="font-size:13px;margin-top:8px"><span id="source"></span> · <a id="reference" target="_blank" rel="noopener noreferrer"></a></p></div></div>
+</section>
+<nav aria-label="Elegir animación" id="list"></nav>
+</main>
+<footer><span>Teclas 1 a 6 · Espacio para reproducir</span><a href="https://mobbin.com/glossary/launch-screen" target="_blank" rel="noopener noreferrer">Guía de referencia ↗ Mobbin</a></footer>
+<script>
+const references = [
+  [
+    "Duolingo",
+    "https://mobbin.com/apps/duolingo-ios-688f6e68-12be-4b63-80b7-8377c8482911/_/screens",
+    "un símbolo con personalidad"
+  ],
+  [
+    "Etsy",
+    "https://mobbin.com/apps/etsy-ios-f80898c8-cdab-4e15-b9e5-85c4babfcb77/_/screens",
+    "ilustración que alude al producto"
+  ],
+  [
+    "Headspace",
+    "https://mobbin.com/apps/headspace-ios-28986bf8-81b2-4af0-84df-b5654a8c98f9/eda9d264-2991-47e1-a582-40d18422a6a3/screens",
+    "marca y espacio libre"
+  ],
+  [
+    "Fresha",
+    "https://mobbin.com/apps/fresha-ios-c5638da9-f119-4c98-adc0-f5b1b2d65f88/_/screens",
+    "profundidad con un degradado"
+  ],
+  [
+    "Netflix",
+    "https://mobbin.com/apps/netflix-ios-d848fc83-1a69-4619-a718-d5ecb0c30ed5/_/screens",
+    "marca en movimiento"
+  ],
+  [
+    "(Not Boring) Weather",
+    "https://mobbin.com/apps/not-boring-weather-ios-36498733-aaa5-45f2-9092-aa0311f0b39d/_/screens",
+    "continuidad con la primera pantalla"
+  ]
+];
+const choices = [
+  ["Iris",1120,"radial-gradient(ellipse at 50% 47%,#3b2028,#141216 65%,#0b0b0d)",
+    "El ojo se abre, las alas se despliegan y las estrellas marcan el cierre. Conserva el símbolo original y deja que el gesto cuente la historia."],
+  ["Papel",1250,"linear-gradient(135deg,#f7efdf,#efdfbb)",
+    "Tres hojas se reúnen bajo la cubierta color vino. Una entrada luminosa que asocia el icono con los documentos."],
+  ["Firma",850,"linear-gradient(110deg,#5a252c,#722f38 60%,#8f3d47)",
+    "Un filete revela el nombre junto al símbolo. La composición horizontal está pensada para pantallas anchas y aperturas frecuentes."],
+  ["Órbita",1460,"radial-gradient(ellipse at center,#3c252c,#0b0b0d 70%)",
+    "Dos puntos recorren arcos finos que se cierran sobre el sello. Es la propuesta más pausada, pensada para un arranque en frío."],
+  ["Encuadre",950,"linear-gradient(160deg,#efdfbb,#d8c79a)",
+    "El fondo vino se recoge hasta convertirse en el propio icono. Un movimiento continuo, de una imagen a sangre a un sello sobre crema."],
+  ["A inicio",1280,"#141216",
+    "El símbolo ocupa su lugar en la cabecera mientras aparece una maqueta de Inicio. En la app, el último tramo dependería de que la interfaz esté lista."]
+];
+const $ = id => document.getElementById(id);
+const stage = $("stage"), seal = $("seal"), nameplate = $("name"), seek = $("seek"), play = $("play");
+const rings = [...stage.querySelectorAll(".ring")], pages = [...stage.querySelectorAll(".page")];
+const parts = [...seal.children];
+const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+let current = 0, position = 0, frame, running = false, previous = 0;
+const clamp = x => Math.max(0,Math.min(1,x));
+const ease = x => 1-(1-clamp(x))**3;
+const smooth = x => {x=clamp(x);return x*x*(3-2*x)};
+const seconds = ms => (ms/1000).toFixed(2).replace(".",",")+" s";
+function place(node,x=0,y=0,scale=1,alpha=1,rotate=0,extra="") {
+  node.style.opacity = clamp(alpha);
+  node.style.transform = "translate(-50%,-50%) translate("+x+"cqw,"+y+"cqw) rotate("+rotate+"deg) scale("+scale+") "+extra;
+}
+function draw(ms) {
+  const duration = choices[current][1];
+  position = Math.round(Math.max(0,Math.min(ms,duration)));
+  const t = position/duration;
+  const step = (a,b) => ease((t-a)/(b-a));
+  const fade = (a,b) => smooth((t-a)/(b-a));
+  seek.value = position;
+  seek.setAttribute("aria-valuetext",seconds(position)+" de "+seconds(duration));
+  $("stamp").textContent = seconds(position);
+  switch(current) {
+    case 0: {
+      const open = step(.08,.56), wings = step(.20,.74);
+      place(seal,0,-2.4, .86+.14*step(0,.72), .38+.62*fade(0,.22));
+      for(const [i,node] of parts.entries()) {
+        if (i === 0) continue;
+        if (i < 3) {
+          node.style.transform = "scaleX("+wings+") rotate("+(-1)**i*14*(1-wings)+"deg)";
+          node.style.opacity = wings;
+        } else if (i < 7) {
+          node.style.transform = "scaleY("+open+")";
+        } else {
+          const star = step(.38+(i-7)*.08,.85);
+          node.style.transformOrigin = "center";
+          node.style.transformBox = "fill-box";
+          node.style.transform = "scale("+star+") rotate("+36*(1-star)+"deg)";
+        }
+      }
+      place(nameplate,0,8.9-1.2*step(.38,.94),1,fade(.38,.83));
+      break;
+    }
+    case 1: {
+      pages.forEach((sheet,i)=>{
+        const p=step(.07*i,.65+.05*i);
+        place(sheet,(i-1)*(14-13*p),-2.6+7*(1-p),.7+.3*p,fade(0,.21), (i-1)*(28-22*p),"rotateY("+(-40+40*p)+"deg)");
+      });
+      const close = step(.28,.87);
+      place(seal,0,-2.6, .9+.1*close, fade(.27,.58), -15*(1-close),close===1 ? "" : "rotateY("+(1-close)*-80+"deg)");
+      place(nameplate,0,10.5-.9*step(.54,.96),.93,fade(.56,.95));
+      break;
+    }
+    case 2: {
+      const p = step(.04,.72);
+      place(seal,-12*p,0,.82+.06*p,.6+.4*p);
+      place($("rule"),-3.9,0,step(.14,.63),fade(.18,.46));
+      place(nameplate,7.8,0,1.08,1);
+      nameplate.style.clipPath = "inset(0 "+(100-100*step(.25,.96))+"% 0 0)";
+      break;
+    }
+    case 3: {
+      const angle = fade(.02,.89);
+      rings.forEach((ring,i) => {
+        const radius=1.55-.65*step(0,.78)+.27*i;
+        place(ring,0,-1.9,radius,(.15+.85*fade(0,.16))*(1-.72*fade(.58,.98)),(i?1:-1)*(225-135*angle));
+      });
+      place(seal,0,-1.9,.54+.46*step(.04,.82),.42+.58*fade(.01,.45));
+      place(nameplate,0,15.9-.7*step(.55,.95),.88,fade(.51,.88));
+      break;
+    }
+    case 4: {
+      const p=fade(0,.83);
+      place(seal,0,-2.4*p,Math.pow(8,1-p));
+      for (const part of parts.slice(1)) part.style.opacity=.05+.95*fade(.38,.80);
+      place(nameplate,0,8.8-step(.57,.99),1,fade(.63,.94));
+      break;
+    }
+    case 5: {
+      const p=fade(.33,.96);
+      place($("home"),0,2.6*(1-p),1,fade(.46,.98));
+      place(seal,-45.35*p,-2.6-(stage.clientHeight/stage.clientWidth*50-5.9)*p,1-.76*p);
+      place(nameplate,0,7.8,.98,1-fade(.25,.52));
+      break;
+    }
+  }
+}
+function pause() {
+  running = false;
+  cancelAnimationFrame(frame);
+  play.textContent = position >= choices[current][1] ? "Repetir" : "Reproducir";
+}
+function tick(now) {
+  const duration = choices[current][1];
+  draw(position+(now-previous)*Number($("speed").value));
+  previous = now;
+  if(position >= duration) pause();
+  else frame = requestAnimationFrame(tick);
+}
+function start() {
+  if(position >= choices[current][1]) draw(0);
+  running = true;
+  play.textContent = "Pausar";
+  previous = performance.now();
+  frame = requestAnimationFrame(tick);
+}
+function choose(i,autoplay) {
+  pause();
+  current = i;
+  const [title,duration,bg,detail] = choices[i];
+  stage.dataset.id = i+1;
+  stage.style.setProperty("--bg",bg);
+  $("title").textContent = "0"+(i+1)+"  "+title;
+  $("description").textContent = detail;
+  const [app,link,idea] = references[i];
+  $("source").textContent = "Referencia de diseño · "+idea;
+  $("reference").href = link;
+  $("reference").textContent = app+" en Mobbin ↗";
+  $("list").querySelectorAll("button").forEach((b,n)=>b.setAttribute("aria-pressed",n===i));
+  for (const el of [...parts, nameplate, seal]) el.removeAttribute("style");
+  for (const el of [...pages, ...rings, $("rule"), $("home")]) el.style.opacity=0;
+  seek.max = duration;
+  draw(autoplay ? 0 : duration);
+  if (autoplay) start();
+  else pause();
+}
+choices.forEach(([title,ms,bg],i)=>{
+  const b = document.createElement("button");
+  b.innerHTML = '<span class="thumb" data-id="'+(i+1)+'"><img src="../seraphin-favicon/favicon.svg" alt=""></span><span>0'+(i+1)+' · '+title+'<span class="tag">'+seconds(ms)+'</span></span>';
+  b.firstChild.style.setProperty("--bg",bg);
+  b.onclick=()=>choose(i,!reduced.matches);
+  $("list").append(b);
+});
+play.onclick=()=>running ? pause() : start();
+seek.oninput=()=>{draw(+seek.value);pause()};
+$("full").onclick=async()=>{
+  await stage.requestFullscreen();
+  if(!reduced.matches) choose(current,true);
+};
+stage.onclick=()=>{if(document.fullscreenElement) play.click()};
+document.addEventListener("keydown",e=>{
+  if(e.ctrlKey || e.altKey || e.metaKey || e.target.matches("input,select")) return;
+  if(e.code==="Space" && (document.fullscreenElement || !e.target.matches("button"))) { e.preventDefault();play.click(); }
+  if(/^[1-6]$/.test(e.key)) choose(Number(e.key)-1,!reduced.matches);
+});
+reduced.onchange=()=>choose(current,false);
+new ResizeObserver(()=>draw(position)).observe(stage);
+choose(0,!reduced.matches);
+</script>
+</body>
+</html>

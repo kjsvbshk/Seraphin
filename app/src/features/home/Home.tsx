@@ -130,7 +130,7 @@ export function ToolCard({
       aria-describedby={hintId}
       onClick={() => ready && onLaunch(tool)}
       className={
-        `group flex min-w-0 flex-1 min-h-16 items-center gap-3 rounded-lg border border-app-line bg-app-card px-3 py-2 text-left ${FOCUS_RING} ` +
+        `group flex min-w-0 flex-1 min-h-16 items-center gap-3 rounded-lg border border-app-line bg-app-card py-2 pl-3 pr-11 text-left ${FOCUS_RING} ` +
         (ready ? "hover:border-brand-wine-hi focus-visible:border-brand-wine-hi" : "cursor-not-allowed")
       }
     >
@@ -310,11 +310,11 @@ export function Home() {
                 </h2>
                 <div className={GRID}>
                   {tools.map((t) => (
-                    <div key={t.id} className="flex min-w-0 items-center gap-1">
+                    <div key={t.id} className="relative flex min-w-0">
                       <ToolCard tool={t} />
                       <button
                         type="button"
-                        className={`rounded-md p-2 hover:bg-app-card ${FOCUS_RING} ${favorites.includes(t.id) ? "text-brand-cream" : "text-app-muted"}`}
+                        className={`absolute right-1 top-1 rounded-md p-2 hover:bg-app-panel hover:text-brand-cream ${FOCUS_RING} ${favorites.includes(t.id) ? "text-brand-cream" : "text-app-muted"}`}
                         aria-label={`Favorita, ${t.nombre}`}
                         aria-pressed={favorites.includes(t.id)}
                         title={favorites.includes(t.id) ? "Quitar de favoritas" : "Añadir a favoritas"}

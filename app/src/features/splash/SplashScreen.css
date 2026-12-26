@@ -9,13 +9,13 @@
      0.3–1.85  asentamiento: el isotipo llega a su escala definitiva
      1.8–2.4   nombre: SERAPHIN sube tras una máscara tipográfica
      2.1–2.6   lema
-     hasta 2.8 permanencia · salida 0.5 (cuando la app esté lista)
+     hasta 2.8 permanencia · salida hacia la cabecera 0.96 (cuando la app esté lista)
 
    El SVG no se toca: la máscara, la luz y la escala (uniforme) actúan sobre él entero.
    La luz usa `mix-blend-mode: lighten` con tonos más oscuros que el marfil: aclara el vino
    y deja el marfil del isotipo exactamente igual.
    Colores: tokens de marca fijos en ambos temas (`brand-wine`, `brand-wine-lo`, `brand-onwine`).
-   Se muestra siempre completa (decisión del usuario): no hay variante de movimiento reducido.
+   La entrada siempre se muestra completa. Con movimiento reducido se conserva la salida original.
    ========================================================================== */
 
 /* Radios animables de la máscara y del borde de luz. */
@@ -178,6 +178,65 @@
 }
 .splash__status:not(:empty) {
   animation: splash-pulse 1.6s ease-in-out infinite alternate;
+}
+
+/* 06 · A inicio. La interfaz real ya está montada detrás del telón.
+   Sin destino medible se conserva el fundido de la salida original. */
+.splash--exit[data-dock] {
+  --splash-flight: 960ms;
+  background: transparent;
+  animation: splash-dock-clock var(--splash-flight) linear both;
+}
+
+.splash--exit[data-dock] .splash__stage {
+  animation: none;
+}
+
+.splash--exit[data-dock] :is(.splash__bg, .splash__vignette) {
+  animation: splash-exit 660ms ease-in-out 220ms both;
+}
+
+.splash--exit[data-dock] .splash__wordmark {
+  animation: splash-exit 260ms ease-in-out both;
+}
+
+.splash--exit[data-dock] .splash__tagline {
+  animation: splash-tagline-out 190ms ease-out both;
+}
+
+.splash--exit[data-dock] .splash__aura {
+  animation: splash-aura-out 180ms ease-out both;
+}
+
+.splash--exit[data-dock] .splash__emblem svg {
+  -webkit-mask-image: none;
+  mask-image: none;
+  transform-origin: center;
+  animation: splash-to-header var(--splash-flight) cubic-bezier(.64, 0, .24, 1) both;
+}
+
+/* No hay dos isotipos en pantalla durante el relevo. Se reserva su sitio en la cabecera. */
+body:has(.splash--exit[data-dock]) [data-splash-target] {
+  visibility: hidden;
+}
+
+@keyframes splash-dock-clock {
+  from, to { opacity: 1; }
+}
+
+@keyframes splash-to-header {
+  0%, 9% { transform: none; }
+  98%, 100% { transform: translate(var(--dock-x), var(--dock-y)) scale(var(--dock-scale)); }
+}
+
+@keyframes splash-tagline-out {
+  from { opacity: .7; }
+  to { opacity: 0; }
+}
+
+@keyframes splash-aura-out {
+  from { opacity: .55; }
+  to { opacity: 0; }
 }
 
 @keyframes splash-timeline {

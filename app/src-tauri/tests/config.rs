@@ -6,31 +6,21 @@ use std::fs;
 use std::path::Path;
 
 const FORBIDDEN_PREFIXES: [&str; 5] = ["fs:", "shell:", "http:", "process:", "opener:"];
-const OWN_COMMANDS: [&str; 23] = [
-    "open_document",
-    "close_document",
-    "submit_job",
-    "cancel_job",
-    "reveal_in_folder",
-    "open_path",
-    "image_thumbnail",
-    "take_pending_files",
-    "get_capabilities",
-    "refresh_engines",
-    "text_status",
-    "ocr_languages",
-    "import_ocr_language",
-    "remove_ocr_language",
-    "save_signature_image",
-    "clean_signature_photo",
-    "list_form_fields",
-    "list_annotations",
-    "page_text_rects",
-    "page_text",
-    "page_blocks",
-    "set_unsaved_changes",
-    "close_discarding_changes",
-];
+
+/// La lista de referencia es el registro de producción. Duplicarla en esta prueba
+/// permitió que comandos nuevos se quedaran sin permiso en la versión instalada.
+fn registered_commands() -> Vec<&'static str> {
+    let (_, handler) = include_str!("../src/lib.rs")
+        .split_once("tauri::generate_handler![")
+        .expect("registro de comandos Tauri");
+    let (entries, _) = handler.split_once(']').expect("fin del registro");
+    entries
+        .split(',')
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+        .map(|path| path.rsplit_once("::").expect("módulo y comando").1)
+        .collect()
+}
 
 fn root() -> &'static Path {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -181,7 +171,10 @@ fn main_capability_grants_exactly_own_commands_plus_events() {
         .iter()
         .map(|p| p.as_str().unwrap())
         .collect();
-    for cmd in OWN_COMMANDS {
+    let commands = registered_commands();
+    assert!(commands.contains(&"session_open"));
+    assert_eq!(perms.len(), commands.len() + 3);
+    for cmd in commands {
         let id = format!("allow-{}", cmd.replace('_', "-"));
         assert!(perms.contains(&id.as_str()), "falta {id}");
     }
@@ -193,6 +186,33 @@ fn main_capability_grants_exactly_own_commands_plus_events() {
         assert!(
             p.starts_with("allow-") || p == "dialog:allow-open" || p.starts_with("core:event:"),
             "permiso inesperado {p}"
+        );
+    }
+}
+
+#[test]
+fn compiled_permissions_reach_only_the_local_main_window() {
+    use tauri::ipc::Origin;
+
+    let mut context: tauri::Context<tauri::Wry> = tauri::generate_context!();
+    let acl = context.runtime_authority_mut();
+    let remote = Origin::Remote {
+        url: "https://example.invalid/".parse().unwrap(),
+    };
+    for cmd in registered_commands() {
+        assert!(
+            acl.resolve_access(cmd, "main", "main", &Origin::Local)
+                .is_some(),
+            "Tauri bloquea {cmd} en la ventana principal"
+        );
+        assert!(
+            acl.resolve_access(cmd, "print-1", "print-1", &Origin::Local)
+                .is_none(),
+            "la ventana de impresión tiene acceso a {cmd}"
+        );
+        assert!(
+            acl.resolve_access(cmd, "main", "main", &remote).is_none(),
+            "un origen remoto tiene acceso a {cmd}"
         );
     }
 }

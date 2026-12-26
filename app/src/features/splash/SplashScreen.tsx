@@ -1,4 +1,4 @@
-import { useEffect, useState, type AnimationEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type AnimationEvent } from "react";
 import "./SplashScreen.css";
 
 /** Si el WebView no avisa del final de una animación, el telón no se queda puesto. */
@@ -14,12 +14,45 @@ interface Props {
 
 /**
  * Animación de inicio. Los tiempos viven en `SplashScreen.css`: la raíz lleva una animación
- * «reloj» (`splash-timeline`) y, al salir, `splash-exit`; sus finales marcan las fases.
+ * «reloj» para la entrada y otra para la salida hacia la cabecera o el fundido.
  * La salida solo empieza cuando la secuencia terminó **y** la app está lista.
  */
 export function SplashScreen({ ready, onDone }: Props) {
   const [introDone, setIntroDone] = useState(false);
   const exiting = introDone && ready;
+  const curtain = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    if (!exiting || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    const root = curtain.current;
+    const origin = root?.querySelector<HTMLElement>(".splash__emblem");
+    const logo = document.querySelector<HTMLImageElement>("[data-splash-target]");
+    if (!root || !origin || !logo) return;
+
+    // Solo viaja el SVG. La caja que lo contiene sigue siendo una referencia estable
+    // incluso si se maximiza la ventana o cambia el escalado durante el recorrido.
+    const measure = () => {
+      const from = origin.getBoundingClientRect();
+      const to = logo.getBoundingClientRect();
+      if (!from.width || !to.width || !to.height) return;
+      root.style.setProperty("--dock-x", `${to.left - from.left + (to.width - from.width) / 2}px`);
+      root.style.setProperty("--dock-y", `${to.top - from.top + (to.height - from.height) / 2}px`);
+      root.style.setProperty("--dock-scale", String(to.width / from.width));
+      root.dataset.dock = "";
+    };
+
+    measure();
+    if (!window.ResizeObserver) return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(root);
+    observer.observe(origin);
+    observer.observe(logo);
+    if (logo.parentElement) observer.observe(logo.parentElement);
+    return () => {
+      observer.disconnect();
+      delete root.dataset.dock;
+    };
+  }, [exiting]);
 
   useEffect(() => {
     if (introDone) return;
@@ -42,6 +75,7 @@ export function SplashScreen({ ready, onDone }: Props) {
 
   return (
     <div
+      ref={curtain}
       className={exiting ? "splash splash--exit" : "splash"}
       role="status"
       aria-label="Iniciando Seraphin PDF"

@@ -1,6 +1,14 @@
 /// Comandos propios: con un manifiesto de app, cada uno exige su permiso `allow-<comando>` en la
 /// capability (sin esto, Tauri permite todos los comandos de la app a cualquier ventana).
 const COMMANDS: &[&str] = &[
+    "session_open",
+    "session_status",
+    "session_undo",
+    "session_redo",
+    "session_apply",
+    "session_finalize",
+    "session_close",
+    "set_office_access",
     "open_document",
     "close_document",
     "submit_job",

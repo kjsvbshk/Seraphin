@@ -10,7 +10,7 @@ export function AppHeader({ actions }: { actions?: ReactNode }) {
 
   return (
     <header className="flex items-center gap-2.5 border-b border-app-line bg-app-panel px-4 py-2">
-      <img src="/favicon.svg" className="h-6 w-6 rounded-[5px]" alt="" />
+      <img data-splash-target="" src="/favicon.svg" className="h-6 w-6 rounded-[5px]" alt="" />
       <span className="text-base font-bold tracking-tight text-brand-cream">Seraphin</span>
       <span className="text-[10px] uppercase tracking-[0.18em] text-app-muted">PDF</span>
       <div className="ml-auto flex items-center gap-2">{actions}</div>
