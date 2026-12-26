@@ -203,12 +203,8 @@ escritorio desde la raíz, ejecuta `pnpm -C app tauri icon ../seraphin-favicon/f
 Copia los archivos de nivel superior a `app/src-tauri/icons/`. El ejecutable de Windows utiliza
 `icon.ico` con varios tamaños y esquinas transparentes.
 
-Para comparar las seis propuestas de inicio, abre [la galería local](docs/inicios-seraphin.html)
-en un navegador desde el repositorio descargado. Las teclas 1 a 6 eligen una propuesta.
-La galería funciona sin conexión. Los enlaces a Mobbin son opcionales.
-La app conserva la animación «El despertar» y termina con la transición 06, «A inicio».
-Cuando la aplicación está lista, el logo se desplaza hasta la cabecera. Con movimiento
-reducido se mantiene el fundido original.
+Cuando termina la animación «El despertar» y la aplicación está lista, el logo se desplaza
+hasta la cabecera. Con movimiento reducido se mantiene el fundido original.
 
 ## Motores
 
@@ -543,8 +539,10 @@ Límites:
    tienen la misma versión que la etiqueta.
 2. Prepara los motores con `vendor.yml` (incluido LibreOffice), compila el instalador NSIS, lo instala
    en silencio y prueba la copia de LibreOffice instalada.
-3. Calcula `SHA256SUMS.txt` y crea la release como **borrador** con el instalador y las huellas.
-   Publicarla es manual, tras revisarla.
+3. Calcula `SHA256SUMS.txt` y crea la publicación como **borrador**.
+4. Antes de publicar manualmente, comprueba que los únicos adjuntos sean el instalador
+   `Seraphin-PDF_<versión>_x64-setup.exe` y `SHA256SUMS.txt`, y que la huella coincida.
+   Conserva los videos, las galerías y los archivos de prueba fuera de la publicación.
 
 Con «Run workflow» (`workflow_dispatch`) hace un ensayo: compila, prueba y deja el instalador como
 artefacto del run, sin crear release.
